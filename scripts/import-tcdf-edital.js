@@ -6,13 +6,23 @@ const root = resolve(__dirname, '..');
 const sourceRelativePath = 'docs/TCDF_Analista_conteudo_programatico_v2.txt';
 const sourcePath = resolve(root, sourceRelativePath);
 const outputPath = resolve(root, 'src/data/tcdf-analista-v2.ts');
-const noticeId = 'official-notice-tcdf-analista-v2';
-const importId = 'notice-import-tcdf-analista-v2-generated';
 const noticeStableKey = 'official-notice:tcdf:analista:v2';
 const parserVersion = 'tcdf-text-parser-v1';
 const importedAt = '2026-09-10T00:00:00.000Z';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
+
+function deterministicUuid(value) {
+  const bytes = hash(value).slice(0, 32).split('');
+  // UUIDv8 reserves the payload for application-defined deterministic data.
+  bytes[12] = '8';
+  bytes[16] = '8';
+  const hex = bytes.join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+const noticeId = deterministicUuid(noticeStableKey);
+const importId = deterministicUuid(`${noticeStableKey}/import:${parserVersion}`);
 const source = readFileSync(sourcePath, 'utf8');
 const sourceChecksumSha256 = hash(source);
 const lines = source.split(/\r?\n/);
@@ -27,7 +37,7 @@ function slug(value) {
 }
 
 function makeId(stableKey) {
-  return `syllabus-${hash(stableKey).slice(0, 24)}`;
+  return deterministicUuid(stableKey);
 }
 
 function provenance(lineNumber) {
@@ -158,7 +168,7 @@ const noticeImport = {
   officialNoticeId: noticeId,
   sourceChecksumSha256,
   parserVersion,
-  stableKeyAlgorithmVersion: 2,
+  stableKeyAlgorithmVersion: 3,
   executionStatus: 'SUCCEEDED',
   reviewStatus: 'PENDING_REVIEW',
   startedAt: importedAt,

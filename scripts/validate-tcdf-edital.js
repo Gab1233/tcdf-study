@@ -12,9 +12,13 @@ const nodes = JSON.parse(arrayMatch[1]);
 const ids = new Set(nodes.map(({ id }) => id));
 const stableKeys = new Set(nodes.map(({ stableKey }) => stableKey));
 const sourceContentLines = sourceLines.slice(6).filter((line) => line.trim());
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 if (stableKeys.size !== nodes.length) throw new Error('StableKeys duplicadas.');
 if (ids.size !== nodes.length) throw new Error('IDs duplicados.');
+if ([...ids].some((id) => !uuidPattern.test(id))) throw new Error('ID de nó não é um UUID determinístico válido.');
+if (nodes.some((node) => !uuidPattern.test(node.officialNoticeId))) throw new Error('ID do edital não é um UUID determinístico válido.');
+if (nodes.some((node) => !uuidPattern.test(node.createdByImportId) || !uuidPattern.test(node.lastSeenImportId))) throw new Error('ID de importação não é um UUID determinístico válido.');
 if (sourceContentLines.length !== nodes.length) throw new Error('A quantidade de linhas oficiais e nós diverge.');
 for (const node of nodes) {
   if (node.parentId !== null && !ids.has(node.parentId)) throw new Error(`Pai inválido: ${node.stableKey}`);

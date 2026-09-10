@@ -1,4 +1,4 @@
-export type UUID = string;
+export type UUID = `${string}-${string}-${string}-${string}-${string}`;
 export type ISOInstant = string;
 export type LocalDate = string;
 export type StableKey = string;
@@ -227,6 +227,14 @@ export interface PlannedStudyBlock {
   provenance: DataProvenance;
 }
 
+export interface PlannedStudyBlockItem {
+  plannedStudyBlockId: UUID;
+  studyPlanItemId: UUID;
+  plannedDurationSeconds: number | null;
+  allocationWeight: number | null;
+  note: string | null;
+}
+
 export interface StudySession {
   id: UUID;
   studyPlanId: UUID;
@@ -373,6 +381,14 @@ export interface MockExam {
   provenance: DataProvenance;
 }
 
+export interface MockExamStudyItem {
+  mockExamId: UUID;
+  studyPlanItemId: UUID;
+  attributionWeight: number;
+  isPrimary: boolean;
+  observedScore: Percentage | null;
+}
+
 export interface EssayPractice {
   id: UUID;
   studyPlanId: UUID;
@@ -381,6 +397,14 @@ export interface EssayPractice {
   submittedAtUtc: ISOInstant | null;
   observedScore: Percentage | null;
   provenance: DataProvenance;
+}
+
+export interface EssayPracticeStudyItem {
+  essayPracticeId: UUID;
+  studyPlanItemId: UUID;
+  attributionWeight: number;
+  isPrimary: boolean;
+  observedScore: Percentage | null;
 }
 
 export interface DiagnosisSnapshot {
