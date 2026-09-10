@@ -1,0 +1,393 @@
+export type UUID = string;
+export type ISOInstant = string;
+export type LocalDate = string;
+export type StableKey = string;
+export type Percentage = number;
+
+export type StudyCycle = 'A' | 'B';
+export type TopicPriority = 'A' | 'B' | 'C';
+export type StudyState = 'NOT_STARTED' | 'ACQUIRING' | 'CONSOLIDATING' | 'MASTERED';
+export type ImportExecutionStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+export type ImportReviewStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
+export type QuestionOutcome = 'CORRECT' | 'WRONG' | 'BLANK';
+export type QuestionExposure = 'FIRST_SEEN' | 'REPEATED';
+export type DiagnosticErrorCode = 'C' | 'CC' | 'L' | 'I' | 'A' | 'CAL' | 'EX' | 'T';
+export type ProvenanceKind =
+  | 'OFFICIAL_SOURCE'
+  | 'USER_DECLARED'
+  | 'USER_STRATEGY'
+  | 'OBSERVED_ACTIVITY'
+  | 'DERIVED_CALCULATION';
+
+export const STUDY_TIME_ZONE = 'America/Fortaleza' as const;
+
+export interface DataProvenance {
+  kind: ProvenanceKind;
+  sourceEntityId: UUID | null;
+  sourceField: string | null;
+  methodologyVersion: string | null;
+  recordedAt: ISOInstant;
+}
+
+export interface OfficialNotice {
+  id: UUID;
+  stableKey: StableKey;
+  authority: string;
+  exam: string;
+  role: string;
+  versionLabel: string;
+  sourceFileName: string;
+  sourceChecksumSha256: string;
+  supersedesNoticeId: UUID | null;
+  createdAt: ISOInstant;
+}
+
+export interface NoticeImport {
+  id: UUID;
+  officialNoticeId: UUID;
+  sourceChecksumSha256: string;
+  parserVersion: string;
+  stableKeyAlgorithmVersion: number;
+  executionStatus: ImportExecutionStatus;
+  reviewStatus: ImportReviewStatus;
+  startedAt: ISOInstant | null;
+  finishedAt: ISOInstant | null;
+  reviewedAt: ISOInstant | null;
+  reviewedBy: string | null;
+  reviewNote: string | null;
+  insertedCount: number;
+  updatedCount: number;
+  unchangedCount: number;
+  rejectedCount: number;
+  technicalErrorSummary: string | null;
+}
+
+export type SyllabusNodeKind = 'SECTION' | 'SUBJECT' | 'TOPIC' | 'SUBTOPIC';
+
+export interface SyllabusNode {
+  id: UUID;
+  officialNoticeId: UUID;
+  parentId: UUID | null;
+  stableKey: StableKey;
+  kind: SyllabusNodeKind;
+  originalReference: string | null;
+  rawSourceText: string;
+  canonicalText: string;
+  position: number;
+  depth: number;
+  orderPath: string;
+  sourceStartLine: number;
+  sourceEndLine: number;
+  rawSourceTextHash: string;
+  createdByImportId: UUID;
+  lastSeenImportId: UUID;
+  provenance: DataProvenance;
+}
+
+export interface StudyPlan {
+  id: UUID;
+  stableKey: StableKey;
+  officialNoticeId: UUID;
+  name: string;
+  status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  startsOn: LocalDate | null;
+  targetDate: LocalDate | null;
+  createdAt: ISOInstant;
+  updatedAt: ISOInstant;
+}
+
+export interface StudyPlanItem {
+  id: UUID;
+  studyPlanId: UUID;
+  syllabusNodeId: UUID;
+  difficulty: 1 | 2 | 3 | 4 | 5 | null;
+  volume: 1 | 2 | 3 | 4 | 5 | null;
+  topicPriority: TopicPriority | null;
+  studyCycle: StudyCycle | null;
+  currentStudyState: StudyState;
+  includedInPlan: boolean;
+  provenance: DataProvenance;
+}
+
+export interface StructuralPriorityCalculation {
+  id: UUID;
+  studyPlanItemId: UUID;
+  methodologyVersion: string;
+  scaleMin: 0;
+  scaleMax: 100;
+  computedIpe: Percentage | null;
+  calculatedAt: ISOInstant | null;
+  provenance: DataProvenance;
+}
+
+export interface StructuralPriorityComponent {
+  id: UUID;
+  structuralPriorityCalculationId: UUID;
+  componentCode: string;
+  componentLabel: string;
+  rawValue: number | null;
+  rawScaleMin: number;
+  rawScaleMax: number;
+  normalizedValue: Percentage | null;
+  weight: number;
+  weightedContribution: number | null;
+  normalizationMethod: string;
+  methodologyVersion: string;
+  provenance: DataProvenance;
+}
+
+export interface EssayPriorityAdjustment {
+  id: UUID;
+  studyPlanItemId: UUID;
+  adjustmentValue: number;
+  rationale: string | null;
+  methodologyVersion: string;
+  createdAt: ISOInstant;
+  provenance: DataProvenance;
+}
+
+export interface MasteryTarget {
+  id: UUID;
+  studyPlanItemId: UUID;
+  targetValue: Percentage | null;
+  targetDate: LocalDate | null;
+  provenance: DataProvenance;
+}
+
+export interface PerceivedMasteryMeasurement {
+  id: UUID;
+  studyPlanItemId: UUID;
+  value: Percentage | null;
+  measuredAtUtc: ISOInstant;
+  studyDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  note: string | null;
+  provenance: DataProvenance;
+}
+
+export interface ObservedPerformanceMeasurement {
+  id: UUID;
+  studyPlanItemId: UUID;
+  value: Percentage | null;
+  metricCode: 'GROSS_ACCURACY' | 'ANSWERED_ACCURACY' | 'CEBRASPE_NET_PERCENT' | 'RETENTION_ACCURACY';
+  windowStartUtc: ISOInstant;
+  windowEndUtc: ISOInstant;
+  sampleSize: number;
+  sampleSufficient: boolean;
+  methodologyVersion: string;
+  provenance: DataProvenance;
+}
+
+export interface StudyStateTransition {
+  id: UUID;
+  studyPlanItemId: UUID;
+  fromState: StudyState;
+  toState: StudyState;
+  effectiveAtUtc: ISOInstant;
+  studyDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  trigger: 'USER_CONFIRMED' | 'AUTHORIZED_RULE';
+  reason: string | null;
+  provenance: DataProvenance;
+}
+
+export interface StudyStateRecommendation {
+  id: UUID;
+  studyPlanItemId: UUID;
+  currentStateAtEvaluation: StudyState;
+  recommendedState: StudyState;
+  status: 'PENDING' | 'ACCEPTED' | 'DISMISSED' | 'EXPIRED';
+  rationale: string;
+  methodologyVersion: string;
+  generatedAtUtc: ISOInstant;
+  decidedAtUtc: ISOInstant | null;
+  resultingTransitionId: UUID | null;
+  provenance: DataProvenance;
+}
+
+export interface StudyActivityProgress {
+  id: UUID;
+  studyPlanItemId: UUID;
+  activityKind: 'THEORY' | 'QUESTIONS' | 'REVIEW';
+  startedAtUtc: ISOInstant | null;
+  completedAtUtc: ISOInstant | null;
+  completionRatio: number | null;
+  lastActivityAtUtc: ISOInstant | null;
+  provenance: DataProvenance;
+}
+
+export interface PlannedStudyBlock {
+  id: UUID;
+  studyPlanId: UUID;
+  plannedStudyDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  plannedLocalStartTime: string | null;
+  plannedDurationSeconds: number;
+  status: 'PLANNED' | 'CANCELLED' | 'COMPLETED' | 'PARTIALLY_COMPLETED';
+  provenance: DataProvenance;
+}
+
+export interface StudySession {
+  id: UUID;
+  studyPlanId: UUID;
+  plannedStudyBlockId: UUID | null;
+  activityKind: 'THEORY' | 'QUESTIONS' | 'REVIEW' | 'MIXED';
+  startedAtUtc: ISOInstant;
+  endedAtUtc: ISOInstant | null;
+  studyDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  actualDurationSeconds: number | null;
+  note: string | null;
+  provenance: DataProvenance;
+}
+
+export interface StudySessionItem {
+  studySessionId: UUID;
+  studyPlanItemId: UUID;
+  actualDurationSeconds: number | null;
+  emphasisWeight: number | null;
+  note: string | null;
+}
+
+export interface StudySessionDayAllocation {
+  studySessionId: UUID;
+  studyDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  actualDurationSeconds: number;
+}
+
+export interface QuestionBatch {
+  id: UUID;
+  studyPlanId: UUID;
+  studySessionId: UUID | null;
+  scoringPolicyCode: 'CEBRASPE_RIGHT_MINUS_WRONG';
+  scoringPolicyVersion: string;
+  startedAtUtc: ISOInstant;
+  completedAtUtc: ISOInstant | null;
+  studyDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  provenance: DataProvenance;
+}
+
+export interface QuestionAttempt {
+  id: UUID;
+  questionBatchId: UUID;
+  externalQuestionKey: string | null;
+  outcome: QuestionOutcome;
+  exposure: QuestionExposure;
+  repeatedFromAttemptId: UUID | null;
+  priorExposureCount: number;
+  answeredAtUtc: ISOInstant;
+  sequence: number;
+  provenance: DataProvenance;
+}
+
+export interface QuestionAttemptStudyItem {
+  questionAttemptId: UUID;
+  studyPlanItemId: UUID;
+  attributionWeight: number;
+  isPrimary: boolean;
+}
+
+export interface QuestionResultSnapshot {
+  id: UUID;
+  questionBatchId: UUID;
+  studyPlanItemId: UUID | null;
+  totalCount: number;
+  correctCount: number;
+  wrongCount: number;
+  blankCount: number;
+  grossAccuracyPercent: Percentage | null;
+  answeredAccuracyPercent: Percentage | null;
+  cebraspeNetScore: number;
+  cebraspeNetPercent: number | null;
+  firstSeenCount: number;
+  repeatedCount: number;
+  methodologyVersion: string;
+  calculatedAt: ISOInstant;
+  provenance: DataProvenance;
+}
+
+export interface QuestionAttemptErrorClassification {
+  id: UUID;
+  questionAttemptId: UUID;
+  code: DiagnosticErrorCode;
+  note: string | null;
+  classifiedAt: ISOInstant;
+  provenance: DataProvenance;
+}
+
+export interface Review {
+  id: UUID;
+  studyPlanItemId: UUID;
+  studySessionId: UUID | null;
+  scheduledForUtc: ISOInstant | null;
+  completedAtUtc: ISOInstant | null;
+  reviewMethod: string | null;
+  provenance: DataProvenance;
+}
+
+export interface ConfidenceMeasurement {
+  id: UUID;
+  studyPlanItemId: UUID;
+  value: Percentage | null;
+  context: 'GENERAL' | 'BEFORE_QUESTION_BATCH' | 'AFTER_QUESTION_BATCH' | 'BEFORE_REVIEW' | 'AFTER_REVIEW';
+  measuredAtUtc: ISOInstant;
+  studyDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  note: string | null;
+  provenance: DataProvenance;
+}
+
+export interface RetentionMeasurement {
+  id: UUID;
+  studyPlanItemId: UUID;
+  sourceStudySessionId: UUID | null;
+  sourceReviewId: UUID | null;
+  sourceQuestionBatchId: UUID | null;
+  retentionIntervalSeconds: number;
+  measuredAtUtc: ISOInstant;
+  value: Percentage | null;
+  sampleSize: number;
+  sampleSufficient: boolean;
+  methodologyVersion: string;
+  provenance: DataProvenance;
+}
+
+export interface Goal {
+  id: UUID;
+  studyPlanId: UUID;
+  studyPlanItemId: UUID | null;
+  kind: 'TIME' | 'QUESTIONS' | 'REVIEWS' | 'MASTERY';
+  targetValue: number | null;
+  startsOn: LocalDate;
+  endsOn: LocalDate;
+  provenance: DataProvenance;
+}
+
+export interface MockExam {
+  id: UUID;
+  studyPlanId: UUID;
+  startedAtUtc: ISOInstant;
+  completedAtUtc: ISOInstant | null;
+  provenance: DataProvenance;
+}
+
+export interface EssayPractice {
+  id: UUID;
+  studyPlanId: UUID;
+  prompt: string | null;
+  startedAtUtc: ISOInstant;
+  submittedAtUtc: ISOInstant | null;
+  observedScore: Percentage | null;
+  provenance: DataProvenance;
+}
+
+export interface DiagnosisSnapshot {
+  id: UUID;
+  studyPlanId: UUID;
+  generatedAtUtc: ISOInstant;
+  dataStatus: 'WAITING_FOR_DATA' | 'INSUFFICIENT_DATA' | 'AVAILABLE';
+  methodologyVersion: string;
+  provenance: DataProvenance;
+}
