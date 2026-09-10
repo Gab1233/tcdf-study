@@ -82,7 +82,7 @@ export default function RegisterScreen() {
     if (!form.studyPlanItemId && visibleItems[0]) setForm((current) => ({ ...current, studyPlanItemId: visibleItems[0].id }));
   }, [form.studyPlanItemId, visibleItems]);
   useEffect(() => {
-    if (!plannedBlockId || plannedBlockId === loadedLinkId || loading) return;
+    if (!plannedBlockId || (plannedBlockId === loadedLinkId && linkedBlockId) || loading) return;
     void getPlannedBlock(plannedBlockId as UUID).then((block) => {
       setLinkedBlockId(block.id);
       setLoadedLinkId(plannedBlockId);
@@ -91,7 +91,7 @@ export default function RegisterScreen() {
       const node = item ? nodesById.get(item.syllabusNodeId) : null;
       if (node) setSelectedSubjectId(subjectOf(node, nodesById)?.id ?? '');
     }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Não foi possível abrir o bloco planejado.'));
-  }, [items, loadedLinkId, loading, nodesById, plannedBlockId]);
+  }, [items, linkedBlockId, loadedLinkId, loading, nodesById, plannedBlockId]);
 
   function chooseSubject(id: string) {
     const first = items.find((item) => {
