@@ -82,9 +82,9 @@ pelo Supabase, `gen_random_uuid()` está disponível nativamente.
 
 ### Estratégia reproduzível para o edital v2
 
-O arquivo `supabase/seed.sql` é deliberadamente vazio neste lote. No lote de
-persistência autorizado, um gerador deverá consumir exclusivamente os exports
-produzidos pelo pipeline existente:
+Ao encerrar o Lote A, `supabase/seed.sql` era deliberadamente vazio. No Lote C,
+posteriormente autorizado, ele passou a ser produzido por um gerador que consome
+exclusivamente os exports do pipeline existente:
 
 ```text
 docs/TCDF_Analista_conteudo_programatico_v2.txt
@@ -94,14 +94,14 @@ docs/TCDF_Analista_conteudo_programatico_v2.txt
   -> SQL idempotente e revisável
 ```
 
-Esse SQL futuro deverá inserir na ordem `official_notices`, `notice_imports` e
+Esse SQL insere na ordem `official_notices`, `notice_imports` e
 `syllabus_nodes`, com `ON CONFLICT` apenas nas identidades determinísticas do
 catálogo, em uma única transação. Cada tentativa de importação deve gerar um
 novo UUID e um registro de auditoria, mesmo quando arquivo, parser e algoritmo
-forem iguais. A importação persistida e aprovada deverá registrar `execution_status =
+forem iguais. A importação persistida e aprovada registra `execution_status =
 'SUCCEEDED'` e `review_status = 'APPROVED'`, sem modificar os 317 nós para obter
-a aprovação. O dataset gerado não deve ser editado à mão. Não execute carga de
-catálogo neste lote.
+a aprovação. O dataset gerado não deve ser editado à mão. A carga continua fora
+do Lote A e só é executada no Lote C autorizado.
 
 ## 3. Arquivos do VS Code
 

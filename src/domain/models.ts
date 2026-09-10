@@ -86,6 +86,7 @@ export interface SyllabusNode {
 
 export interface StudyPlan {
   id: UUID;
+  userId: UUID;
   stableKey: StableKey;
   officialNoticeId: UUID;
   name: string;

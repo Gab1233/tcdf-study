@@ -10,6 +10,7 @@ const tabIcons: Record<string, string> = {
   registrar: '＋',
   dashboard: '▦',
   diagnostico: '◉',
+  plano: '✓',
   conta: '♙',
 };
 
@@ -38,6 +39,7 @@ export default function TabsLayout() {
       })}>
       <Tabs.Protected guard={Boolean(session)}>
         <Tabs.Screen name="index" options={{ title: 'Hoje' }} />
+        <Tabs.Screen name="plano" options={{ title: 'Plano' }} />
         <Tabs.Screen name="registrar" options={{ title: 'Registrar' }} />
         <Tabs.Screen name="dashboard" options={{ title: 'Dashboard' }} />
         <Tabs.Screen name="diagnostico" options={{ title: 'Diagnóstico' }} />
