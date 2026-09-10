@@ -1,40 +1,41 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppScreen, Card, MetricCard, SectionTitle, sharedStyles } from '@/components/app-screen';
 import { palette } from '@/constants/design';
-import {
-  tcdfAnalystNoticeV2,
-  tcdfAnalystNoticeV2Import,
-  tcdfAnalystSyllabusCounts,
-  tcdfAnalystSyllabusNodes,
-} from '@/data/tcdf-analista-v2';
 import type { SyllabusNode } from '@/domain/models';
+import { useOfficialCatalog } from '@/hooks/use-official-catalog';
 
 export default function NoticeScreen() {
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
+  const { catalog, isLoading, retry, warning } = useOfficialCatalog();
+  const { notice, noticeImport, nodes } = catalog;
   const childrenByParent = useMemo(() => {
     const index = new Map<string, SyllabusNode[]>();
-    for (const node of tcdfAnalystSyllabusNodes) {
+    for (const node of nodes) {
       if (!node.parentId) continue;
       const children = index.get(node.parentId) ?? [];
       children.push(node);
       index.set(node.parentId, children);
     }
     return index;
-  }, []);
-  const sections = tcdfAnalystSyllabusNodes.filter((node) => node.kind === 'SECTION');
+  }, [nodes]);
+  const sections = nodes.filter((node) => node.kind === 'SECTION');
+  const subjectCount = nodes.filter((node) => node.kind === 'SUBJECT').length;
+  const itemCount = nodes.filter((node) => node.kind === 'TOPIC' || node.kind === 'SUBTOPIC').length;
 
   return (
     <AppScreen
       title="Edital"
-      subtitle={`${tcdfAnalystNoticeV2.authority} · ${tcdfAnalystNoticeV2.role} · ${tcdfAnalystNoticeV2.versionLabel}`}
-      statusMessage="Conteúdo oficial v2 · importação íntegra aguardando revisão">
+      subtitle={`${notice.authority} · ${notice.role} · ${notice.versionLabel}`}
+      statusMessage={catalog.source === 'SUPABASE' ? 'Catálogo aprovado carregado do Supabase' : 'Catálogo local validado · sincronização indisponível'}>
+      {isLoading && <View style={styles.loading}><ActivityIndicator color={palette.primary} /><Text style={styles.helper}>Consultando catálogo aprovado…</Text></View>}
+      {warning && <Card style={styles.warning}><Text style={styles.warningTitle}>Catálogo remoto indisponível</Text><Text style={styles.helper}>{warning}</Text><Pressable accessibilityRole="button" onPress={retry} style={styles.retry}><Text style={styles.retryText}>Tentar novamente</Text></Pressable></Card>}
       <View style={sharedStyles.grid}>
-        <MetricCard label="GRUPOS" value={String(tcdfAnalystSyllabusCounts.sections)} detail="Estrutura oficial" />
-        <MetricCard label="DISCIPLINAS" value={String(tcdfAnalystSyllabusCounts.subjects)} detail="Conteúdo programático v2" />
-        <MetricCard label="ITENS" value={String(tcdfAnalystSyllabusCounts.topics + tcdfAnalystSyllabusCounts.subtopics)} detail="Tópicos e subtópicos" />
+        <MetricCard label="GRUPOS" value={String(sections.length)} detail="Estrutura oficial" />
+        <MetricCard label="DISCIPLINAS" value={String(subjectCount)} detail="Conteúdo programático v2" />
+        <MetricCard label="ITENS" value={String(itemCount)} detail="Tópicos e subtópicos" />
       </View>
-      <Text style={styles.source}>Fonte: {tcdfAnalystNoticeV2.sourceFileName}</Text>
+      <Text style={styles.source}>Fonte: {notice.sourceFileName}</Text>
       {sections.map((section) => (
         <View key={section.id}>
           <SectionTitle>{section.rawSourceText}</SectionTitle>
@@ -68,7 +69,7 @@ export default function NoticeScreen() {
           })}
         </View>
       ))}
-      <Text style={styles.audit}>Importação técnica: {tcdfAnalystNoticeV2Import.executionStatus} · revisão humana: {tcdfAnalystNoticeV2Import.reviewStatus}</Text>
+      <Text style={styles.audit}>Importação técnica: {noticeImport.executionStatus} · revisão humana: {noticeImport.reviewStatus}</Text>
     </AppScreen>
   );
 }
@@ -108,4 +109,9 @@ const styles = StyleSheet.create({
   nodeText: { flex: 1 },
   officialText: { color: palette.ink, fontSize: 14, lineHeight: 21 },
   audit: { color: palette.muted, fontSize: 11, lineHeight: 17, marginTop: 8, textAlign: 'center' },
+  loading: { alignItems: 'center', flexDirection: 'row', gap: 10, marginBottom: 14 },
+  warning: { backgroundColor: palette.accentSoft },
+  warningTitle: { color: palette.ink, fontSize: 15, fontWeight: '700' },
+  retry: { alignSelf: 'flex-start', marginTop: 12, paddingVertical: 6 },
+  retryText: { color: palette.primary, fontSize: 14, fontWeight: '700' },
 });

@@ -1,9 +1,23 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { AuthLoadingScreen } from '@/components/auth-loading-screen';
 import { palette } from '@/constants/design';
+import { AuthProvider, useAuth } from '@/providers/auth-provider';
 
 export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <RootNavigator />
+    </AuthProvider>
+  );
+}
+
+function RootNavigator() {
+  const { isLoading, session } = useAuth();
+
+  if (isLoading) return <AuthLoadingScreen />;
+
   return (
     <>
       <StatusBar style="dark" />
@@ -16,7 +30,9 @@ export default function RootLayout() {
           headerTitleStyle: { fontWeight: '700' },
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="metas" options={{ title: 'Metas e configurações' }} />
+        <Stack.Protected guard={Boolean(session)}>
+          <Stack.Screen name="metas" options={{ title: 'Metas e configurações' }} />
+        </Stack.Protected>
       </Stack>
     </>
   );
