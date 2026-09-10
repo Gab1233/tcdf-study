@@ -227,7 +227,7 @@ export interface PlannedStudyBlock {
   timeZone: typeof STUDY_TIME_ZONE;
   plannedLocalStartTime: string | null;
   plannedDurationSeconds: number;
-  status: 'PLANNED' | 'CANCELLED' | 'COMPLETED' | 'PARTIALLY_COMPLETED';
+  status: 'PLANNED' | 'CANCELLED' | 'COMPLETED' | 'PARTIALLY_COMPLETED' | 'RESCHEDULED';
   provenance: DataProvenance;
 }
 
@@ -372,8 +372,15 @@ export interface Goal {
   studyPlanItemId: UUID | null;
   kind: 'TIME' | 'QUESTIONS' | 'REVIEWS' | 'MASTERY';
   targetValue: number | null;
+  targetUnit: 'SECONDS' | 'COUNT' | 'PERCENTAGE';
   startsOn: LocalDate;
   endsOn: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  status: 'ACTIVE' | 'SUPERSEDED' | 'CANCELLED';
+  supersedesGoalId: UUID | null;
+  creationOperationId: UUID;
+  createdAt: ISOInstant;
+  cancelledAt: ISOInstant | null;
   provenance: DataProvenance;
 }
 

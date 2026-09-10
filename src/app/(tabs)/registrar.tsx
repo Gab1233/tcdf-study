@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 
 import { AppScreen, Card, SectionTitle, sharedStyles } from '@/components/app-screen';
 import {
@@ -8,6 +9,7 @@ import {
   saveManualStudySession,
   type StudySessionRecord,
 } from '@/data/repositories/study-session-repository';
+import { getPlannedBlock } from '@/data/repositories/planning-repository';
 import { getStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
 import { palette } from '@/constants/design';
 import type { StudyActivityKind, StudyPlan, StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
@@ -32,6 +34,7 @@ function emptyForm(): Form {
 }
 
 export default function RegisterScreen() {
+  const { plannedBlockId } = useLocalSearchParams<{ plannedBlockId?: string }>();
   const { user } = useAuth();
   const { catalog, isLoading: catalogLoading, retry: retryCatalog, warning } = useOfficialCatalog();
   const [plan, setPlan] = useState<StudyPlan | null>(null);
@@ -48,6 +51,8 @@ export default function RegisterScreen() {
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [linkedBlockId, setLinkedBlockId] = useState<UUID | null>(null);
+  const [loadedLinkId, setLoadedLinkId] = useState<string | null>(null);
 
   const nodesById = useMemo(() => new Map(catalog.nodes.map((node) => [node.id, node])), [catalog.nodes]);
   const planNodes = useMemo(() => items.map((item) => nodesById.get(item.syllabusNodeId)).filter((node): node is SyllabusNode => Boolean(node)), [items, nodesById]);
@@ -76,6 +81,17 @@ export default function RegisterScreen() {
   useEffect(() => {
     if (!form.studyPlanItemId && visibleItems[0]) setForm((current) => ({ ...current, studyPlanItemId: visibleItems[0].id }));
   }, [form.studyPlanItemId, visibleItems]);
+  useEffect(() => {
+    if (!plannedBlockId || plannedBlockId === loadedLinkId || loading) return;
+    void getPlannedBlock(plannedBlockId as UUID).then((block) => {
+      setLinkedBlockId(block.id);
+      setLoadedLinkId(plannedBlockId);
+      setForm((current) => ({ ...current, date: block.plannedStudyDate, plannedMinutes: String(Math.round(block.plannedDurationSeconds / 60)), studyPlanItemId: block.studyPlanItemId }));
+      const item = items.find((candidate) => candidate.id === block.studyPlanItemId);
+      const node = item ? nodesById.get(item.syllabusNodeId) : null;
+      if (node) setSelectedSubjectId(subjectOf(node, nodesById)?.id ?? '');
+    }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Não foi possível abrir o bloco planejado.'));
+  }, [items, loadedLinkId, loading, nodesById, plannedBlockId]);
 
   function chooseSubject(id: string) {
     const first = items.find((item) => {
@@ -100,6 +116,7 @@ export default function RegisterScreen() {
         activityKind: form.activityKind, actualDurationSeconds: actualMinutes * 60,
         expectedUpdatedAt: editing?.updatedAt ?? null, note: form.note, operationId,
         plannedDurationSeconds: plannedMinutes ? plannedMinutes * 60 : null,
+        plannedStudyBlockId: editing?.plannedStudyBlockId ?? linkedBlockId,
         sessionId: editing?.id ?? operationId, studyDate: form.date,
         studyPlanId: plan.id, studyPlanItemId: form.studyPlanItemId as UUID,
       });
@@ -120,7 +137,7 @@ export default function RegisterScreen() {
     setError(null); setConfirmation(null);
   }
 
-  function resetForm() { setEditing(null); setOperationId(createUuid()); setForm(emptyForm()); setDeleteCandidate(null); }
+  function resetForm() { setEditing(null); setLinkedBlockId(null); setOperationId(createUuid()); setForm(emptyForm()); setDeleteCandidate(null); }
 
   async function confirmDelete() {
     if (!deleteCandidate) return;
@@ -142,11 +159,12 @@ export default function RegisterScreen() {
     {!loading && !plan && <Card><Text style={styles.recentTitle}>Plano ainda não configurado</Text><Text style={styles.muted}>Inclua ao menos uma disciplina ou tópico em Meu plano antes de registrar uma sessão.</Text></Card>}
     {!loading && plan && items.length === 0 && <Card><Text style={styles.recentTitle}>Nenhum item incluído</Text><Text style={styles.muted}>Marque um item como incluído em Meu plano para registrar estudo.</Text></Card>}
     {!loading && plan && items.length > 0 && <Card>
+      {linkedBlockId && !editing && <View style={styles.editBanner}><Text style={styles.editText}>Registrando a partir de um bloco planejado existente</Text></View>}
       {editing && <View style={styles.editBanner}><Text style={styles.editText}>Editando sessão de {formatDate(editing.studyDate)}</Text><Pressable onPress={resetForm}><Text style={styles.linkText}>Cancelar</Text></Pressable></View>}
       <FieldLabel text="Disciplina"/><View style={styles.options}>{subjects.map((subject) => <Choice key={subject.id} label={subject.canonicalText} selected={subject.id === selectedSubjectId} onPress={() => chooseSubject(subject.id)}/>)}</View>
       <FieldLabel text="Tópico ou subtópico (quando aplicável)"/><View style={styles.nodeList}>{visibleItems.map((item) => { const node = nodesById.get(item.syllabusNodeId)!; return <Choice key={item.id} label={`${node.kind === 'SUBJECT' ? 'Disciplina' : node.kind === 'TOPIC' ? 'Tópico' : 'Subtópico'} · ${node.canonicalText}`} selected={item.id === form.studyPlanItemId} onPress={() => setForm({ ...form, studyPlanItemId: item.id })}/>; })}</View>
       <FieldLabel text="Tipo de atividade"/><View style={styles.options}>{(Object.keys(activityLabels) as StudyActivityKind[]).map((kind) => <Choice key={kind} label={activityLabels[kind]} selected={form.activityKind === kind} onPress={() => setForm({ ...form, activityKind: kind })}/>)}</View>
-      <View style={sharedStyles.grid}><Input label="Data (AAAA-MM-DD)" value={form.date} onChangeText={(date) => setForm({ ...form, date })}/><Input label="Tempo realizado (minutos)" keyboardType="number-pad" value={form.actualMinutes} onChangeText={(actualMinutes) => setForm({ ...form, actualMinutes })}/><Input label="Tempo planejado (minutos, opcional)" keyboardType="number-pad" value={form.plannedMinutes} onChangeText={(plannedMinutes) => setForm({ ...form, plannedMinutes })}/></View>
+      <View style={sharedStyles.grid}><Input label="Data (AAAA-MM-DD)" value={form.date} onChangeText={(date) => setForm({ ...form, date })}/><Input label="Tempo realizado (minutos)" keyboardType="number-pad" value={form.actualMinutes} onChangeText={(actualMinutes) => setForm({ ...form, actualMinutes })}/><Input editable={!linkedBlockId} label="Tempo planejado (minutos, opcional)" keyboardType="number-pad" value={form.plannedMinutes} onChangeText={(plannedMinutes) => setForm({ ...form, plannedMinutes })}/></View>
       <FieldLabel text="Observação (opcional)"/><TextInput accessibilityLabel="Observação" multiline maxLength={2000} onChangeText={(note) => setForm({ ...form, note })} placeholder="Anotações sobre a sessão" style={[styles.input, styles.notes]} value={form.note}/>
       <Pressable accessibilityRole="button" accessibilityState={{ busy: saving, disabled: saving }} disabled={saving} onPress={() => void save()} style={[sharedStyles.button, saving && styles.disabled]}>{saving ? <ActivityIndicator color="#fff"/> : <Text style={sharedStyles.buttonText}>{editing ? 'Salvar correção' : 'Salvar no Supabase'}</Text>}</Pressable>
     </Card>}
@@ -159,7 +177,7 @@ export default function RegisterScreen() {
   </AppScreen>;
 }
 
-function Input({ label, ...props }: { label: string; value: string; onChangeText: (value: string) => void; keyboardType?: 'number-pad' }) { return <View style={styles.inputField}><FieldLabel text={label}/><TextInput accessibilityLabel={label} style={styles.input} {...props}/></View>; }
+function Input({ label, ...props }: { editable?: boolean; label: string; value: string; onChangeText: (value: string) => void; keyboardType?: 'number-pad' }) { return <View style={styles.inputField}><FieldLabel text={label}/><TextInput accessibilityLabel={label} style={styles.input} {...props}/></View>; }
 function FieldLabel({ text }: { text: string }) { return <Text style={styles.label}>{text}</Text>; }
 function Choice({ label, onPress, selected }: { label: string; onPress: () => void; selected: boolean }) { return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>; }
 function Feedback({ success, text, warning }: { success?: boolean; text: string; warning?: boolean }) { return <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={[styles.feedback, success && styles.feedbackSuccess, warning && styles.feedbackWarning]}><Text style={styles.feedbackText}>{text}</Text></View>; }

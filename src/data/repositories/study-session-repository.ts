@@ -16,6 +16,7 @@ export type SaveManualSessionInput = {
   note: string;
   operationId: UUID;
   plannedDurationSeconds: number | null;
+  plannedStudyBlockId: UUID | null;
   sessionId: UUID;
   studyDate: string;
   studyPlanId: UUID;
@@ -40,13 +41,14 @@ export async function listRecentStudySessions(studyPlanId: UUID): Promise<StudyS
 
 export async function saveManualStudySession(input: SaveManualSessionInput): Promise<StudySessionRecord> {
   const client = requireClient();
-  const { data, error } = await client.rpc('save_manual_study_session', {
+  const { data, error } = await client.rpc('save_manual_study_session_v2', {
     p_activity_kind: input.activityKind,
     p_actual_duration_seconds: input.actualDurationSeconds,
     p_expected_updated_at: input.expectedUpdatedAt,
     p_note: input.note,
     p_operation_id: input.operationId,
     p_planned_duration_seconds: input.plannedDurationSeconds,
+    p_planned_study_block_id: input.plannedStudyBlockId,
     p_session_id: input.sessionId,
     p_study_date: input.studyDate,
     p_study_plan_id: input.studyPlanId,
