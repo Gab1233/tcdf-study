@@ -32,7 +32,7 @@ Atualize manualmente cada cliente antes das conferências entre plataformas; rea
 9. Confirme que **Tempo realizado** do dia equivale à soma das `study_session_day_allocations`, sem somar novamente sessões ou itens.
 10. Edite uma sessão vinculada e confira o novo status; depois exclua-a e confirme novo recálculo, mantendo o bloco criado em **Hoje**.
 11. Crie outro bloco, cancele-o e confirme que permanece no histórico como `CANCELLED`, mas sai do planejamento vigente.
-12. Crie outro bloco, reagende-o explicitamente e confirme o original como `RESCHEDULED`, o vínculo `rescheduled_from_block_id` no novo e somente o novo no planejamento vigente.
+12. Crie outro bloco, realize apenas uma parte e reagende-o explicitamente. Confirme o original como `RESCHEDULED`, as sessões preservadas nele, o vínculo `rescheduled_from_block_id` no novo e a duração do novo igual somente ao tempo restante ainda não realizado.
 13. Atualize a Web usando a mesma conta do Android e confirme as mesmas metas, versões, blocos, sessões, totais e estados; faça uma alteração na Web e atualize o Android para conferir o sentido inverso.
 14. Feche e reabra ambos os clientes e confirme a persistência após uma nova leitura do Supabase.
 15. Entre com uma segunda conta e confirme que ela não consegue ver nem alterar metas, blocos, relações ou sessões da primeira conta.

@@ -156,7 +156,12 @@ create or replace function public.reschedule_planned_study_block(
   p_new_block_id uuid, p_operation_id uuid, p_block_id uuid, p_updated_at timestamptz,
   p_new_date date, p_new_local_start_time time default null
 ) returns public.planned_study_blocks language plpgsql security invoker set search_path = '' as $$
-declare original public.planned_study_blocks; result public.planned_study_blocks; item_id uuid;
+declare
+  original public.planned_study_blocks;
+  result public.planned_study_blocks;
+  item_id uuid;
+  actual_seconds bigint;
+  remaining_seconds bigint;
 begin
   select * into result from public.planned_study_blocks
     where creation_operation_id = p_operation_id and rescheduled_from_block_id = p_block_id;
@@ -167,25 +172,57 @@ begin
   end if;
   select study_plan_item_id into item_id from public.planned_study_block_items where planned_study_block_id = original.id order by study_plan_item_id limit 1;
   if item_id is null then raise exception 'Bloco sem item de plano.' using errcode = '23514'; end if;
+  select coalesce(sum(actual_duration_seconds), 0) into actual_seconds
+  from public.study_sessions where planned_study_block_id = original.id;
+  remaining_seconds := original.planned_duration_seconds - actual_seconds;
+  if remaining_seconds <= 0 then
+    raise exception 'O bloco não possui tempo pendente para reagendar.' using errcode = '23514';
+  end if;
   update public.planned_study_blocks set status = 'RESCHEDULED', updated_at = now() where id = original.id;
   insert into public.planned_study_blocks (id, study_plan_id, planned_study_date, planned_local_start_time, planned_duration_seconds, status, creation_operation_id, rescheduled_from_block_id, provenance_source_field)
-  values (p_new_block_id, original.study_plan_id, p_new_date, p_new_local_start_time, original.planned_duration_seconds, 'PLANNED', p_operation_id, original.id, 'today_planning_form') returning * into result;
+  values (p_new_block_id, original.study_plan_id, p_new_date, p_new_local_start_time, remaining_seconds::integer, 'PLANNED', p_operation_id, original.id, 'today_planning_form') returning * into result;
   insert into public.planned_study_block_items (planned_study_block_id, study_plan_item_id, planned_duration_seconds, allocation_weight)
-  values (result.id, item_id, original.planned_duration_seconds, 1);
+  values (result.id, item_id, remaining_seconds::integer, 1);
   return result;
 end $$;
 revoke all on function public.reschedule_planned_study_block(uuid, uuid, uuid, timestamptz, date, time) from public;
 grant execute on function public.reschedule_planned_study_block(uuid, uuid, uuid, timestamptz, date, time) to authenticated;
 
 create or replace function public.recalculate_planned_block_status() returns trigger language plpgsql set search_path = '' as $$
-declare block_id uuid; planned_seconds integer; actual_seconds bigint; current_status text;
+declare
+  block_id uuid;
+  block_ids uuid[];
+  planned_seconds integer;
+  actual_seconds bigint;
+  current_status text;
 begin
-  block_id := coalesce(new.planned_study_block_id, old.planned_study_block_id);
-  if block_id is null then return null; end if;
-  select planned_duration_seconds, status into planned_seconds, current_status from public.planned_study_blocks where id = block_id;
-  if not found or current_status in ('CANCELLED', 'RESCHEDULED') then return null; end if;
-  select coalesce(sum(actual_duration_seconds), 0) into actual_seconds from public.study_sessions where planned_study_block_id = block_id;
-  update public.planned_study_blocks set status = case when actual_seconds = 0 then 'PLANNED' when actual_seconds < planned_seconds then 'PARTIALLY_COMPLETED' else 'COMPLETED' end, updated_at = now() where id = block_id;
+  if tg_op = 'INSERT' then
+    block_ids := array[new.planned_study_block_id];
+  elsif tg_op = 'DELETE' then
+    block_ids := array[old.planned_study_block_id];
+  else
+    block_ids := array[new.planned_study_block_id];
+    if old.planned_study_block_id is distinct from new.planned_study_block_id then
+      block_ids := array_append(block_ids, old.planned_study_block_id);
+    end if;
+  end if;
+
+  foreach block_id in array block_ids loop
+    if block_id is null then continue; end if;
+    select planned_duration_seconds, status into planned_seconds, current_status
+    from public.planned_study_blocks where id = block_id;
+    if not found or current_status in ('CANCELLED', 'RESCHEDULED') then continue; end if;
+    select coalesce(sum(actual_duration_seconds), 0) into actual_seconds
+    from public.study_sessions where planned_study_block_id = block_id;
+    update public.planned_study_blocks
+    set status = case
+      when actual_seconds = 0 then 'PLANNED'
+      when actual_seconds < planned_seconds then 'PARTIALLY_COMPLETED'
+      else 'COMPLETED'
+    end,
+    updated_at = now()
+    where id = block_id;
+  end loop;
   return null;
 end $$;
 create trigger recalculate_block_after_session after insert or update or delete on public.study_sessions
