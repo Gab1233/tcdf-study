@@ -15,9 +15,10 @@ type AppScreenProps = PropsWithChildren<{
   title: string;
   subtitle: string;
   action?: ReactNode;
+  statusMessage?: string;
 }>;
 
-export function AppScreen({ title, subtitle, action, children }: AppScreenProps) {
+export function AppScreen({ title, subtitle, action, statusMessage = demoNotice, children }: AppScreenProps) {
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <ScrollView
@@ -34,7 +35,7 @@ export function AppScreen({ title, subtitle, action, children }: AppScreenProps)
             </View>
             {action}
           </View>
-          <DemoBadge />
+          <StatusBadge message={statusMessage} />
           {children}
         </View>
       </ScrollView>
@@ -42,11 +43,11 @@ export function AppScreen({ title, subtitle, action, children }: AppScreenProps)
   );
 }
 
-export function DemoBadge() {
+export function StatusBadge({ message }: { message: string }) {
   return (
     <View accessibilityRole="text" style={styles.notice}>
       <View style={styles.noticeDot} />
-      <Text style={styles.noticeText}>{demoNotice}</Text>
+      <Text style={styles.noticeText}>{message}</Text>
     </View>
   );
 }

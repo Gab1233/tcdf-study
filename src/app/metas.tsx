@@ -4,8 +4,8 @@ import { palette } from '@/constants/design';
 
 export default function GoalsScreen() {
   return <AppScreen title="Metas e configurações" subtitle="Personalize sua rotina de preparação">
-    <SectionTitle>Metas de estudo</SectionTitle><Card><Setting title="Meta semanal" detail="12 horas" /><Divider /><Setting title="Questões por semana" detail="250 questões" /><Divider /><Setting title="Dias de estudo" detail="Segunda a sábado" /></Card>
-    <SectionTitle>Preferências</SectionTitle><Card><Setting title="Lembretes diários" detail="Às 08:00" toggle /><Divider /><Setting title="Tema" detail="Claro" /><Divider /><Setting title="Duração padrão" detail="50 minutos" /></Card>
+    <SectionTitle>Metas de estudo</SectionTitle><Card><Setting title="Meta semanal" detail="Não definida" /><Divider /><Setting title="Questões por semana" detail="Não definida" /><Divider /><Setting title="Dias de estudo" detail="Não definidos" /></Card>
+    <SectionTitle>Preferências</SectionTitle><Card><Setting title="Lembretes diários" detail="Desativados" toggle /><Divider /><Setting title="Tema" detail="Claro" /><Divider /><Setting title="Duração padrão" detail="Não definida" /></Card>
     <SectionTitle>Sobre</SectionTitle><Card><Text style={styles.name}>TCDF Study</Text><Text style={styles.detail}>Versão de demonstração · V0.2</Text><Text style={styles.disclaimer}>Nenhuma informação é salva. Integrações, autenticação, cálculos reais e recursos de IA não fazem parte desta etapa.</Text></Card>
   </AppScreen>;
 }
