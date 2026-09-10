@@ -6,6 +6,7 @@ import { AppScreen, Card, MetricCard, SectionTitle, sharedStyles } from '@/compo
 import { SettingsLink } from '@/components/settings-link';
 import { palette } from '@/constants/design';
 import { getStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
+import { getTodayQuestionCount } from '@/data/repositories/question-batch-repository';
 import { cancelPlannedBlock, createPlannedBlock, getDailyPlanning, reschedulePlannedBlock, type DailyPlanningSnapshot, type PlannedBlockRecord } from '@/data/repositories/planning-repository';
 import type { StudyPlan, StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
 import type { StudyActivityKind } from '@/domain/models';
@@ -36,6 +37,7 @@ export default function TodayScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [timer, setTimer] = useState<ActiveTimer | null>(null);
+  const [todayQuestionCount, setTodayQuestionCount] = useState(0);
   const [timerActivity, setTimerActivity] = useState<StudyActivityKind>('THEORY');
   const [timerItemId, setTimerItemId] = useState('');
   const [timerStartId, setTimerStartId] = useState<UUID>(() => createUuid());
@@ -54,9 +56,9 @@ export default function TodayScreen() {
       const included = planSnapshot.items.filter((item) => item.includedInPlan);
       setPlan(planSnapshot.plan); setItems(included);
       if (planSnapshot.plan) {
-        const [daily, activeTimer] = await Promise.all([getDailyPlanning(planSnapshot.plan.id, today), getActiveStudyTimer(planSnapshot.plan.id)]);
-        setSnapshot(daily); setTimer(activeTimer);
-      } else { setSnapshot({ blocks: [], plannedDurationSeconds: 0, actualDurationSeconds: 0 }); setTimer(null); }
+        const [daily, activeTimer, questionCount] = await Promise.all([getDailyPlanning(planSnapshot.plan.id, today), getActiveStudyTimer(planSnapshot.plan.id), getTodayQuestionCount(planSnapshot.plan.id, today)]);
+        setSnapshot(daily); setTimer(activeTimer); setTodayQuestionCount(questionCount);
+      } else { setSnapshot({ blocks: [], plannedDurationSeconds: 0, actualDurationSeconds: 0 }); setTimer(null); setTodayQuestionCount(0); }
       setForm((current) => ({ ...current, planItemId: current.planItemId || included[0]?.id || '' }));
       setTimerItemId((current) => current || included[0]?.id || '');
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Não foi possível carregar o dia.'); }
@@ -139,8 +141,9 @@ export default function TodayScreen() {
     <View style={sharedStyles.grid}>
       <MetricCard label="TEMPO PLANEJADO" value={loading ? '—' : formatDuration(snapshot.plannedDurationSeconds)} detail="Blocos vigentes de hoje"/>
       <MetricCard label="TEMPO REALIZADO" value={loading ? '—' : formatDuration(snapshot.actualDurationSeconds)} detail="Alocações diárias de sessões"/>
-      <MetricCard label="QUESTÕES" value="—" detail="Módulo de questões ainda não implementado"/>
+      <MetricCard label="QUESTÕES" value={loading ? '—' : String(todayQuestionCount)} detail="Baterias comuns ativas de hoje"/>
     </View>
+    <Pressable onPress={() => router.push('/questoes')} style={styles.retry}><Text style={styles.linkText}>Registrar bateria de questões</Text></Pressable>
     <SectionTitle>Planejar bloco</SectionTitle>
     <Card>
       {!plan || items.length === 0 ? <Text style={styles.muted}>Inclua ao menos um item em Meu plano antes de planejar.</Text> : <>

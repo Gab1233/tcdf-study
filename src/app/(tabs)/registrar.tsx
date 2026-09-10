@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { AppScreen, Card, SectionTitle, sharedStyles } from '@/components/app-screen';
 import {
@@ -151,6 +151,7 @@ export default function RegisterScreen() {
   }
 
   return <AppScreen title="Registrar" subtitle="Registre uma sessão de estudo" statusMessage="Sessões pessoais protegidas pela sua conta">
+    <Card><View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>Resolveu questões?</Text><Text style={styles.muted}>Registre rapidamente uma bateria agregada, com resultado e classificação dos erros.</Text></View><Pressable onPress={() => router.push('/questoes')} style={styles.secondary}><Text style={styles.linkText}>Registrar bateria</Text></Pressable></View></Card>
     <View style={styles.toolbar}><Text style={styles.syncText}>{catalog.source === 'SUPABASE' ? 'Catálogo conectado ao Supabase' : 'Catálogo local de referência'}</Text><Pressable onPress={() => { retryCatalog(); setReload((value) => value + 1); }} style={styles.link}><Text style={styles.linkText}>Atualizar</Text></Pressable></View>
     {(loading || catalogLoading) && <Card style={styles.loading}><ActivityIndicator color={palette.primary}/><Text style={styles.muted}>Carregando plano e sessões…</Text></Card>}
     {warning && <Feedback warning text={warning}/>}

@@ -32,6 +32,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Protected guard={Boolean(session)}>
           <Stack.Screen name="metas" options={{ title: 'Metas e configurações' }} />
+          <Stack.Screen name="questoes" options={{ title: 'Baterias de questões' }} />
         </Stack.Protected>
       </Stack>
     </>
