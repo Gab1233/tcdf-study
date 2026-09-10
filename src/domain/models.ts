@@ -11,6 +11,7 @@ export type ImportExecutionStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILE
 export type ImportReviewStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
 export type QuestionOutcome = 'CORRECT' | 'WRONG' | 'BLANK';
 export type QuestionExposure = 'FIRST_SEEN' | 'REPEATED';
+export type StudyActivityKind = 'THEORY' | 'QUESTIONS' | 'REVIEW' | 'MIXED';
 export type DiagnosticErrorCode = 'C' | 'CC' | 'L' | 'I' | 'A' | 'CAL' | 'EX' | 'T';
 export type ProvenanceKind =
   | 'OFFICIAL_SOURCE'
@@ -226,7 +227,7 @@ export interface PlannedStudyBlock {
   timeZone: typeof STUDY_TIME_ZONE;
   plannedLocalStartTime: string | null;
   plannedDurationSeconds: number;
-  status: 'PLANNED' | 'CANCELLED' | 'COMPLETED' | 'PARTIALLY_COMPLETED';
+  status: 'PLANNED' | 'CANCELLED' | 'COMPLETED' | 'PARTIALLY_COMPLETED' | 'RESCHEDULED';
   provenance: DataProvenance;
 }
 
@@ -242,8 +243,8 @@ export interface StudySession {
   id: UUID;
   studyPlanId: UUID;
   plannedStudyBlockId: UUID | null;
-  activityKind: 'THEORY' | 'QUESTIONS' | 'REVIEW' | 'MIXED';
-  startedAtUtc: ISOInstant;
+  activityKind: StudyActivityKind;
+  startedAtUtc: ISOInstant | null;
   endedAtUtc: ISOInstant | null;
   studyDate: LocalDate;
   timeZone: typeof STUDY_TIME_ZONE;
@@ -265,6 +266,33 @@ export interface StudySessionDayAllocation {
   studyDate: LocalDate;
   timeZone: typeof STUDY_TIME_ZONE;
   actualDurationSeconds: number;
+}
+
+export type StudyTimerStatus = 'RUNNING' | 'PAUSED' | 'FINALIZED' | 'CANCELLED';
+
+export interface StudyTimerSegment {
+  id: UUID;
+  timerRunId: UUID;
+  startedAtUtc: ISOInstant;
+  endedAtUtc: ISOInstant | null;
+  createdAt: ISOInstant;
+}
+
+export interface StudyTimerRun {
+  id: UUID;
+  studyPlanId: UUID;
+  studyPlanItemId: UUID;
+  plannedStudyBlockId: UUID | null;
+  activityKind: StudyActivityKind;
+  status: StudyTimerStatus;
+  creationOperationId: UUID;
+  startedAtUtc: ISOInstant;
+  finalizedAtUtc: ISOInstant | null;
+  finalizedSessionId: UUID | null;
+  timeZone: typeof STUDY_TIME_ZONE;
+  createdAt: ISOInstant;
+  updatedAt: ISOInstant;
+  provenance: DataProvenance;
 }
 
 export interface QuestionBatch {
@@ -371,8 +399,15 @@ export interface Goal {
   studyPlanItemId: UUID | null;
   kind: 'TIME' | 'QUESTIONS' | 'REVIEWS' | 'MASTERY';
   targetValue: number | null;
+  targetUnit: 'SECONDS' | 'COUNT' | 'PERCENTAGE';
   startsOn: LocalDate;
   endsOn: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  status: 'ACTIVE' | 'SUPERSEDED' | 'CANCELLED';
+  supersedesGoalId: UUID | null;
+  creationOperationId: UUID;
+  createdAt: ISOInstant;
+  cancelledAt: ISOInstant | null;
   provenance: DataProvenance;
 }
 
