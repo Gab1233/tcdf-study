@@ -7,6 +7,7 @@ export type StudySessionRecord = StudySession & {
   updatedAt: string;
   plannedDurationSeconds: number | null;
   studyPlanItemId: UUID;
+  isTimed: boolean;
 };
 
 export type SaveManualSessionInput = {
@@ -94,6 +95,7 @@ function mapSession(row: Record<string, unknown>, studyPlanItemId: UUID): StudyS
     updatedAt: row.updated_at as string,
     plannedDurationSeconds: block ? block.planned_duration_seconds as number : null,
     studyPlanItemId,
+    isTimed: row.provenance_source_field === 'study_timer',
   };
 }
 

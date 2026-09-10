@@ -268,6 +268,33 @@ export interface StudySessionDayAllocation {
   actualDurationSeconds: number;
 }
 
+export type StudyTimerStatus = 'RUNNING' | 'PAUSED' | 'FINALIZED' | 'CANCELLED';
+
+export interface StudyTimerSegment {
+  id: UUID;
+  timerRunId: UUID;
+  startedAtUtc: ISOInstant;
+  endedAtUtc: ISOInstant | null;
+  createdAt: ISOInstant;
+}
+
+export interface StudyTimerRun {
+  id: UUID;
+  studyPlanId: UUID;
+  studyPlanItemId: UUID;
+  plannedStudyBlockId: UUID | null;
+  activityKind: StudyActivityKind;
+  status: StudyTimerStatus;
+  creationOperationId: UUID;
+  startedAtUtc: ISOInstant;
+  finalizedAtUtc: ISOInstant | null;
+  finalizedSessionId: UUID | null;
+  timeZone: typeof STUDY_TIME_ZONE;
+  createdAt: ISOInstant;
+  updatedAt: ISOInstant;
+  provenance: DataProvenance;
+}
+
 export interface QuestionBatch {
   id: UUID;
   studyPlanId: UUID;
