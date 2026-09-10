@@ -99,6 +99,7 @@ export interface StudyPlan {
 export interface StudyPlanItem {
   id: UUID;
   studyPlanId: UUID;
+  officialNoticeId: UUID;
   syllabusNodeId: UUID;
   difficulty: 1 | 2 | 3 | 4 | 5 | null;
   volume: 1 | 2 | 3 | 4 | 5 | null;
@@ -168,7 +169,8 @@ export interface PerceivedMasteryMeasurement {
 export interface ObservedPerformanceMeasurement {
   id: UUID;
   studyPlanItemId: UUID;
-  value: Percentage | null;
+  // CEBRASPE_NET_PERCENT aceita -100..100; as demais métricas aceitam 0..100.
+  value: number | null;
   metricCode: 'GROSS_ACCURACY' | 'ANSWERED_ACCURACY' | 'CEBRASPE_NET_PERCENT' | 'RETENTION_ACCURACY';
   windowStartUtc: ISOInstant;
   windowEndUtc: ISOInstant;

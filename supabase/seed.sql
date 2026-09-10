@@ -1,0 +1,3 @@
+-- Lote A: o catálogo oficial não é carregado automaticamente.
+-- O seed versionado será gerado a partir do pipeline oficial e aplicado somente
+-- após a confirmação manual do projeto remoto, em uma etapa posterior autorizada.

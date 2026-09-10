@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 
 import { palette } from '@/constants/design';
+import { useAuth } from '@/providers/auth-provider';
 
 const tabIcons: Record<string, string> = {
   index: '●',
@@ -9,9 +10,11 @@ const tabIcons: Record<string, string> = {
   registrar: '＋',
   dashboard: '▦',
   diagnostico: '◉',
+  conta: '♙',
 };
 
 export default function TabsLayout() {
+  const { session } = useAuth();
   const { width } = useWindowDimensions();
   const usesSidebar = width >= 900;
 
@@ -33,11 +36,14 @@ export default function TabsLayout() {
           </Text>
         ),
       })}>
-      <Tabs.Screen name="index" options={{ title: 'Hoje' }} />
+      <Tabs.Protected guard={Boolean(session)}>
+        <Tabs.Screen name="index" options={{ title: 'Hoje' }} />
+        <Tabs.Screen name="registrar" options={{ title: 'Registrar' }} />
+        <Tabs.Screen name="dashboard" options={{ title: 'Dashboard' }} />
+        <Tabs.Screen name="diagnostico" options={{ title: 'Diagnóstico' }} />
+      </Tabs.Protected>
       <Tabs.Screen name="edital" options={{ title: 'Edital' }} />
-      <Tabs.Screen name="registrar" options={{ title: 'Registrar' }} />
-      <Tabs.Screen name="dashboard" options={{ title: 'Dashboard' }} />
-      <Tabs.Screen name="diagnostico" options={{ title: 'Diagnóstico' }} />
+      <Tabs.Screen name="conta" options={{ title: 'Conta' }} />
     </Tabs>
   );
 }
