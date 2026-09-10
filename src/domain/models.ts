@@ -11,6 +11,7 @@ export type ImportExecutionStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILE
 export type ImportReviewStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
 export type QuestionOutcome = 'CORRECT' | 'WRONG' | 'BLANK';
 export type QuestionExposure = 'FIRST_SEEN' | 'REPEATED';
+export type StudyActivityKind = 'THEORY' | 'QUESTIONS' | 'REVIEW' | 'MIXED';
 export type DiagnosticErrorCode = 'C' | 'CC' | 'L' | 'I' | 'A' | 'CAL' | 'EX' | 'T';
 export type ProvenanceKind =
   | 'OFFICIAL_SOURCE'
@@ -242,7 +243,7 @@ export interface StudySession {
   id: UUID;
   studyPlanId: UUID;
   plannedStudyBlockId: UUID | null;
-  activityKind: 'THEORY' | 'QUESTIONS' | 'REVIEW' | 'MIXED';
+  activityKind: StudyActivityKind;
   startedAtUtc: ISOInstant;
   endedAtUtc: ISOInstant | null;
   studyDate: LocalDate;
