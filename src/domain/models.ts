@@ -377,11 +377,21 @@ export interface QuestionAttemptErrorClassification {
 
 export interface Review {
   id: UUID;
+  studyPlanId: UUID;
   studyPlanItemId: UUID;
-  studySessionId: UUID | null;
-  scheduledForUtc: ISOInstant | null;
+  sourceStudySessionId: UUID | null;
+  sourceQuestionBatchId: UUID | null;
+  rescheduledFromReviewId: UUID | null;
+  scheduledDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'RESCHEDULED';
   completedAtUtc: ISOInstant | null;
   reviewMethod: string | null;
+  resultKind: 'POOR' | 'PARTIAL' | 'GOOD' | 'STRONG' | null;
+  note: string | null;
+  creationOperationId: UUID;
+  createdAt: ISOInstant;
+  updatedAt: ISOInstant;
   provenance: DataProvenance;
 }
 

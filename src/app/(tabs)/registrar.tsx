@@ -151,6 +151,7 @@ export default function RegisterScreen() {
   }
 
   return <AppScreen title="Registrar" subtitle="Registre uma sessão de estudo" statusMessage="Sessões pessoais protegidas pela sua conta">
+    <Card><View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>Hora de revisar?</Text><Text style={styles.muted}>Crie, conclua, reagende ou cancele revisões sem misturá-las às sessões.</Text></View><Pressable onPress={() => router.push('/revisoes')} style={styles.secondary}><Text style={styles.linkText}>Registrar revisão</Text></Pressable></View></Card>
     <Card><View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>Resolveu questões?</Text><Text style={styles.muted}>Registre rapidamente uma bateria agregada, com resultado e classificação dos erros.</Text></View><Pressable onPress={() => router.push('/questoes')} style={styles.secondary}><Text style={styles.linkText}>Registrar bateria</Text></Pressable></View></Card>
     <View style={styles.toolbar}><Text style={styles.syncText}>{catalog.source === 'SUPABASE' ? 'Catálogo conectado ao Supabase' : 'Catálogo local de referência'}</Text><Pressable onPress={() => { retryCatalog(); setReload((value) => value + 1); }} style={styles.link}><Text style={styles.linkText}>Atualizar</Text></Pressable></View>
     {(loading || catalogLoading) && <Card style={styles.loading}><ActivityIndicator color={palette.primary}/><Text style={styles.muted}>Carregando plano e sessões…</Text></Card>}
