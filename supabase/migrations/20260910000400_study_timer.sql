@@ -68,7 +68,7 @@ grant select, insert on public.study_timer_operations to authenticated;
 create or replace function public.validate_timer_relations() returns trigger language plpgsql set search_path = '' as $$
 declare item_plan uuid; block_plan uuid; session_plan uuid;
 begin
-  select study_plan_id into item_plan from public.study_plan_items where id = new.study_plan_item_id and included_in_plan;
+  select study_plan_id into item_plan from public.study_plan_items where id = new.study_plan_item_id;
   if item_plan is null or item_plan <> new.study_plan_id then raise exception 'Item não pertence ao plano.' using errcode = '23514'; end if;
   if new.planned_study_block_id is not null then
     select study_plan_id into block_plan from public.planned_study_blocks where id = new.planned_study_block_id;
@@ -81,6 +81,24 @@ begin
   return new;
 end $$;
 create trigger validate_timer_relations before insert or update on public.study_timer_runs for each row execute function public.validate_timer_relations();
+
+-- Um bloco em uso por timer ativo não pode ser cancelado ou reagendado, nem
+-- mesmo por escrita direta fora da interface. Recalcular progresso continua permitido.
+create or replace function public.protect_block_with_active_timer() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.status in ('CANCELLED', 'RESCHEDULED')
+    and new.status is distinct from old.status
+    and exists (
+      select 1 from public.study_timer_runs
+      where planned_study_block_id = old.id and status in ('RUNNING', 'PAUSED')
+    )
+  then
+    raise exception 'Finalize ou cancele o cronômetro ativo antes de alterar o bloco.' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+create trigger protect_block_with_active_timer before update on public.planned_study_blocks
+for each row execute function public.protect_block_with_active_timer();
 
 create or replace function public.protect_timed_session() returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -97,6 +115,10 @@ declare result public.study_timer_runs; server_now timestamptz := clock_timestam
 begin
   select * into result from public.study_timer_runs where study_plan_id = p_study_plan_id and creation_operation_id = p_operation_id;
   if found then return result; end if;
+  if not exists (
+    select 1 from public.study_plan_items
+    where id = p_study_plan_item_id and study_plan_id = p_study_plan_id and included_in_plan
+  ) then raise exception 'Item não está incluído no plano.' using errcode = '23514'; end if;
   if p_planned_study_block_id is not null and not exists (select 1 from public.planned_study_blocks where id = p_planned_study_block_id and study_plan_id = p_study_plan_id and status in ('PLANNED', 'PARTIALLY_COMPLETED')) then raise exception 'Bloco indisponível para iniciar cronômetro.' using errcode = '23514'; end if;
   insert into public.study_timer_runs (id, study_plan_id, study_plan_item_id, planned_study_block_id, activity_kind, status, creation_operation_id, started_at_utc)
   values (p_timer_id, p_study_plan_id, p_study_plan_item_id, p_planned_study_block_id, p_activity_kind, 'RUNNING', p_operation_id, server_now) returning * into result;
