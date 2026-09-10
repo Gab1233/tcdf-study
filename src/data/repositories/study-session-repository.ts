@@ -64,8 +64,8 @@ export async function saveManualStudySession(input: SaveManualSessionInput): Pro
 
 export async function deleteStudySession(id: UUID) {
   const client = requireClient();
-  const { error, count } = await client.from('study_sessions').delete({ count: 'exact' }).eq('id', id);
-  if (error || count !== 1) throw new RepositoryError('Não foi possível excluir a sessão. Atualize e tente novamente.');
+  const { data, error } = await client.rpc('delete_manual_study_session', { p_session_id: id });
+  if (error || data !== true) throw new RepositoryError('Não foi possível excluir a sessão. Atualize e tente novamente.');
 }
 
 function mapSession(row: Record<string, unknown>, studyPlanItemId: UUID): StudySessionRecord {
@@ -75,7 +75,7 @@ function mapSession(row: Record<string, unknown>, studyPlanItemId: UUID): StudyS
     studyPlanId: row.study_plan_id as UUID,
     plannedStudyBlockId: row.planned_study_block_id as UUID | null,
     activityKind: row.activity_kind as StudyActivityKind,
-    startedAtUtc: row.started_at_utc as string,
+    startedAtUtc: row.started_at_utc as string | null,
     endedAtUtc: row.ended_at_utc as string | null,
     studyDate: row.study_date as string,
     timeZone: 'America/Fortaleza',

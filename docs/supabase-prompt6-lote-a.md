@@ -10,6 +10,12 @@ npx supabase db push
 
 Não é necessário alterar chaves do cliente nem desabilitar RLS. Depois do `db push`, reinicie/atualize os clientes para que a função RPC e as tabelas estejam disponíveis.
 
+Sessões registradas apenas com data e duração não recebem um horário fictício:
+`study_date` e `actual_duration_seconds` são autoritativos, enquanto
+`started_at_utc` e `ended_at_utc` permanecem nulos até existir um intervalo real.
+A exclusão usa uma RPC transacional que também remove o bloco planejado criado
+exclusivamente pelo formulário manual e seus itens, sem apagar blocos compartilhados.
+
 ## Roteiro manual Android ↔ Web
 
 1. Entre no celular e na Web com a mesma conta e confirme que há ao menos um item incluído em **Plano**.

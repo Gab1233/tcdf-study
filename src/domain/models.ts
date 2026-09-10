@@ -244,7 +244,7 @@ export interface StudySession {
   studyPlanId: UUID;
   plannedStudyBlockId: UUID | null;
   activityKind: StudyActivityKind;
-  startedAtUtc: ISOInstant;
+  startedAtUtc: ISOInstant | null;
   endedAtUtc: ISOInstant | null;
   studyDate: LocalDate;
   timeZone: typeof STUDY_TIME_ZONE;

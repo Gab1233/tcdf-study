@@ -30,7 +30,7 @@ create table public.study_sessions (
   planned_study_block_id uuid references public.planned_study_blocks(id) on delete set null,
   creation_operation_id uuid not null,
   activity_kind text not null check (activity_kind in ('THEORY', 'QUESTIONS', 'REVIEW', 'MIXED')),
-  started_at_utc timestamptz not null,
+  started_at_utc timestamptz,
   ended_at_utc timestamptz,
   study_date date not null,
   time_zone text not null default 'America/Fortaleza' check (time_zone = 'America/Fortaleza'),
@@ -145,9 +145,7 @@ begin
     end if;
     insert into public.study_sessions (id, study_plan_id, planned_study_block_id, creation_operation_id, activity_kind, started_at_utc, ended_at_utc, study_date, actual_duration_seconds, note, provenance_source_field)
     values (p_session_id, p_study_plan_id, block_id, p_operation_id, p_activity_kind,
-      (p_study_date::timestamp + time '12:00') at time zone 'America/Fortaleza',
-      ((p_study_date::timestamp + time '12:00') at time zone 'America/Fortaleza') + make_interval(secs => p_actual_duration_seconds),
-      p_study_date, p_actual_duration_seconds, nullif(btrim(p_note), ''), 'manual_session_form')
+      null, null, p_study_date, p_actual_duration_seconds, nullif(btrim(p_note), ''), 'manual_session_form')
     on conflict (study_plan_id, creation_operation_id) do nothing returning * into result;
     get diagnostics inserted_count = row_count;
     if inserted_count = 0 then
@@ -173,9 +171,8 @@ begin
       insert into public.planned_study_block_items values (block_id, p_study_plan_item_id, p_planned_duration_seconds, 1, null);
     end if;
     update public.study_sessions set planned_study_block_id = block_id, activity_kind = p_activity_kind,
-      started_at_utc = (p_study_date::timestamp + time '12:00') at time zone 'America/Fortaleza',
-      ended_at_utc = ((p_study_date::timestamp + time '12:00') at time zone 'America/Fortaleza') + make_interval(secs => p_actual_duration_seconds),
-      study_date = p_study_date, actual_duration_seconds = p_actual_duration_seconds, note = nullif(btrim(p_note), ''), updated_at = now()
+      started_at_utc = null, ended_at_utc = null, study_date = p_study_date,
+      actual_duration_seconds = p_actual_duration_seconds, note = nullif(btrim(p_note), ''), updated_at = now()
     where id = p_session_id and study_plan_id = p_study_plan_id and updated_at = p_expected_updated_at returning * into result;
     if not found then raise exception 'A sessão foi alterada em outro cliente. Atualize e tente novamente.' using errcode = '40001'; end if;
     delete from public.study_session_items where study_session_id = p_session_id;
@@ -188,3 +185,35 @@ end $$;
 
 revoke all on function public.save_manual_study_session(uuid, uuid, uuid, uuid, text, date, integer, integer, text, timestamptz) from public;
 grant execute on function public.save_manual_study_session(uuid, uuid, uuid, uuid, text, date, integer, integer, text, timestamptz) to authenticated;
+
+-- Exclui a sessão e, apenas quando foi criado pelo formulário manual e não é
+-- compartilhado, também o bloco planejado. A chamada inteira é transacional.
+create or replace function public.delete_manual_study_session(p_session_id uuid)
+returns boolean language plpgsql security invoker set search_path = '' as $$
+declare block_id uuid; deleted_count integer;
+begin
+  select planned_study_block_id into block_id
+  from public.study_sessions
+  where id = p_session_id;
+  if not found then return false; end if;
+
+  delete from public.study_sessions where id = p_session_id;
+  get diagnostics deleted_count = row_count;
+  if deleted_count <> 1 then return false; end if;
+
+  if block_id is not null
+    and exists (
+      select 1 from public.planned_study_blocks
+      where id = block_id and provenance_source_field = 'manual_session_form'
+    )
+    and not exists (
+      select 1 from public.study_sessions where planned_study_block_id = block_id
+    )
+  then
+    delete from public.planned_study_blocks where id = block_id;
+  end if;
+  return true;
+end $$;
+
+revoke all on function public.delete_manual_study_session(uuid) from public;
+grant execute on function public.delete_manual_study_session(uuid) to authenticated;
