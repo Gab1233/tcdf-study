@@ -42,7 +42,15 @@ create table public.essay_practices (
   provenance_source_entity_id uuid, provenance_source_field text not null default 'essay_practice_form',
   provenance_methodology_version text not null default 'manual-essay-practice-v1', provenance_recorded_at timestamptz not null default now(),
   unique (study_plan_id, creation_operation_id),
-  constraint essay_score_consistency check ((score_value is null and score_max is null) or (score_value is not null and score_max is not null and score_max > 0 and score_value >= 0 and score_value <= score_max and length(btrim(correction_source_label)) > 0))
+  constraint essay_score_consistency check (
+    (score_value is null and score_max is null)
+    or (
+      score_value is not null and score_max is not null
+      and score_max > 0 and score_value >= 0 and score_value <= score_max
+      and correction_source_label is not null
+      and length(btrim(correction_source_label)) > 0
+    )
+  )
 );
 
 create index mock_exams_plan_date_idx on public.mock_exams (study_plan_id, exam_date desc, created_at desc);
@@ -61,7 +69,18 @@ grant select, insert, update on public.mock_exams, public.essay_practices to aut
 create or replace function public.validate_observed_fact_update() returns trigger language plpgsql set search_path = '' as $$
 begin
   if old.status = 'VOIDED' then raise exception 'Registro anulado é terminal.' using errcode = '23514'; end if;
-  if new.study_plan_id <> old.study_plan_id or new.creation_operation_id <> old.creation_operation_id then raise exception 'Plano e operação de criação são imutáveis.' using errcode = '23514'; end if;
+  if new.study_plan_id is distinct from old.study_plan_id
+    or new.creation_operation_id is distinct from old.creation_operation_id
+    or new.created_at is distinct from old.created_at
+    or new.provenance_kind is distinct from old.provenance_kind
+    or new.provenance_source_entity_id is distinct from old.provenance_source_entity_id
+    or new.provenance_source_field is distinct from old.provenance_source_field
+    or new.provenance_methodology_version is distinct from old.provenance_methodology_version
+    or new.provenance_recorded_at is distinct from old.provenance_recorded_at
+  then raise exception 'Metadados de criação e proveniência são imutáveis.' using errcode = '23514'; end if;
+  if new.status = 'VOIDED'
+    and (to_jsonb(new) - array['status', 'updated_at']) is distinct from (to_jsonb(old) - array['status', 'updated_at'])
+  then raise exception 'A anulação não pode alterar o fato observado.' using errcode = '23514'; end if;
   return new;
 end $$;
 create trigger validate_mock_exam_update before update on public.mock_exams for each row execute function public.validate_observed_fact_update();
@@ -97,7 +116,7 @@ exception when unique_violation then select * into result from public.mock_exams
 end $$;
 
 create or replace function public.void_mock_exam(p_id uuid,p_expected_updated_at timestamptz) returns public.mock_exams language plpgsql security invoker set search_path='' as $$
-declare result public.mock_exams; begin select * into result from public.mock_exams where id=p_id for update; if not found then raise exception 'Simulado não encontrado.' using errcode='P0002'; end if; if result.status <> 'ACTIVE' then raise exception 'Somente simulado ativo pode ser anulado.' using errcode='23514'; end if; if result.updated_at <> p_expected_updated_at then raise exception 'O simulado foi alterado em outro dispositivo. Atualize e tente novamente.' using errcode='40001'; end if; update public.mock_exams set status='VOIDED',updated_at=clock_timestamp() where id=p_id returning * into result; return result; end $$;
+declare result public.mock_exams; begin select * into result from public.mock_exams where id=p_id for update; if not found then raise exception 'Simulado não encontrado.' using errcode='P0002'; end if; if result.status = 'VOIDED' then return result; end if; if result.updated_at <> p_expected_updated_at then raise exception 'O simulado foi alterado em outro dispositivo. Atualize e tente novamente.' using errcode='40001'; end if; update public.mock_exams set status='VOIDED',updated_at=clock_timestamp() where id=p_id returning * into result; return result; end $$;
 
 create or replace function public.save_essay_practice(p_id uuid,p_study_plan_id uuid,p_study_plan_item_id uuid,p_practice_date date,p_practice_kind text,p_theme text,p_prompt text,p_source_label text,p_duration_seconds integer,p_line_count integer,p_score_value numeric,p_score_max numeric,p_correction_source_label text,p_note text,p_creation_operation_id uuid,p_expected_updated_at timestamptz default null)
 returns public.essay_practices language plpgsql security invoker set search_path='' as $$
@@ -114,7 +133,7 @@ exception when unique_violation then select * into result from public.essay_prac
 end $$;
 
 create or replace function public.void_essay_practice(p_id uuid,p_expected_updated_at timestamptz) returns public.essay_practices language plpgsql security invoker set search_path='' as $$
-declare result public.essay_practices; begin select * into result from public.essay_practices where id=p_id for update; if not found then raise exception 'Prática não encontrada.' using errcode='P0002'; end if; if result.status <> 'ACTIVE' then raise exception 'Somente prática ativa pode ser anulada.' using errcode='23514'; end if; if result.updated_at <> p_expected_updated_at then raise exception 'A prática foi alterada em outro dispositivo. Atualize e tente novamente.' using errcode='40001'; end if; update public.essay_practices set status='VOIDED',updated_at=clock_timestamp() where id=p_id returning * into result; return result; end $$;
+declare result public.essay_practices; begin select * into result from public.essay_practices where id=p_id for update; if not found then raise exception 'Prática não encontrada.' using errcode='P0002'; end if; if result.status = 'VOIDED' then return result; end if; if result.updated_at <> p_expected_updated_at then raise exception 'A prática foi alterada em outro dispositivo. Atualize e tente novamente.' using errcode='40001'; end if; update public.essay_practices set status='VOIDED',updated_at=clock_timestamp() where id=p_id returning * into result; return result; end $$;
 
 grant execute on function public.save_mock_exam(uuid,uuid,date,text,text,text,integer,integer,integer,integer,integer,integer,integer,integer,integer,integer,integer,integer,integer,text,uuid,timestamptz) to authenticated;
 grant execute on function public.void_mock_exam(uuid,timestamptz) to authenticated;
