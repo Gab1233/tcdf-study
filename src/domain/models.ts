@@ -298,14 +298,33 @@ export interface StudyTimerRun {
 export interface QuestionBatch {
   id: UUID;
   studyPlanId: UUID;
+  studyPlanItemId: UUID;
   studySessionId: UUID | null;
   scoringPolicyCode: 'CEBRASPE_RIGHT_MINUS_WRONG';
   scoringPolicyVersion: string;
-  startedAtUtc: ISOInstant;
-  completedAtUtc: ISOInstant | null;
   studyDate: LocalDate;
   timeZone: typeof STUDY_TIME_ZONE;
+  sourceLabel: string;
+  totalCount: number;
+  correctCount: number;
+  wrongCount: number;
+  blankCount: number;
+  firstSeenCount: number;
+  repeatedCount: number;
+  originKind: 'PRACTICE';
+  status: 'ACTIVE' | 'VOIDED';
+  creationOperationId: UUID;
+  createdAt: ISOInstant;
+  updatedAt: ISOInstant;
   provenance: DataProvenance;
+}
+
+export interface QuestionBatchErrorCount {
+  questionBatchId: UUID;
+  errorCode: DiagnosticErrorCode;
+  errorCount: number;
+  note: string | null;
+  updatedAt: ISOInstant;
 }
 
 export interface QuestionAttempt {
