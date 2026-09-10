@@ -443,10 +443,24 @@ export interface Goal {
 export interface MockExam {
   id: UUID;
   studyPlanId: UUID;
-  startedAtUtc: ISOInstant;
-  completedAtUtc: ISOInstant | null;
+  examDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  mode: 'FULL' | 'PARTIAL';
+  title: string | null;
+  sourceLabel: string | null;
+  durationSeconds: number | null;
+  p1: ExamSection;
+  p2: ExamSection;
+  p3: ExamSection;
+  note: string | null;
+  status: 'ACTIVE' | 'VOIDED';
+  creationOperationId: UUID;
+  createdAt: ISOInstant;
+  updatedAt: ISOInstant;
   provenance: DataProvenance;
 }
+
+export interface ExamSection { total: number; correct: number; wrong: number; blank: number }
 
 export interface MockExamStudyItem {
   mockExamId: UUID;
@@ -459,10 +473,23 @@ export interface MockExamStudyItem {
 export interface EssayPractice {
   id: UUID;
   studyPlanId: UUID;
+  studyPlanItemId: UUID | null;
+  practiceDate: LocalDate;
+  timeZone: typeof STUDY_TIME_ZONE;
+  practiceKind: 'DISCURSIVE_QUESTION' | 'TECHNICAL_INFORMATION';
+  theme: string;
   prompt: string | null;
-  startedAtUtc: ISOInstant;
-  submittedAtUtc: ISOInstant | null;
-  observedScore: Percentage | null;
+  sourceLabel: string | null;
+  durationSeconds: number | null;
+  lineCount: number | null;
+  scoreValue: number | null;
+  scoreMax: number | null;
+  correctionSourceLabel: string | null;
+  note: string | null;
+  status: 'ACTIVE' | 'VOIDED';
+  creationOperationId: UUID;
+  createdAt: ISOInstant;
+  updatedAt: ISOInstant;
   provenance: DataProvenance;
 }
 
