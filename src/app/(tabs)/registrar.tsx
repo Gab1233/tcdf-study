@@ -136,7 +136,9 @@ export default function RegisterScreen() {
   return <AppScreen title="Registrar" subtitle="Registre uma sessão de estudo" statusMessage="Sessões pessoais protegidas pela sua conta">
     <View style={styles.toolbar}><Text style={styles.syncText}>{catalog.source === 'SUPABASE' ? 'Catálogo conectado ao Supabase' : 'Catálogo local de referência'}</Text><Pressable onPress={() => { retryCatalog(); setReload((value) => value + 1); }} style={styles.link}><Text style={styles.linkText}>Atualizar</Text></Pressable></View>
     {(loading || catalogLoading) && <Card style={styles.loading}><ActivityIndicator color={palette.primary}/><Text style={styles.muted}>Carregando plano e sessões…</Text></Card>}
-    {warning && <Feedback warning text={warning}/>} {error && <Feedback text={error}/>} {confirmation && <Feedback success text={confirmation}/>}
+    {warning && <Feedback warning text={warning}/>}
+    {error && <Feedback text={error}/>}
+    {confirmation && <Feedback success text={confirmation}/>}
     {!loading && !plan && <Card><Text style={styles.recentTitle}>Plano ainda não configurado</Text><Text style={styles.muted}>Inclua ao menos uma disciplina ou tópico em Meu plano antes de registrar uma sessão.</Text></Card>}
     {!loading && plan && items.length === 0 && <Card><Text style={styles.recentTitle}>Nenhum item incluído</Text><Text style={styles.muted}>Marque um item como incluído em Meu plano para registrar estudo.</Text></Card>}
     {!loading && plan && items.length > 0 && <Card>
