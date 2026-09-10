@@ -63,7 +63,7 @@ export default function TodayScreen() {
         setSnapshot(daily); setTimer(activeTimer); setTodayQuestionCount(questionCount);
         setTodayReviewCount(reviews.filter((review) => review.status === 'SCHEDULED' && review.scheduledDate === today).length);
         setOverdueReviewCount(reviews.filter((review) => review.status === 'SCHEDULED' && review.scheduledDate < today).length);
-      } else { setSnapshot({ blocks: [], plannedDurationSeconds: 0, actualDurationSeconds: 0 }); setTimer(null); setTodayQuestionCount(0); }
+      } else { setSnapshot({ blocks: [], plannedDurationSeconds: 0, actualDurationSeconds: 0 }); setTimer(null); setTodayQuestionCount(0); setTodayReviewCount(0); setOverdueReviewCount(0); }
       setForm((current) => ({ ...current, planItemId: current.planItemId || included[0]?.id || '' }));
       setTimerItemId((current) => current || included[0]?.id || '');
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Não foi possível carregar o dia.'); }

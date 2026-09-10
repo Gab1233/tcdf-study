@@ -66,6 +66,12 @@ begin
   if tg_op = 'UPDATE' then
     if old.status <> 'SCHEDULED' then raise exception 'Revisão terminal não pode ser alterada.' using errcode = '23514'; end if;
     if new.study_plan_id <> old.study_plan_id then raise exception 'Não é permitido mover revisão entre planos.' using errcode = '23514'; end if;
+    if new.rescheduled_from_review_id is distinct from old.rescheduled_from_review_id then
+      raise exception 'A relação histórica de reagendamento não pode ser alterada.' using errcode = '23514';
+    end if;
+    if new.study_plan_item_id is distinct from old.study_plan_item_id and item_included is not true then
+      raise exception 'O novo item deve estar incluído no plano.' using errcode = '23514';
+    end if;
   end if;
   if new.rescheduled_from_review_id is not null then
     select * into prior from public.reviews where id = new.rescheduled_from_review_id;
@@ -77,6 +83,27 @@ begin
   return new;
 end $$;
 create trigger validate_review_relations before insert or update on public.reviews for each row execute function public.validate_review_relations();
+
+-- Uma constraint comum não consegue exigir a linha sucessora porque ela é
+-- inserida depois da atualização da original. O constraint trigger diferido
+-- avalia o estado final da transação e mantém a RPC de reagendamento atômica.
+create or replace function public.validate_rescheduled_review_has_successor() returns trigger language plpgsql set search_path = '' as $$
+declare reviewed_id uuid; reviewed_status text; successor_count integer;
+begin
+  reviewed_id := new.id;
+  select r.status into reviewed_status from public.reviews r where r.id = reviewed_id;
+  if found and reviewed_status = 'RESCHEDULED' then
+    select count(*) into successor_count from public.reviews r where r.rescheduled_from_review_id = reviewed_id;
+    if successor_count <> 1 then
+      raise exception 'Revisão reagendada deve possuir exatamente uma sucessora.' using errcode = '23514';
+    end if;
+  end if;
+  return null;
+end $$;
+create constraint trigger validate_rescheduled_review_has_successor
+after insert or update on public.reviews
+deferrable initially deferred
+for each row execute function public.validate_rescheduled_review_has_successor();
 
 create or replace function public.save_review(
   p_id uuid, p_study_plan_id uuid, p_study_plan_item_id uuid, p_scheduled_date date,
