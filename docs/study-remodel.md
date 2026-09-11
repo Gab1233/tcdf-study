@@ -24,4 +24,6 @@ Questão discursiva e Peça técnica — Informação compartilham um único or�
 
 Os segmentos são distribuídos por data civil em `America/Fortaleza`, inclusive ao atravessar meia-noite. Práticas manuais `ACTIVE` com duração declarada entram nos tempos; quando vinculadas a cronômetro, somente as alocações observadas entram, evitando duplicação. Editar a prática não reescreve os segmentos; anulá-la preserva a execução observada como fato histórico, enquanto uma prática manual anulada deixa de contribuir.
 
-Até a migration 00800 ser revisada e aplicada posteriormente, domínio e planejamento/cronômetro de discursiva não funcionam no ambiente remoto. Nenhuma migration foi aplicada nesta entrega.
+Até a migration 00800 ser revisada e aplicada posteriormente, domínio e planejamento/cronômetro de discursiva não funcionam no ambiente remoto. Nenhuma migration foi aplicada nesta entrega. A criação e o vínculo da prática originada no cronômetro são atômicos pela RPC `save_linked_essay_practice`, inclusive em retries.
+
+O SQL pode ser exercitado de forma reproduzível, sem acesso automático ao ambiente remoto, com `LOCAL_DATABASE_URL`, `TEST_STUDY_PLAN_ID` e `npm run test:essay-sql` em um Supabase/PostgreSQL local isolado.
