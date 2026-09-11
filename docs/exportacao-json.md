@@ -1,0 +1,62 @@
+# Exportação JSON — Prompt 8, Lote C
+
+## Contrato
+
+O formato `1.0.0` é UTF-8, `application/json` e usa a versão real do aplicativo (`app.json`). A raiz contém `format_version`, `app_identifier`, `app_version`, `export_started_at`, `export_completed_at`, `time_zone`, `scope`, `counts_by_type`, `records`, `catalog_references`, `limitations`, `local_preferences` e `units`.
+
+Datas técnicas terminadas em `_at`/`_utc` são preservadas como ISO UTC retornado pelo banco. Datas civis e `time_zone` são preservados separadamente. Campos persistidos de duração do banco têm unidade **segundos**; valores das grades em `local_preferences` permanecem em **minutos**. Valores `null`, IDs reais, stable keys, estados, proveniência e vínculos não são sintetizados nem normalizados para zero. `declared_mastery_level` preserva o domínio declarado (inclusive `4` e `null`) sem convertê-lo em medição observada.
+
+`counts_by_type` deve ser igual ao tamanho da coleção correspondente em `records`. A coleta inclui todos os planos da conta, inclusive arquivados, e todo o histórico ainda persistido. As consultas são paginadas, têm ordenação pela chave real e filtros `in(...)` particionados.
+
+## Entidades e campos
+
+A allow-list executável em `src/data/repositories/data-export-repository.ts` é a especificação normativa de campos. Ela cobre as tabelas pessoais existentes nas migrations 00100–00900: planos e itens; cálculos/componentes/ajustes; metas e medições; estados e progresso; blocos/itens; sessões/itens/alocações; cronômetros/segmentos/operações; questões/erros; revisões; simulados; práticas discursivas; planejamento/alocações/segmentos/operações discursivas; e anotações/operações do Diagnóstico.
+
+As referências de catálogo incluem o edital usado pelos planos e apenas nós referenciados mais seus ancestrais, com IDs, stable keys, nomes, versão e proveniência. Interfaces TypeScript sem tabela persistida não criam coleções artificiais.
+
+`local_preferences` só lê as chaves conhecidas `tcdf-study:<user>:today-study-cycle` e `tcdf-study:<user>:<plan>:duration-grids`. A origem é `LOCAL_DEVICE`; as grades preservam seus valores originais em minutos. O exportador nunca enumera o armazenamento inteiro nem lê sessão, tokens ou rascunhos.
+
+## Segurança e consistência
+
+O repository usa o cliente autenticado e RLS, filtra os planos por `user_id`, valida pertencimento, unicidade e relações. Falha de qualquer página/tabela obrigatória cancela tudo. Não há gravação no Supabase, bootstrap, `getOrCreate`, upload ou envio automático.
+
+Consultas sucessivas não são uma fotografia transacional atômica. Início e fim são registrados e inconsistências relacionais evidentes pedem nova tentativa; recomenda-se não editar durante a coleta. Exclusões físicas são irrecuperáveis. Uma troca de conta/logout ou geração mais recente invalida o resultado anterior antes de exibir, baixar ou compartilhar.
+
+No Android, cada temporário tem nome associado à operação. Falhas ou invalidações anteriores ao compartilhamento removem esse arquivo. Após o menu ser aberto, o temporário fica no cache por até 24 horas: `shareAsync` não informa quando o aplicativo destinatário terminou de lê-lo, portanto apagá-lo imediatamente seria inseguro. A limpeza é limitada aos arquivos criados por esta funcionalidade e não alcança cópias externas. Na Web, a URL de objeto é revogada após 60 segundos.
+
+Este arquivo contém seus registros. A restauração automática ainda não está implementada.
+
+## Exemplo sintético
+
+```json
+{
+  "format_version": "1.0.0",
+  "app_identifier": "tcdf-study",
+  "app_version": "1.0.0",
+  "export_started_at": "2026-09-11T12:00:00.000Z",
+  "export_completed_at": "2026-09-11T12:00:01.000Z",
+  "time_zone": "America/Fortaleza",
+  "scope": { "account_id": "00000000-0000-4000-8000-000000000001", "plans": "ALL_OWNED_INCLUDING_ARCHIVED" },
+  "counts_by_type": { "study_plans": 1 },
+  "records": { "study_plans": [{ "id": "00000000-0000-4000-8000-000000000002", "status": "ARCHIVED", "starts_on": null }] },
+  "catalog_references": { "official_notices": [], "syllabus_nodes": [] },
+  "limitations": ["EXEMPLO SINTÉTICO: consultas sucessivas não são atômicas."],
+  "local_preferences": { "origin": "LOCAL_DEVICE", "note": "Exemplo sintético.", "entries": [] },
+  "units": { "persisted_duration_fields": "SECONDS", "local_duration_grid_values": "MINUTES" }
+}
+```
+
+## Roteiro manual
+
+1. Entre em **Conta**, toque em **Gerar exportação JSON** e confirme que nada é gerado ao abrir a tela.
+2. Confira carregamento, resumo, tentativa novamente após erro e aviso de dados pessoais/restauração indisponível.
+3. Na Web, toque em **Baixar arquivo JSON**, abra o arquivo baixado e valide acentos/quebras de linha.
+4. No Android/tablet, toque em **Salvar ou compartilhar arquivo**, selecione um destino e abra a cópia. A mensagem só confirma o fechamento do menu, não que o destino salvou.
+5. Durante uma geração lenta, saia/troque de conta; confirme que resultado e ação desaparecem. Repita gerando A e depois B; A não deve substituir B.
+6. Teste uma conta vazia, múltiplos planos e um arquivado. Evite alterações simultâneas ao validar uma exportação normal.
+
+Dependências adicionadas com `npx expo install`: `expo-file-system` e `expo-sharing`. Após atualizar: `npm install`. Não há migração ou comando Supabase.
+
+Commit-base: `322ee9dc5bf9f777dd6f4ae25b12b585dfa8574a` (merge do PR #11). Todas as migrations 00100–00900 permanecem inalteradas.
+
+**Prompt 8 — Lote C não requer ação manual no Supabase.**

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import Constants from 'expo-constants';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,6 +13,9 @@ import {
 
 import { AppScreen, Card, sharedStyles } from '@/components/app-screen';
 import { palette } from '@/constants/design';
+import { exportPersonalData } from '@/data/repositories/data-export-repository';
+import { DataExportController, runCurrentExportAction, type ExportResult } from '@/domain/data-export-controller';
+import { saveOrShareExport } from '@/lib/data-export-file';
 import { useAuth } from '@/providers/auth-provider';
 
 type FormMode = 'SIGN_IN' | 'SIGN_UP';
@@ -24,6 +28,59 @@ export default function AccountScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [exportResult, setExportResult] = useState<ExportResult | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const exportController = useMemo(() => new DataExportController((accountId) => exportPersonalData(accountId, Constants.expoConfig?.version ?? '1.0.0')), []);
+  const mountedRef = useRef(true);
+  const accountIdRef = useRef<string | null>(session?.user.id ?? null);
+  const uiOperationRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      uiOperationRef.current += 1;
+      exportController.setAccount(null);
+    };
+  }, [exportController]);
+
+  useEffect(() => {
+    const accountId = session?.user.id ?? null;
+    accountIdRef.current = accountId;
+    uiOperationRef.current += 1;
+    exportController.setAccount(accountId);
+    setExportResult(null);
+    setError(null);
+    setMessage(null);
+    setIsExporting(false);
+    setIsSaving(false);
+  }, [exportController, session?.user.id]);
+
+  async function generateExport() {
+    const operation = ++uiOperationRef.current;
+    const accountId = session?.user.id ?? null;
+    const isCurrent = () => mountedRef.current && accountIdRef.current === accountId && uiOperationRef.current === operation;
+    setIsExporting(true); setError(null); setMessage(null); setExportResult(null);
+    await runCurrentExportAction({ action: () => exportController.run(), isCurrent,
+      onSuccess: (result) => { setExportResult(result); setMessage('Arquivo JSON gerado neste dispositivo. Confira o resumo antes de salvar ou compartilhar.'); },
+      onError: (caught) => setError(caught instanceof Error ? caught.message : 'Não foi possível gerar a exportação. Tente novamente.'),
+      onFinally: () => setIsExporting(false),
+    });
+  }
+
+  async function saveExport() {
+    if (!session) return;
+    const operation = ++uiOperationRef.current;
+    const accountId = session.user.id;
+    const isCurrent = () => mountedRef.current && accountIdRef.current === accountId && uiOperationRef.current === operation;
+    setIsSaving(true); setError(null); setMessage(null);
+    await runCurrentExportAction({ action: async () => { const current = exportController.current(accountId); return saveOrShareExport(current, () => { if (!isCurrent()) throw new Error('A conta ou a operação mudou. Gere uma nova exportação.'); exportController.assertResult(current); }); }, isCurrent,
+      onSuccess: (action) => setMessage(action.message),
+      onError: (caught) => setError(caught instanceof Error ? caught.message : 'Não foi possível salvar ou compartilhar o arquivo. Tente novamente.'),
+      onFinally: () => setIsSaving(false),
+    });
+  }
 
   async function submit() {
     setError(null);
@@ -67,6 +124,22 @@ export default function AccountScreen() {
           {error && <Feedback kind="error" text={error} />}
           {message && <Feedback kind="success" text={message} />}
           <SubmitButton disabled={isSubmitting} label="Sair da conta" onPress={leaveAccount} />
+        </Card>
+        <Card style={styles.exportCard}>
+          <Text style={styles.eyebrow}>EXPORTAÇÃO JSON</Text>
+          <Text style={styles.exportTitle}>Exportar meus dados</Text>
+          <Text style={styles.helper}>Inclui todos os seus planos, inclusive arquivados, seus registros históricos, referências necessárias do edital e preferências locais de domínio permitidas.</Text>
+          <View style={styles.warning}><Text style={styles.feedbackText}>O arquivo é JSON legível e versionado, contém informações pessoais e preserva IDs, relações, estados, valores nulos, datas e durações em segundos.</Text></View>
+          <Text style={styles.helper}>A coleta usa leituras sucessivas, não é uma fotografia atômica. Evite editar dados durante a geração. Nada é enviado automaticamente.</Text>
+          <Text style={styles.restoreWarning}>Este arquivo contém seus registros. A restauração automática ainda não está implementada.</Text>
+          {isExporting && <View style={styles.progress}><ActivityIndicator color={palette.primary} /><Text style={styles.feedbackText}>Lendo todas as páginas dos seus registros…</Text></View>}
+          {exportResult && <View style={styles.summary}>
+            <Text style={styles.summaryTitle}>Resumo da exportação</Text>
+            <Text style={styles.feedbackText}>{Object.values(exportResult.data.counts_by_type).reduce((sum, count) => sum + count, 0)} registros pessoais em {exportResult.data.records.study_plans.length} plano(s).</Text>
+            <Text style={styles.feedbackText}>{exportResult.data.catalog_references.syllabus_nodes.length} referência(s) do edital e {exportResult.data.local_preferences.entries.length} preferência(s) local(is).</Text>
+          </View>}
+          <SubmitButton disabled={isExporting || isSaving} label={exportResult ? 'Gerar novamente' : 'Gerar exportação JSON'} loading={isExporting} onPress={generateExport} />
+          {exportResult && <SubmitButton disabled={isExporting || isSaving} label={Platform.OS === 'web' ? 'Baixar arquivo JSON' : 'Salvar ou compartilhar arquivo'} loading={isSaving} onPress={saveExport} />}
         </Card>
       </AppScreen>
     );
@@ -191,4 +264,11 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.72 },
   eyebrow: { color: palette.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
   accountEmail: { color: palette.ink, fontSize: 22, fontWeight: '700', marginTop: 12 },
+  exportCard: { marginTop: 16 },
+  exportTitle: { color: palette.ink, fontSize: 20, fontWeight: '700', marginTop: 10 },
+  warning: { backgroundColor: palette.accentSoft, borderRadius: 8, padding: 12 },
+  restoreWarning: { color: palette.ink, fontSize: 14, fontWeight: '700', lineHeight: 21 },
+  progress: { alignItems: 'center', flexDirection: 'row', gap: 10, marginTop: 16 },
+  summary: { backgroundColor: palette.primarySoft, borderRadius: 8, gap: 5, marginTop: 16, padding: 12 },
+  summaryTitle: { color: palette.primary, fontSize: 14, fontWeight: '800' },
 });
