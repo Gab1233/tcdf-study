@@ -4,7 +4,7 @@
 
 O formato `1.0.0` é UTF-8, `application/json` e usa a versão real do aplicativo (`app.json`). A raiz contém `format_version`, `app_identifier`, `app_version`, `export_started_at`, `export_completed_at`, `time_zone`, `scope`, `counts_by_type`, `records`, `catalog_references`, `limitations`, `local_preferences` e `units`.
 
-Datas técnicas terminadas em `_at`/`_utc` são preservadas como ISO UTC retornado pelo banco. Datas civis e `time_zone` são preservados separadamente. Campos de duração têm unidade **segundos**. Valores `null`, IDs reais, stable keys, estados, proveniência e vínculos não são sintetizados nem normalizados para zero.
+Datas técnicas terminadas em `_at`/`_utc` são preservadas como ISO UTC retornado pelo banco. Datas civis e `time_zone` são preservados separadamente. Campos persistidos de duração do banco têm unidade **segundos**; valores das grades em `local_preferences` permanecem em **minutos**. Valores `null`, IDs reais, stable keys, estados, proveniência e vínculos não são sintetizados nem normalizados para zero. `declared_mastery_level` preserva o domínio declarado (inclusive `4` e `null`) sem convertê-lo em medição observada.
 
 `counts_by_type` deve ser igual ao tamanho da coleção correspondente em `records`. A coleta inclui todos os planos da conta, inclusive arquivados, e todo o histórico ainda persistido. As consultas são paginadas, têm ordenação pela chave real e filtros `in(...)` particionados.
 
@@ -14,13 +14,15 @@ A allow-list executável em `src/data/repositories/data-export-repository.ts` é
 
 As referências de catálogo incluem o edital usado pelos planos e apenas nós referenciados mais seus ancestrais, com IDs, stable keys, nomes, versão e proveniência. Interfaces TypeScript sem tabela persistida não criam coleções artificiais.
 
-`local_preferences` só lê as chaves conhecidas `tcdf-study:<user>:today-cycle` e `tcdf-study:<user>:<plan>:duration-grids`. A origem é `LOCAL_DEVICE`. O exportador nunca enumera o armazenamento inteiro nem lê sessão, tokens ou rascunhos.
+`local_preferences` só lê as chaves conhecidas `tcdf-study:<user>:today-study-cycle` e `tcdf-study:<user>:<plan>:duration-grids`. A origem é `LOCAL_DEVICE`; as grades preservam seus valores originais em minutos. O exportador nunca enumera o armazenamento inteiro nem lê sessão, tokens ou rascunhos.
 
 ## Segurança e consistência
 
 O repository usa o cliente autenticado e RLS, filtra os planos por `user_id`, valida pertencimento, unicidade e relações. Falha de qualquer página/tabela obrigatória cancela tudo. Não há gravação no Supabase, bootstrap, `getOrCreate`, upload ou envio automático.
 
 Consultas sucessivas não são uma fotografia transacional atômica. Início e fim são registrados e inconsistências relacionais evidentes pedem nova tentativa; recomenda-se não editar durante a coleta. Exclusões físicas são irrecuperáveis. Uma troca de conta/logout ou geração mais recente invalida o resultado anterior antes de exibir, baixar ou compartilhar.
+
+No Android, cada temporário tem nome associado à operação. Falhas ou invalidações anteriores ao compartilhamento removem esse arquivo. Após o menu ser aberto, o temporário fica no cache por até 24 horas: `shareAsync` não informa quando o aplicativo destinatário terminou de lê-lo, portanto apagá-lo imediatamente seria inseguro. A limpeza é limitada aos arquivos criados por esta funcionalidade e não alcança cópias externas. Na Web, a URL de objeto é revogada após 60 segundos.
 
 Este arquivo contém seus registros. A restauração automática ainda não está implementada.
 
@@ -40,7 +42,7 @@ Este arquivo contém seus registros. A restauração automática ainda não est�
   "catalog_references": { "official_notices": [], "syllabus_nodes": [] },
   "limitations": ["EXEMPLO SINTÉTICO: consultas sucessivas não são atômicas."],
   "local_preferences": { "origin": "LOCAL_DEVICE", "note": "Exemplo sintético.", "entries": [] },
-  "units": { "duration_fields": "SECONDS" }
+  "units": { "persisted_duration_fields": "SECONDS", "local_duration_grid_values": "MINUTES" }
 }
 ```
 

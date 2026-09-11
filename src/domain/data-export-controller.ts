@@ -35,7 +35,30 @@ export class DataExportController {
     return this.result;
   }
 
+  assertResult(result: ExportResult) {
+    this.assertCurrent(result.accountId, result.operationId);
+    if (this.result !== result) throw new Error('A exportação não é mais a geração atual. Gere uma nova exportação.');
+  }
+
   private assertCurrent(accountId: string, operationId: number) {
     if (this.accountId !== accountId || this.operationId !== operationId) throw new Error('A conta ou a operação mudou. Gere uma nova exportação.');
+  }
+}
+
+/** Shared by the screen handlers so stale success, error and finally callbacks are all ignored. */
+export async function runCurrentExportAction<T>(options: {
+  action: () => Promise<T>;
+  isCurrent: () => boolean;
+  onSuccess: (value: T) => void;
+  onError: (error: unknown) => void;
+  onFinally: () => void;
+}) {
+  try {
+    const value = await options.action();
+    if (options.isCurrent()) options.onSuccess(value);
+  } catch (error) {
+    if (options.isCurrent()) options.onError(error);
+  } finally {
+    if (options.isCurrent()) options.onFinally();
   }
 }

@@ -20,7 +20,7 @@ type Specification = { fields: string; order: Order; parent?: string; foreignKey
 /** Allow-list audited against migrations 00100–00900. No auth/session fields are selected. */
 export const EXPORT_SPECIFICATIONS: Record<string, Specification> = {
   study_plans: { fields: 'id,user_id,stable_key,official_notice_id,name,status,starts_on,target_date,created_at,updated_at', order: ['id'] },
-  study_plan_items: { fields: 'id,study_plan_id,official_notice_id,syllabus_node_id,difficulty,volume,topic_priority,study_cycle,current_study_state,included_in_plan,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  study_plan_items: { fields: 'id,study_plan_id,official_notice_id,syllabus_node_id,difficulty,volume,topic_priority,study_cycle,current_study_state,declared_mastery_level,included_in_plan,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
   structural_priority_calculations: { fields: 'id,study_plan_item_id,methodology_version,scale_min,scale_max,computed_ipe,calculated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
   structural_priority_components: { fields: 'id,structural_priority_calculation_id,component_code,component_label,raw_value,raw_scale_min,raw_scale_max,normalized_value,weight,weighted_contribution,normalization_method,methodology_version,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'structural_priority_calculations', foreignKey: 'structural_priority_calculation_id' },
   essay_priority_adjustments: { fields: 'id,study_plan_item_id,adjustment_value,rationale,methodology_version,created_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
@@ -60,7 +60,7 @@ export type DataExport = {
   catalog_references: { official_notices: Row[]; syllabus_nodes: Row[] };
   limitations: string[];
   local_preferences: { origin: 'LOCAL_DEVICE'; note: string; entries: { key: string; value: unknown }[] };
-  units: { duration_fields: 'SECONDS' };
+  units: { persisted_duration_fields: 'SECONDS'; local_duration_grid_values: 'MINUTES' };
 };
 
 export async function exportPersonalData(userId: string, appVersion: string, now = () => new Date(), reader = createSupabaseReader()): Promise<DataExport> {
@@ -77,8 +77,9 @@ export async function exportPersonalData(userId: string, appVersion: string, now
     assertUnique(table, records[table], spec.order);
   }
   if (records.study_plans.some((plan) => plan.user_id !== userId)) throw new Error('A exportação recebeu plano de outra conta. Tente novamente.');
-  validateRelationships(records);
   const catalog = await readCatalog(reader, records);
+  validateRelationships(records);
+  validateCatalogRelationships(records, catalog);
   const preferences = await readAllowedLocalPreferences(userId, records.study_plans);
   return {
     format_version: EXPORT_FORMAT_VERSION, app_identifier: EXPORT_APP_IDENTIFIER, app_version: appVersion,
@@ -94,7 +95,7 @@ export async function exportPersonalData(userId: string, appVersion: string, now
       'Este arquivo contém seus registros. A restauração automática ainda não está implementada.',
     ],
     local_preferences: { origin: 'LOCAL_DEVICE', note: 'Somente preferências de domínio explicitamente permitidas; podem diferir em outro dispositivo.', entries: preferences },
-    units: { duration_fields: 'SECONDS' },
+    units: { persisted_duration_fields: 'SECONDS', local_duration_grid_values: 'MINUTES' },
   };
 }
 
@@ -117,6 +118,49 @@ function validateRelationships(records: ExportRecords) {
     const parentIds = new Set(records[spec.parent].map((row) => row[spec.sourceKey ?? 'id']));
     if (records[table].some((row) => !parentIds.has(row[spec.foreignKey!]))) throw new Error(`Relação inconsistente em ${table}. Gere a exportação novamente sem editar dados durante a coleta.`);
   }
+  for (const reference of CROSS_REFERENCES) validateReference(records, reference);
+}
+
+type CrossReference = { source: string; field: string; target: string; targetKey?: string; optional?: boolean };
+const CROSS_REFERENCES: CrossReference[] = [
+  { source: 'planned_study_block_items', field: 'study_plan_item_id', target: 'study_plan_items' },
+  { source: 'study_sessions', field: 'planned_study_block_id', target: 'planned_study_blocks', optional: true },
+  { source: 'study_session_items', field: 'study_plan_item_id', target: 'study_plan_items' },
+  { source: 'goals', field: 'study_plan_item_id', target: 'study_plan_items', optional: true },
+  { source: 'goals', field: 'supersedes_goal_id', target: 'goals', optional: true },
+  { source: 'planned_study_blocks', field: 'rescheduled_from_block_id', target: 'planned_study_blocks', optional: true },
+  { source: 'study_timer_runs', field: 'study_plan_item_id', target: 'study_plan_items' },
+  { source: 'study_timer_runs', field: 'planned_study_block_id', target: 'planned_study_blocks', optional: true },
+  { source: 'study_timer_runs', field: 'finalized_session_id', target: 'study_sessions', optional: true },
+  { source: 'question_batches', field: 'study_plan_item_id', target: 'study_plan_items' },
+  { source: 'question_batches', field: 'study_session_id', target: 'study_sessions', optional: true },
+  { source: 'reviews', field: 'study_plan_item_id', target: 'study_plan_items' },
+  { source: 'reviews', field: 'source_study_session_id', target: 'study_sessions', optional: true },
+  { source: 'reviews', field: 'source_question_batch_id', target: 'question_batches', optional: true },
+  { source: 'reviews', field: 'rescheduled_from_review_id', target: 'reviews', optional: true },
+  { source: 'essay_practices', field: 'study_plan_item_id', target: 'study_plan_items', optional: true },
+  { source: 'planned_essay_activities', field: 'practice_id', target: 'essay_practices', optional: true },
+  { source: 'study_state_recommendations', field: 'resulting_transition_id', target: 'study_state_transitions', optional: true },
+];
+
+function validateReference(records: ExportRecords, reference: CrossReference) {
+  const targets = new Set(records[reference.target].map((row) => row[reference.targetKey ?? 'id']));
+  for (const row of records[reference.source]) {
+    const value = row[reference.field];
+    if (value === null && reference.optional) continue;
+    if (value === null || value === undefined || !targets.has(value)) throw new Error(`Referência inconsistente: ${reference.source}.${reference.field}. Gere a exportação novamente sem editar dados durante a coleta.`);
+  }
+}
+
+function validateCatalogRelationships(records: ExportRecords, catalog: { official_notices: Row[]; syllabus_nodes: Row[] }) {
+  const notices = new Set(catalog.official_notices.map((row) => row.id));
+  const nodes = new Map(catalog.syllabus_nodes.map((row) => [row.id, row]));
+  for (const plan of records.study_plans) if (!notices.has(plan.official_notice_id)) throw new Error('Referência obrigatória ao edital ausente. Gere a exportação novamente.');
+  for (const item of records.study_plan_items) {
+    const node = nodes.get(item.syllabus_node_id);
+    if (!node || node.official_notice_id !== item.official_notice_id || !notices.has(item.official_notice_id)) throw new Error('Referência obrigatória de item ao catálogo ausente ou incompatível. Gere a exportação novamente.');
+  }
+  for (const node of catalog.syllabus_nodes) if (node.parent_id !== null && !nodes.has(node.parent_id)) throw new Error('Ancestral obrigatório do catálogo ausente. Gere a exportação novamente.');
 }
 
 async function readCatalog(reader: ExportPageReader, records: ExportRecords) {

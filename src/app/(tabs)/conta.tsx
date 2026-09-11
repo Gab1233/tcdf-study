@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,7 +14,7 @@ import {
 import { AppScreen, Card, sharedStyles } from '@/components/app-screen';
 import { palette } from '@/constants/design';
 import { exportPersonalData } from '@/data/repositories/data-export-repository';
-import { DataExportController, type ExportResult } from '@/domain/data-export-controller';
+import { DataExportController, runCurrentExportAction, type ExportResult } from '@/domain/data-export-controller';
 import { saveOrShareExport } from '@/lib/data-export-file';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -32,26 +32,54 @@ export default function AccountScreen() {
   const [isExporting, setIsExporting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const exportController = useMemo(() => new DataExportController((accountId) => exportPersonalData(accountId, Constants.expoConfig?.version ?? '1.0.0')), []);
+  const mountedRef = useRef(true);
+  const accountIdRef = useRef<string | null>(session?.user.id ?? null);
+  const uiOperationRef = useRef(0);
 
   useEffect(() => {
-    exportController.setAccount(session?.user.id ?? null);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      uiOperationRef.current += 1;
+      exportController.setAccount(null);
+    };
+  }, [exportController]);
+
+  useEffect(() => {
+    const accountId = session?.user.id ?? null;
+    accountIdRef.current = accountId;
+    uiOperationRef.current += 1;
+    exportController.setAccount(accountId);
     setExportResult(null);
     setError(null);
+    setMessage(null);
+    setIsExporting(false);
+    setIsSaving(false);
   }, [exportController, session?.user.id]);
 
   async function generateExport() {
+    const operation = ++uiOperationRef.current;
+    const accountId = session?.user.id ?? null;
+    const isCurrent = () => mountedRef.current && accountIdRef.current === accountId && uiOperationRef.current === operation;
     setIsExporting(true); setError(null); setMessage(null); setExportResult(null);
-    try { const result = await exportController.run(); setExportResult(result); setMessage('Arquivo JSON gerado neste dispositivo. Confira o resumo antes de salvar ou compartilhar.'); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Não foi possível gerar a exportação. Tente novamente.'); }
-    finally { setIsExporting(false); }
+    await runCurrentExportAction({ action: () => exportController.run(), isCurrent,
+      onSuccess: (result) => { setExportResult(result); setMessage('Arquivo JSON gerado neste dispositivo. Confira o resumo antes de salvar ou compartilhar.'); },
+      onError: (caught) => setError(caught instanceof Error ? caught.message : 'Não foi possível gerar a exportação. Tente novamente.'),
+      onFinally: () => setIsExporting(false),
+    });
   }
 
   async function saveExport() {
     if (!session) return;
+    const operation = ++uiOperationRef.current;
+    const accountId = session.user.id;
+    const isCurrent = () => mountedRef.current && accountIdRef.current === accountId && uiOperationRef.current === operation;
     setIsSaving(true); setError(null); setMessage(null);
-    try { const current = exportController.current(session.user.id); const action = await saveOrShareExport(current); setMessage(action.message); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Não foi possível salvar ou compartilhar o arquivo. Tente novamente.'); }
-    finally { setIsSaving(false); }
+    await runCurrentExportAction({ action: async () => { const current = exportController.current(accountId); return saveOrShareExport(current, () => { if (!isCurrent()) throw new Error('A conta ou a operação mudou. Gere uma nova exportação.'); exportController.assertResult(current); }); }, isCurrent,
+      onSuccess: (action) => setMessage(action.message),
+      onError: (caught) => setError(caught instanceof Error ? caught.message : 'Não foi possível salvar ou compartilhar o arquivo. Tente novamente.'),
+      onFinally: () => setIsSaving(false),
+    });
   }
 
   async function submit() {
