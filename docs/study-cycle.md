@@ -29,7 +29,7 @@ O seletor **Dia A / Dia B / Todos** é somente um filtro de interface para novas
 
 A seleção começa em **Todos** e é persistida no AsyncStorage pela chave `tcdf-study:<user-id>:today-study-cycle`; portanto, é uma preferência local isolada por conta. Não há inferência pelo calendário nem alternância automática.
 
-Itens não incluídos nunca são oferecidos. Conteúdo defensivamente sem ciclo aparece em **Todos**, não em A/B, acompanhado de aviso. A lista mantém contexto hierárquico nos rótulos.
+Itens não incluídos nunca são oferecidos. Conteúdo defensivamente sem ciclo aparece em **Todos**, não em A/B, acompanhado de aviso. Para evitar listas extensas, cada fluxo usa um seletor compacto em dois níveis: primeiro a disciplina e depois somente os `StudyPlanItem`s persistidos daquela disciplina, mantendo o caminho hierárquico de tópicos e subtópicos.
 
 A Agenda, o próximo bloco e o cronômetro ativo representam fatos e **nunca são filtrados** pelo seletor. Uma mudança posterior de ciclo só afeta novas escolhas; não reescreve blocos, sessões, questões, revisões, simulados ou discursivas.
 
