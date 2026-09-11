@@ -1,17 +1,18 @@
 import type { Goal, UUID } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
 import { RepositoryError } from './catalog-repository';
+import { getActualDurationSeconds } from './actual-time-repository';
 
 export type WeeklyGoalSnapshot = { goals: Goal[]; actualDurationSeconds: number };
 
 export async function getWeeklyGoalSnapshot(studyPlanId: UUID, startsOn: string, endsOn: string): Promise<WeeklyGoalSnapshot> {
   const client = requireClient();
-  const [{ data: goals, error: goalsError }, { data: allocations, error: allocationsError }] = await Promise.all([
+  const [{ data: goals, error: goalsError }, actualDurationSeconds] = await Promise.all([
     client.from('goals').select('*').eq('study_plan_id', studyPlanId).eq('kind', 'TIME').eq('starts_on', startsOn).eq('ends_on', endsOn).order('created_at', { ascending: false }),
-    client.from('study_session_day_allocations').select('actual_duration_seconds, study_sessions!inner(study_plan_id)').gte('study_date', startsOn).lte('study_date', endsOn).eq('study_sessions.study_plan_id', studyPlanId),
+    getActualDurationSeconds(studyPlanId, startsOn, endsOn),
   ]);
-  if (goalsError || allocationsError) throw new RepositoryError('Não foi possível carregar a meta semanal.');
-  return { goals: (goals as Record<string, unknown>[]).map(mapGoal), actualDurationSeconds: (allocations as { actual_duration_seconds: number }[]).reduce((sum, row) => sum + row.actual_duration_seconds, 0) };
+  if (goalsError) throw new RepositoryError('Não foi possível carregar a meta semanal.');
+  return { goals: (goals as Record<string, unknown>[]).map(mapGoal), actualDurationSeconds };
 }
 
 export async function createTimeGoalVersion(input: { id: UUID; operationId: UUID; planId: UUID; targetSeconds: number; startsOn: string; endsOn: string }) {

@@ -1,4 +1,4 @@
-name: Validate migration 00800
+name: Validate migrations 00800 and 00900
 
 on:
   pull_request:
@@ -31,6 +31,10 @@ jobs:
           LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
           TEST_STUDY_PLAN_ID: 82000000-0000-4000-8000-000000000002
         run: npm run test:essay-sql
+      - name: Exercise diagnostic-note RLS, intervals and concurrency
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/diagnostic_notes_00900.sql
       - name: Stop disposable Supabase
         if: always()
         run: supabase stop --no-backup
