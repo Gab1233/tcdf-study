@@ -7,7 +7,7 @@ import { AppScreen, Card, MetricCard, SectionTitle, sharedStyles } from '@/compo
 import { SettingsLink } from '@/components/settings-link';
 import { StudyPlanItemPicker } from '@/components/study-plan-item-picker';
 import { palette } from '@/constants/design';
-import { getStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
+import { getOrCreateStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
 import { getTodayQuestionCount } from '@/data/repositories/question-batch-repository';
 import { getReviews } from '@/data/repositories/review-repository';
 import { cancelPlannedBlock, createPlannedBlock, getDailyPlanning, reschedulePlannedBlock, type DailyPlanningSnapshot, type PlannedBlockRecord } from '@/data/repositories/planning-repository';
@@ -68,7 +68,7 @@ export default function TodayScreen() {
     if (!user) return;
     setLoading(true); setError(null);
     try {
-      const planSnapshot = await getStudyPlanSnapshot(user.id as UUID, catalog.notice);
+      const planSnapshot = await getOrCreateStudyPlanSnapshot(user.id as UUID, catalog.notice);
       const included = planSnapshot.items.filter((item) => item.includedInPlan);
       setPlan(planSnapshot.plan); setItems(planSnapshot.items);
       if (planSnapshot.plan) {

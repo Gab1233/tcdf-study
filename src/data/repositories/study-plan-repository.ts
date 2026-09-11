@@ -9,6 +9,7 @@ import type {
   UUID,
 } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
+import { buildCanonicalSubjectBootstrapItems, CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY } from '@/domain/study-cycle';
 import { RepositoryError } from './catalog-repository';
 
 export type StudyPlanItemValues = Pick<
@@ -36,7 +37,24 @@ export async function getStudyPlanSnapshot(userId: UUID, notice: OfficialNotice)
     .select('*')
     .eq('study_plan_id', planRow.id);
   if (itemsError) throw new RepositoryError('Não foi possível carregar os estados do seu plano.');
-  return { plan: mapPlan(planRow), items: itemRows.map(mapPlanItem) };
+  const plan = mapPlan(planRow);
+  const items = itemRows.map(mapPlanItem);
+  const inserted = await bootstrapCanonicalSubjects(plan, items);
+  if (!inserted) return { plan, items };
+
+  const { data: refreshedRows, error: refreshError } = await client
+    .from('study_plan_items')
+    .select('*')
+    .eq('study_plan_id', plan.id);
+  if (refreshError) throw new RepositoryError('Não foi possível recarregar as disciplinas canônicas do plano.');
+  return { plan, items: refreshedRows.map(mapPlanItem) };
+}
+
+export async function getOrCreateStudyPlanSnapshot(userId: UUID, notice: OfficialNotice): Promise<StudyPlanSnapshot> {
+  const current = await getStudyPlanSnapshot(userId, notice);
+  if (current.plan) return current;
+  await getOrCreatePlan(userId, notice);
+  return getStudyPlanSnapshot(userId, notice);
 }
 
 export async function saveStudyPlanItem(
@@ -91,12 +109,58 @@ async function getOrCreatePlan(userId: UUID, notice: OfficialNotice): Promise<St
     .select('*')
     .single();
 
-  if (!error) return mapPlan(data);
+  if (!error) {
+    const plan = mapPlan(data);
+    await bootstrapCanonicalSubjects(plan, []);
+    return plan;
+  }
   if (error.code === '23505') {
     const retry = await getStudyPlanSnapshot(userId, notice);
     if (retry.plan) return retry.plan;
   }
   throw new RepositoryError('Não foi possível criar seu plano de estudos.');
+}
+
+async function bootstrapCanonicalSubjects(plan: StudyPlan, existingItems: readonly StudyPlanItem[]) {
+  const client = requireClient();
+  const canonicalKeys = Object.keys(CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY);
+  const { data: subjectRows, error: subjectsError } = await client
+    .from('syllabus_nodes')
+    .select('*')
+    .eq('official_notice_id', plan.officialNoticeId)
+    .in('stable_key', canonicalKeys);
+  if (subjectsError) throw new RepositoryError('Não foi possível localizar as disciplinas canônicas do edital.');
+  if (subjectRows.length !== canonicalKeys.length) throw new RepositoryError('O catálogo oficial não contém todas as disciplinas canônicas esperadas.');
+
+  const missing = buildCanonicalSubjectBootstrapItems(
+    plan.id,
+    plan.officialNoticeId,
+    existingItems,
+    subjectRows.map((row) => ({ id: row.id as UUID, kind: row.kind as SyllabusNode['kind'], stableKey: row.stable_key as string })),
+    new Date().toISOString(),
+  );
+  if (missing.length === 0) return false;
+  const { error } = await client.from('study_plan_items').upsert(
+    missing.map((item) => ({
+      study_plan_id: item.studyPlanId,
+      official_notice_id: item.officialNoticeId,
+      syllabus_node_id: item.syllabusNodeId,
+      difficulty: item.difficulty,
+      volume: item.volume,
+      topic_priority: item.topicPriority,
+      study_cycle: item.studyCycle,
+      current_study_state: item.currentStudyState,
+      included_in_plan: item.includedInPlan,
+      provenance_kind: item.provenance.kind,
+      provenance_source_entity_id: item.provenance.sourceEntityId,
+      provenance_source_field: item.provenance.sourceField,
+      provenance_methodology_version: item.provenance.methodologyVersion,
+      provenance_recorded_at: item.provenance.recordedAt,
+    })),
+    { ignoreDuplicates: true, onConflict: 'study_plan_id,syllabus_node_id' },
+  );
+  if (error) throw new RepositoryError('Não foi possível preparar as disciplinas canônicas do plano.');
+  return true;
 }
 
 function requireClient() {

@@ -1,4 +1,4 @@
-import type { StudyCycle, StudyPlanItem, SyllabusNode } from './models';
+import type { ISOInstant, StudyCycle, StudyPlanItem, SyllabusNode, UUID } from './models';
 
 export type TodayStudyCycleFilter = StudyCycle | 'ALL';
 export type EffectiveStudyCycleSource = 'ITEM' | 'ANCESTOR' | 'CANONICAL_SUBJECT' | 'NONE';
@@ -72,4 +72,38 @@ export function todayStudyCyclePreferenceKey(userId: string) {
 
 export function isTodayStudyCycleFilter(value: string | null): value is TodayStudyCycleFilter {
   return value === 'A' || value === 'B' || value === 'ALL';
+}
+
+export type CanonicalSubjectBootstrapItem = Omit<StudyPlanItem, 'id'>;
+
+/** Builds only missing persisted SUBJECT items; persistence remains the repository's responsibility. */
+export function buildCanonicalSubjectBootstrapItems(
+  studyPlanId: UUID,
+  officialNoticeId: UUID,
+  existingItems: readonly Pick<StudyPlanItem, 'syllabusNodeId'>[],
+  nodes: readonly Pick<SyllabusNode, 'id' | 'kind' | 'stableKey'>[],
+  recordedAt: ISOInstant,
+): CanonicalSubjectBootstrapItem[] {
+  const existingNodeIds = new Set(existingItems.map((item) => item.syllabusNodeId));
+  const canonicalKeys = new Set(Object.keys(CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY));
+  return nodes
+    .filter((node) => node.kind === 'SUBJECT' && canonicalKeys.has(node.stableKey) && !existingNodeIds.has(node.id))
+    .map((node) => ({
+      studyPlanId,
+      officialNoticeId,
+      syllabusNodeId: node.id,
+      difficulty: null,
+      volume: null,
+      topicPriority: null,
+      studyCycle: null,
+      currentStudyState: 'NOT_STARTED',
+      includedInPlan: true,
+      provenance: {
+        kind: 'USER_STRATEGY',
+        sourceEntityId: null,
+        sourceField: 'canonical_subject_plan_bootstrap',
+        methodologyVersion: null,
+        recordedAt,
+      },
+    }));
 }

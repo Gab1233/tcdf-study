@@ -2,6 +2,8 @@
 
 Esta é a definição canônica do projeto. Ela pertence à camada de domínio, usa os `stableKey`s exatos dos `SUBJECT`s do catálogo oficial e **não** é gravada em massa no Supabase. A implementação está em `src/domain/study-cycle.ts`.
 
+Ao carregar um plano existente ou criar um novo, a aplicação materializa em lote somente os `StudyPlanItem`s ausentes desses 16 `SUBJECT`s. O bootstrap é idempotente, usa proveniência `USER_STRATEGY` / `canonical_subject_plan_bootstrap`, mantém `study_cycle = null` e nunca sobrescreve inclusão, ciclo, estado, dificuldade, volume, prioridade ou proveniência já existentes. Tópicos e subtópicos não são criados pelo bootstrap.
+
 ## Distribuição canônica
 
 **Dia A:** Direito Constitucional; Direito Administrativo; Raciocínio Lógico e Matemática Financeira; Administração Financeira e Orçamentária (AFO); Língua Portuguesa; Lei Orgânica do TCDF e Regimento Interno; Conhecimentos do Distrito Federal e Política para Mulheres; Noções de Primeiros Socorros; e Discursiva / Informação Técnica.
