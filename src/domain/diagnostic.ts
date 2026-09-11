@@ -39,3 +39,4 @@ export function chooseSuggestion(input: { overdueReviews: number; subjects: Arra
   if (studied[0]) return { text: `Coletar evidência objetiva em ${studied[0].name}.`, rule: 'Regra 3: disciplina estudada e atualmente incluída com menos de 20 questões; desempate por menor amostra, nome e identificador.' };
   return { text: 'Continuar registrando estudo e questões.', rule: 'Regra 4: nenhuma condição anterior foi atendida.' };
 }
+export function reviewHistoryInPeriod(rows:Array<Record<string,any>>,range:DateRange){return{cancelled:rows.filter(r=>r.status==='CANCELLED'&&r.scheduled_date>=range.start&&r.scheduled_date<=range.end).length,rescheduled:rows.filter(r=>r.status==='RESCHEDULED'&&r.scheduled_date>=range.start&&r.scheduled_date<=range.end).length};}

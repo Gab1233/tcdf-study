@@ -10,6 +10,8 @@ Base da implementação: `995b50c85b3832c91aa11422da0ffac7b36a0194` (a `main` n�
 - Cobertura e domínio são situação atual e usam os helpers vigentes. Não são reconstrução histórica, desempenho nem retenção.
 - Todas as coleções usadas nos totais são percorridas em páginas com ordenação única. Metas, Dashboard e Diagnóstico incluem tempo discursivo sem duplicar prática vinculada; uma falha interrompe o snapshot completo.
 - Anotações usam uma identidade estável por operação. Repetir a mesma criação/atualização confirma o resultado sem reaplicar conteúdo antigo; outra operação sobre uma revisão obsoleta permanece conflito real.
+- O cliente mantém a identidade somente para retries do mesmo payload. Editar após qualquer envio cria outra operação; respostas atrasadas são comparadas com o contexto atualmente aberto. Conflitos exibem lado a lado as versões local e persistida, com escolhas explícitas para manter, combinar ou adotar.
+- Simulados e discursivas são ordenados por data civil e ID, nunca pelo UUID isolado. Revisões canceladas/reagendadas são contadas no relatório apenas quando sua data prevista persistida pertence ao período e recebem esse rótulo.
 
 ## Exemplo sintético completo do texto
 
@@ -74,10 +76,11 @@ LIMITAÇÕES
 3. Compare o mesmo intervalo em Dashboard, Metas e Diagnóstico; confira tempo comum, discursiva pendente e prática posteriormente vinculada sem duplicação.
 4. Expanda cada seção, confira baterias apenas de disciplina, 19/20 questões, erros parciais, revisões, simulados e notas/escalas discursivas.
 5. Edite anotações, troque o período (o rascunho deve permanecer na sessão), volte, salve e recarregue. Em dois clientes, provoque conflito e confirme que o texto digitado permanece.
-6. Copie com seções fechadas e confira todos os detalhes; negue/indisponibilize o clipboard e use a visualização selecionável. Confirme marcação de rascunho não salvo.
-7. Repita com segunda conta para confirmar isolamento. Teste antes da `00900` para confirmar fatos acessíveis, aviso de indisponibilidade e ausência de falso sucesso.
+6. No conflito, confira as versões local/persistida e teste “Manter local”, “Combinar” e “Adotar persistida”; as duas primeiras só ficam salvas após novo comando explícito.
+7. Copie com seções fechadas e confira todos os detalhes; negue/indisponibilize o clipboard e use a visualização selecionável. Confirme marcação de rascunho não salvo.
+8. Repita com segunda conta para confirmar isolamento. Teste antes da `00900` para confirmar fatos acessíveis, aviso de indisponibilidade e ausência de falso sucesso.
 
-Os testes automatizados locais cobrem helpers de calendário inválido, 19/20, UUID portátil, paginação simulada, sugestão por inclusão da disciplina, reconciliação de edição posterior e diferença negativa. O SQL do workflow cobre retry de criação/atualização, conflito, replay tardio, intervalos e RLS. Troca visual de conta/período, clipboard indisponível e interação em dispositivo continuam no roteiro manual, não são declarados como testes de dispositivo.
+Os testes automatizados locais cobrem o código usado pela tela para calendário inválido, mudança de modo sem invalidar snapshot, identificação do contexto atual, identidade nova após edição de payload enviado, isolamento de chaves, reconciliação de edição posterior, 19/20, UUID portátil, paginação simulada, ordem cronológica, recorte de revisão, sugestão por inclusão da disciplina e diferença negativa. O SQL do workflow cobre retry de criação/atualização, conflito, replay tardio, intervalos e RLS. Respostas de repository são simuladas nos testes de estado; troca visual de conta/período, clipboard indisponível e interação em dispositivo continuam no roteiro manual e não são declarados como testes de dispositivo ou concorrência real.
 
 ## Implantação e dependências
 

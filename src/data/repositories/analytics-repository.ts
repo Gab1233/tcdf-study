@@ -1,5 +1,5 @@
 import type { StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
-import { plannedBlockContribution, rangesIntersect } from '@/domain/dashboard-metrics';
+import { plannedBlockContribution, rangesIntersect, sortByCivilDateAndId } from '@/domain/dashboard-metrics';
 import { calculateDeclaredMastery, calculateSyllabusCoverage } from '@/domain/syllabus-coverage';
 import { isMissingOptionalSchema } from '@/domain/schema-capability';
 import { supabase } from '@/lib/supabase';
@@ -57,6 +57,8 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange, resol
     pages((f,t)=>client.from('goals').select('id,starts_on,ends_on,target_value,created_at,status').eq('study_plan_id',planId).eq('kind','TIME').eq('target_unit','SECONDS').eq('status','ACTIVE').lte('starts_on',range.end).gte('ends_on',range.start).order('id').range(f,t)),
   ]);} catch {throw new RepositoryError('Não foi possível atualizar o Dashboard. Tente novamente.');}
   let essayPlanningUnavailable=false;try{essayActivities=await pages((f,t)=>client.from('planned_essay_activities').select('id,planned_date,planned_duration_seconds,status,practice_id').eq('study_plan_id',planId).gte('planned_date',range.start).lte('planned_date',range.end).order('id').range(f,t));}catch(error){essayPlanningUnavailable=isMissingOptionalSchema(error as any);if(!essayPlanningUnavailable)throw new RepositoryError('Não foi possível carregar os tempos discursivos do Dashboard.');essayActivities=[];}
+  sortByCivilDateAndId(exams,row=>String(row.exam_date));
+  sortByCivilDateAndId(essays,row=>String(row.practice_date));
   const goalRows = dedupeGoals(goalData).filter((goal) =>
     rangesIntersect(goal.starts_on, goal.ends_on, range.start, range.end));
   const allocationStart = goalRows.reduce((earliest, goal) => goal.starts_on < earliest ? goal.starts_on : earliest, range.start);

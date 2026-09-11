@@ -6,3 +6,6 @@ export function reconcileConfirmedDraft(current:DiagnosticDraft,sent:DiagnosticD
  if(matches&&current.operationId===sent.operationId)return{clean:true,draft:{...confirmed,dirty:false,operationId:current.operationId,baseUpdatedAt:confirmed.updatedAt}};
  return{clean:false,draft:{...current,dirty:true,baseUpdatedAt:confirmed.updatedAt}};
 }
+export function isCurrentDiagnosticContext(current:string|null,origin:string,mounted:boolean){return mounted&&current===origin;}
+export function shouldInvalidateDiagnosticSnapshot(current:{start:string;end:string},next:{start:string;end:string}){return current.start!==next.start||current.end!==next.end;}
+export function operationForEditedDraft(operationId:UUID,submitted:ReadonlySet<string>,create:()=>UUID){return submitted.has(operationId)?create():operationId;}

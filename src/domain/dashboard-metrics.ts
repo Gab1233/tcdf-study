@@ -29,3 +29,4 @@ export function isValidCivilDate(value: string): boolean {
 export function rangesIntersect(firstStart: string, firstEnd: string, secondStart: string, secondEnd: string): boolean {
   return firstStart <= secondEnd && firstEnd >= secondStart;
 }
+export function sortByCivilDateAndId<T extends Record<string,unknown>>(rows:T[],date:(row:T)=>string){return rows.sort((a,b)=>date(a).localeCompare(date(b))||String(a.id).localeCompare(String(b.id)));}
