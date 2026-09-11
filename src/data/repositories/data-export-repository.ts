@@ -1,0 +1,153 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { durationGridStorageKey } from '@/domain/study-schedule';
+import { todayStudyCyclePreferenceKey } from '@/domain/study-cycle';
+import { supabase } from '@/lib/supabase';
+
+import { readAllPages } from './pagination';
+
+export const EXPORT_FORMAT_VERSION = '1.0.0';
+export const EXPORT_APP_IDENTIFIER = 'tcdf-study';
+const ID_CHUNK_SIZE = 200;
+
+type Row = Record<string, unknown>;
+type Order = readonly string[];
+export type ExportRecords = Record<string, Row[]>;
+export type ExportPageReader = (request: { table: string; fields: string; filter?: [string, unknown[] | string]; order: Order; from: number; to: number }) => PromiseLike<{ data: Row[] | null; error: unknown }>;
+
+type Specification = { fields: string; order: Order; parent?: string; foreignKey?: string; sourceKey?: string };
+
+/** Allow-list audited against migrations 00100–00900. No auth/session fields are selected. */
+export const EXPORT_SPECIFICATIONS: Record<string, Specification> = {
+  study_plans: { fields: 'id,user_id,stable_key,official_notice_id,name,status,starts_on,target_date,created_at,updated_at', order: ['id'] },
+  study_plan_items: { fields: 'id,study_plan_id,official_notice_id,syllabus_node_id,difficulty,volume,topic_priority,study_cycle,current_study_state,included_in_plan,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  structural_priority_calculations: { fields: 'id,study_plan_item_id,methodology_version,scale_min,scale_max,computed_ipe,calculated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
+  structural_priority_components: { fields: 'id,structural_priority_calculation_id,component_code,component_label,raw_value,raw_scale_min,raw_scale_max,normalized_value,weight,weighted_contribution,normalization_method,methodology_version,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'structural_priority_calculations', foreignKey: 'structural_priority_calculation_id' },
+  essay_priority_adjustments: { fields: 'id,study_plan_item_id,adjustment_value,rationale,methodology_version,created_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
+  mastery_targets: { fields: 'id,study_plan_item_id,target_value,target_date,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
+  perceived_mastery_measurements: { fields: 'id,study_plan_item_id,value,measured_at_utc,study_date,time_zone,note,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
+  observed_performance_measurements: { fields: 'id,study_plan_item_id,value,metric_code,window_start_utc,window_end_utc,sample_size,sample_sufficient,methodology_version,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
+  study_state_transitions: { fields: 'id,study_plan_item_id,from_state,to_state,effective_at_utc,study_date,time_zone,trigger,reason,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
+  study_state_recommendations: { fields: 'id,study_plan_item_id,current_state_at_evaluation,recommended_state,status,rationale,methodology_version,generated_at_utc,decided_at_utc,resulting_transition_id,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
+  study_activity_progress: { fields: 'id,study_plan_item_id,activity_kind,started_at_utc,completed_at_utc,completion_ratio,last_activity_at_utc,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plan_items', foreignKey: 'study_plan_item_id' },
+  planned_study_blocks: { fields: 'id,study_plan_id,planned_study_date,time_zone,planned_local_start_time,planned_duration_seconds,status,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at,creation_operation_id,created_at,updated_at,rescheduled_from_block_id', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  planned_study_block_items: { fields: 'planned_study_block_id,study_plan_item_id,planned_duration_seconds,allocation_weight,note', order: ['planned_study_block_id', 'study_plan_item_id'], parent: 'planned_study_blocks', foreignKey: 'planned_study_block_id' },
+  study_sessions: { fields: 'id,study_plan_id,planned_study_block_id,creation_operation_id,activity_kind,started_at_utc,ended_at_utc,study_date,time_zone,actual_duration_seconds,note,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  study_session_items: { fields: 'study_session_id,study_plan_item_id,actual_duration_seconds,emphasis_weight,note', order: ['study_session_id', 'study_plan_item_id'], parent: 'study_sessions', foreignKey: 'study_session_id' },
+  study_session_day_allocations: { fields: 'study_session_id,study_date,time_zone,actual_duration_seconds', order: ['study_session_id', 'study_date'], parent: 'study_sessions', foreignKey: 'study_session_id' },
+  goals: { fields: 'id,study_plan_id,study_plan_item_id,kind,target_value,target_unit,starts_on,ends_on,time_zone,status,supersedes_goal_id,creation_operation_id,created_at,cancelled_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  study_timer_runs: { fields: 'id,study_plan_id,study_plan_item_id,planned_study_block_id,activity_kind,status,creation_operation_id,started_at_utc,finalized_at_utc,finalized_session_id,time_zone,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  study_timer_segments: { fields: 'id,timer_run_id,started_at_utc,ended_at_utc,created_at', order: ['id'], parent: 'study_timer_runs', foreignKey: 'timer_run_id' },
+  study_timer_operations: { fields: 'timer_run_id,operation_id,operation_kind,created_at', order: ['timer_run_id', 'operation_id'], parent: 'study_timer_runs', foreignKey: 'timer_run_id' },
+  question_batches: { fields: 'id,study_plan_id,study_plan_item_id,study_session_id,study_date,time_zone,source_label,total_count,correct_count,wrong_count,blank_count,first_seen_count,repeated_count,origin_kind,status,scoring_policy_code,scoring_policy_version,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  question_batch_error_counts: { fields: 'question_batch_id,error_code,error_count,note,updated_at', order: ['question_batch_id', 'error_code'], parent: 'question_batches', foreignKey: 'question_batch_id' },
+  reviews: { fields: 'id,study_plan_id,study_plan_item_id,source_study_session_id,source_question_batch_id,rescheduled_from_review_id,scheduled_date,time_zone,status,review_method,result_kind,note,creation_operation_id,created_at,updated_at,completed_at_utc,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  mock_exams: { fields: 'id,study_plan_id,exam_date,time_zone,mode,title,source_label,duration_seconds,p1_total,p1_correct,p1_wrong,p1_blank,p2_total,p2_correct,p2_wrong,p2_blank,p3_total,p3_correct,p3_wrong,p3_blank,note,status,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  essay_practices: { fields: 'id,study_plan_id,study_plan_item_id,practice_date,time_zone,practice_kind,theme,prompt,source_label,duration_seconds,line_count,score_value,score_max,correction_source_label,note,status,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  planned_essay_activities: { fields: 'id,study_plan_id,practice_kind,planned_date,planned_duration_seconds,status,creation_operation_id,observed_date,observed_duration_seconds,practice_id,started_at_utc,ended_at_utc,created_at,updated_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  planned_essay_timer_segments: { fields: 'id,activity_id,started_at_utc,ended_at_utc,created_at', order: ['id'], parent: 'planned_essay_activities', foreignKey: 'activity_id' },
+  planned_essay_day_allocations: { fields: 'activity_id,study_date,actual_duration_seconds', order: ['activity_id', 'study_date'], parent: 'planned_essay_activities', foreignKey: 'activity_id' },
+  planned_essay_operations: { fields: 'activity_id,operation_id,kind,created_at', order: ['activity_id', 'operation_id', 'kind'], parent: 'planned_essay_activities', foreignKey: 'activity_id' },
+  diagnostic_notes: { fields: 'id,study_plan_id,period_start,period_end,time_zone,difficulties,adjustments,provenance_kind,created_at,updated_at,last_operation_id', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  diagnostic_note_operations: { fields: 'operation_id,diagnostic_note_id,created_at', order: ['operation_id'], parent: 'diagnostic_notes', foreignKey: 'diagnostic_note_id' },
+};
+
+export type DataExport = {
+  format_version: string; app_identifier: string; app_version: string;
+  export_started_at: string; export_completed_at: string; time_zone: string;
+  scope: { account_id: string; plans: 'ALL_OWNED_INCLUDING_ARCHIVED' };
+  counts_by_type: Record<string, number>; records: ExportRecords;
+  catalog_references: { official_notices: Row[]; syllabus_nodes: Row[] };
+  limitations: string[];
+  local_preferences: { origin: 'LOCAL_DEVICE'; note: string; entries: { key: string; value: unknown }[] };
+  units: { duration_fields: 'SECONDS' };
+};
+
+export async function exportPersonalData(userId: string, appVersion: string, now = () => new Date(), reader = createSupabaseReader()): Promise<DataExport> {
+  const started = now().toISOString();
+  const records: ExportRecords = {};
+  for (const [table, spec] of Object.entries(EXPORT_SPECIFICATIONS)) {
+    if (table === 'study_plans') records[table] = await read(reader, table, spec, ['user_id', userId]);
+    else {
+      const parents = records[spec.parent!];
+      const sourceKey = spec.sourceKey ?? 'id';
+      const ids = [...new Set(parents.map((row) => row[sourceKey]).filter((id): id is string => typeof id === 'string'))];
+      records[table] = ids.length ? await readInChunks(reader, table, spec, ids) : [];
+    }
+    assertUnique(table, records[table], spec.order);
+  }
+  if (records.study_plans.some((plan) => plan.user_id !== userId)) throw new Error('A exportação recebeu plano de outra conta. Tente novamente.');
+  validateRelationships(records);
+  const catalog = await readCatalog(reader, records);
+  const preferences = await readAllowedLocalPreferences(userId, records.study_plans);
+  return {
+    format_version: EXPORT_FORMAT_VERSION, app_identifier: EXPORT_APP_IDENTIFIER, app_version: appVersion,
+    export_started_at: started, export_completed_at: now().toISOString(),
+    time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    scope: { account_id: userId, plans: 'ALL_OWNED_INCLUDING_ARCHIVED' },
+    counts_by_type: Object.fromEntries(Object.entries(records).map(([key, rows]) => [key, rows.length])), records,
+    catalog_references: catalog,
+    limitations: [
+      'A coleta usa consultas sucessivas protegidas por RLS e não é uma fotografia transacional atômica; evite editar registros durante a geração.',
+      'Registros fisicamente excluídos não podem ser recuperados.',
+      'Preferências locais podem ser diferentes em outro dispositivo.',
+      'Este arquivo contém seus registros. A restauração automática ainda não está implementada.',
+    ],
+    local_preferences: { origin: 'LOCAL_DEVICE', note: 'Somente preferências de domínio explicitamente permitidas; podem diferir em outro dispositivo.', entries: preferences },
+    units: { duration_fields: 'SECONDS' },
+  };
+}
+
+async function read(reader: ExportPageReader, table: string, spec: Specification, filter?: [string, unknown[] | string]) {
+  return readAllPages<Row>((from, to) => reader({ table, fields: spec.fields, filter, order: spec.order, from, to }));
+}
+async function readInChunks(reader: ExportPageReader, table: string, spec: Specification, ids: string[]) {
+  const rows: Row[] = [];
+  for (let at = 0; at < ids.length; at += ID_CHUNK_SIZE) rows.push(...await read(reader, table, spec, [spec.foreignKey!, ids.slice(at, at + ID_CHUNK_SIZE)]));
+  return rows.sort((a, b) => compositeKey(a, spec.order).localeCompare(compositeKey(b, spec.order)));
+}
+function compositeKey(row: Row, keys: Order) { return keys.map((key) => String(row[key] ?? '')).join('\u0000'); }
+function assertUnique(table: string, rows: Row[], keys: Order) {
+  const found = new Set<string>();
+  for (const row of rows) { const key = compositeKey(row, keys); if (found.has(key)) throw new Error(`Chave duplicada em ${table}: ${key}`); found.add(key); }
+}
+function validateRelationships(records: ExportRecords) {
+  for (const [table, spec] of Object.entries(EXPORT_SPECIFICATIONS)) {
+    if (!spec.parent) continue;
+    const parentIds = new Set(records[spec.parent].map((row) => row[spec.sourceKey ?? 'id']));
+    if (records[table].some((row) => !parentIds.has(row[spec.foreignKey!]))) throw new Error(`Relação inconsistente em ${table}. Gere a exportação novamente sem editar dados durante a coleta.`);
+  }
+}
+
+async function readCatalog(reader: ExportPageReader, records: ExportRecords) {
+  const noticeIds = [...new Set(records.study_plans.map((row) => row.official_notice_id).filter((id): id is string => typeof id === 'string'))];
+  if (!noticeIds.length) return { official_notices: [], syllabus_nodes: [] };
+  const noticeSpec = { fields: 'id,stable_key,authority,exam,role,version_label,source_file_name,source_checksum_sha256,supersedes_notice_id,created_at', order: ['id'] };
+  const nodeSpec = { fields: 'id,official_notice_id,parent_id,stable_key,kind,canonical_text,position,depth,order_path,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'] };
+  const official_notices = await readInChunks(reader, 'official_notices', { ...noticeSpec, foreignKey: 'id' }, noticeIds);
+  const allNodes = await readInChunks(reader, 'syllabus_nodes', { ...nodeSpec, foreignKey: 'official_notice_id' }, noticeIds);
+  const needed = new Set(records.study_plan_items.map((row) => row.syllabus_node_id));
+  const byId = new Map(allNodes.map((row) => [row.id, row]));
+  for (const id of [...needed]) { let node = byId.get(id); while (node?.parent_id) { needed.add(node.parent_id); node = byId.get(node.parent_id); } }
+  const syllabus_nodes = allNodes.filter((node) => needed.has(node.id));
+  if (needed.size !== syllabus_nodes.length) throw new Error('Referência do edital indisponível ou inconsistente. Tente novamente.');
+  return { official_notices, syllabus_nodes };
+}
+
+async function readAllowedLocalPreferences(userId: string, plans: Row[]) {
+  const keys = [todayStudyCyclePreferenceKey(userId), ...plans.map((plan) => durationGridStorageKey(userId, String(plan.id)))];
+  const entries: { key: string; value: unknown }[] = [];
+  for (const key of keys) { const raw = await AsyncStorage.getItem(key); if (raw !== null) { try { entries.push({ key, value: JSON.parse(raw) }); } catch { entries.push({ key, value: raw }); } } }
+  return entries;
+}
+
+function createSupabaseReader(): ExportPageReader {
+  const client = supabase;
+  if (!client) throw new Error('O serviço de dados não está configurado.');
+  return async ({ table, fields, filter, order, from, to }) => {
+    let query: any = client.from(table).select(fields);
+    if (filter) query = Array.isArray(filter[1]) ? query.in(filter[0], filter[1]) : query.eq(filter[0], filter[1]);
+    for (const column of order) query = query.order(column, { ascending: true });
+    return query.range(from, to);
+  };
+}
