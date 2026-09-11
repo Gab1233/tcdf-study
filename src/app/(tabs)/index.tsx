@@ -10,7 +10,7 @@ import { palette } from '@/constants/design';
 import { getOrCreateStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
 import { getTodayQuestionCount } from '@/data/repositories/question-batch-repository';
 import { getReviews } from '@/data/repositories/review-repository';
-import { createPlannedEssayActivity, essayElapsedSeconds, EssayPlanningSchemaUnavailableError, getActiveEssayTimer, getPendingEssayRegistration, getPlannedEssayActivities, operateEssayTimer, startEssayTimer, type PlannedEssayActivity } from '@/data/repositories/essay-planning-repository';
+import { createPlannedEssayActivity, essayElapsedSeconds, EssayPlanningSchemaUnavailableError, getActiveEssayTimer, getEssayActualSeconds, getPendingEssayRegistration, getPlannedEssayActivities, operateEssayTimer, startEssayTimer, type PlannedEssayActivity } from '@/data/repositories/essay-planning-repository';
 import { cancelPlannedBlock, createPlannedBlock, getDailyPlanning, reschedulePlannedBlock, type DailyPlanningSnapshot, type PlannedBlockRecord } from '@/data/repositories/planning-repository';
 import type { StudyPlan, StudyPlanItem, UUID } from '@/domain/models';
 import type { StudyActivityKind } from '@/domain/models';
@@ -58,6 +58,7 @@ export default function TodayScreen() {
   const [durationGrids, setDurationGrids] = useState<Record<StudyDayVariant, DurationGrid>>(() => cloneDurationGrids());
   const [durationSaved, setDurationSaved] = useState(false);
   const [essayActivities, setEssayActivities] = useState<PlannedEssayActivity[]>([]);
+  const [essayActualToday, setEssayActualToday] = useState(0);
   const [selectedDateEssays, setSelectedDateEssays] = useState<PlannedEssayActivity[]>([]);
   const [activeEssay, setActiveEssay] = useState<PlannedEssayActivity | null>(null);
   const [pendingEssay, setPendingEssay] = useState<PlannedEssayActivity | null>(null);
@@ -92,7 +93,7 @@ export default function TodayScreen() {
       if (planSnapshot.plan) {
         const [daily, activeTimer, questionCount, reviews] = await Promise.all([getDailyPlanning(planSnapshot.plan.id, today), getActiveStudyTimer(planSnapshot.plan.id), getTodayQuestionCount(planSnapshot.plan.id, today), getReviews(planSnapshot.plan.id)]);
         setSnapshot(daily); setTimer(activeTimer); setTodayQuestionCount(questionCount);
-        try { const [plannedEssays, essayTimer, pending] = await Promise.all([getPlannedEssayActivities(planSnapshot.plan.id, today), getActiveEssayTimer(planSnapshot.plan.id), getPendingEssayRegistration(planSnapshot.plan.id)]); setEssayActivities(plannedEssays); setActiveEssay(essayTimer); setPendingEssay(pending); setEssaySchemaWarning(null); } catch (essayError) { if (essayError instanceof EssayPlanningSchemaUnavailableError) { setEssaySchemaWarning(essayError.message); setEssayActivities([]); setActiveEssay(null); setPendingEssay(null); } else throw essayError; }
+        setEssayActualToday(await getEssayActualSeconds(planSnapshot.plan.id,today)); try { const [plannedEssays, essayTimer, pending] = await Promise.all([getPlannedEssayActivities(planSnapshot.plan.id, today), getActiveEssayTimer(planSnapshot.plan.id), getPendingEssayRegistration(planSnapshot.plan.id)]); setEssayActivities(plannedEssays); setActiveEssay(essayTimer); setPendingEssay(pending); setEssaySchemaWarning(null); } catch (essayError) { if (essayError instanceof EssayPlanningSchemaUnavailableError) { setEssaySchemaWarning(essayError.message); setEssayActivities([]); setActiveEssay(null); setPendingEssay(null); } else throw essayError; }
         setTodayReviewCount(reviews.filter((review) => review.status === 'SCHEDULED' && review.scheduledDate === today).length);
         setOverdueReviewCount(reviews.filter((review) => review.status === 'SCHEDULED' && review.scheduledDate < today).length);
       } else { setSnapshot({ blocks: [], plannedDurationSeconds: 0, actualDurationSeconds: 0 }); setTimer(null); setTodayQuestionCount(0); setTodayReviewCount(0); setOverdueReviewCount(0); }
@@ -126,7 +127,7 @@ export default function TodayScreen() {
     if (!availableItems.some((item) => item.id === form.planItemId)) setForm((current) => ({ ...current, planItemId: availableItems[0]?.id ?? '' }));
     if (!availableItems.some((item) => item.id === timerItemId)) setTimerItemId(availableItems[0]?.id ?? '');
   }, [availableItems, form.planItemId, timerItemId]);
-  useEffect(() => { if (!plan || !validDate(form.date)) return; void getDailyPlanning(plan.id, form.date).then(setSelectedDatePlanning).catch((caught) => setError(message(caught))); void getPlannedEssayActivities(plan.id, form.date).then(setSelectedDateEssays).catch((caught) => { if (caught instanceof EssayPlanningSchemaUnavailableError) { setEssaySchemaWarning(caught.message); setSelectedDateEssays([]); } else setError(message(caught)); }); }, [form.date, plan]);
+  useEffect(() => { let current=true; if (!plan || !validDate(form.date)) return () => { current=false; }; void getDailyPlanning(plan.id, form.date).then((value)=>{if(current)setSelectedDatePlanning(value);}).catch((caught) => {if(current)setError(message(caught));}); void getPlannedEssayActivities(plan.id, form.date).then((value)=>{if(current)setSelectedDateEssays(value);}).catch((caught) => { if(!current)return; if (caught instanceof EssayPlanningSchemaUnavailableError) { setEssaySchemaWarning(caught.message); setSelectedDateEssays([]); } else setError(message(caught)); }); return()=>{current=false;}; }, [form.date, plan]);
   useEffect(() => { const interval = setInterval(() => setVisualNow(Date.now()), 1000); return () => clearInterval(interval); }, []);
   useEffect(() => {
     const appState = Platform.OS === 'web' ? null : AppState.addEventListener('change', (state) => { if (state === 'active') void load(); });
@@ -138,7 +139,6 @@ export default function TodayScreen() {
   const nextBlock = snapshot.blocks.find((block) => block.status === 'PLANNED');
   const nextEssay = essayActivities.find((activity) => activity.status === 'PLANNED');
   const essayPlannedToday = essayActivities.filter((activity) => !['CANCELLED'].includes(activity.status)).reduce((sum, activity) => sum + (activity.plannedDurationSeconds ?? 0), 0);
-  const essayActualToday = essayActivities.filter((activity) => ['REGISTRATION_PENDING','COMPLETED'].includes(activity.status)).reduce((sum, activity) => sum + (activity.observedDurationSeconds ?? 0), 0);
   const dateSuggestion = september2026Suggestion(form.date);
   const suggestedVariant = dateSuggestion?.kind === 'REGULAR' ? variantForSuggestion(dateSuggestion) : null;
   function selectCycleFilter(nextFilter: TodayStudyCycleFilter) {
@@ -160,7 +160,7 @@ export default function TodayScreen() {
   async function planEssay() { const minutes=parseMinutes(essayBlockMinutes); if (!plan || !minutes) return setError('Informe a duração específica do bloco discursivo.'); if(minutes>Math.max(0,essayRemainingMinutes) && !confirmEssayOverage) return setConfirmEssayOverage(true); setSaving(true); try { await createPlannedEssayActivity({ id:essayPlanOperationId, operationId:essayPlanOperationId, planId: plan.id, kind: essayKind, date: form.date, seconds: minutes * 60 }); setEssayPlanOperationId(createUuid()); setConfirmEssayOverage(false); await load(); } catch (caught) { setError(message(caught)); } finally { setSaving(false); } }
   async function startUnplannedEssay() { if (!plan) return; setSaving(true); try { await startEssayTimer({ id:essayStartOperationId, operationId:essayStartOperationId, planId: plan.id, kind: essayKind }); setEssayStartOperationId(createUuid()); await load(); } catch (caught) { setError(message(caught)); } finally { setSaving(false); } }
   async function essayOperation(activity: PlannedEssayActivity, operation: 'PAUSE'|'RESUME'|'FINALIZE'|'CANCEL'|'START') { setSaving(true); try { if(operation==='START') await startEssayTimer({id:activity.id,operationId:essayActionOperationId,planId:activity.studyPlanId,kind:activity.practiceKind,plannedDate:activity.plannedDate??undefined,plannedSeconds:activity.plannedDurationSeconds??undefined}); else await operateEssayTimer(activity.id,essayActionOperationId,operation); setEssayActionOperationId(createUuid()); await load(); } catch (caught) { setError(message(caught)); } finally { setSaving(false); } }
-  function registerPendingEssay(activity: PlannedEssayActivity) { router.push({ pathname: '/discursivas', params: { date: activity.plannedDate??today, kind: activity.practiceKind, seconds: String(activity.observedDurationSeconds??0), activityId:activity.id } }); }
+  function registerPendingEssay(activity: PlannedEssayActivity) { router.push({ pathname: '/discursivas', params: { date: activity.observedDate??today, kind: activity.practiceKind, seconds: String(activity.observedDurationSeconds??0), activityId:activity.id } }); }
   async function createBlock() {
     const minutes = parseMinutes(form.durationMinutes);
     if (!plan || !form.planItemId) return setError('Selecione um item incluído no plano.');
@@ -246,7 +246,7 @@ export default function TodayScreen() {
       {!plan || availableItems.length === 0 ? <Text style={styles.muted}>{items.some((item) => item.includedInPlan) ? 'Nenhum conteúdo disponível neste ciclo.' : 'Inclua ao menos um item em Meu plano antes de planejar.'}</Text> : <>
         <StudyPlanItemPicker items={availableItems} label="Conteúdo" nodes={catalog.nodes} value={form.planItemId} onChange={(planItemId) => setForm((current) => ({ ...current, planItemId }))}/>
         <View style={sharedStyles.grid}><Input label="Data (AAAA-MM-DD)" value={form.date} onChangeText={(date) => setForm({ ...form, date })}/><Input label="Duração deste bloco (minutos)" value={form.durationMinutes} onChangeText={(durationMinutes) => setForm({ ...form, durationMinutes })} keyboardType="number-pad"/><Input label="Horário (HH:MM, opcional)" value={form.localStartTime} onChangeText={(localStartTime) => setForm({ ...form, localStartTime })}/></View>
-        {suggestedMinutes !== undefined && <><Pressable onPress={() => setForm({ ...form, durationMinutes: String(suggestedMinutes) })} style={styles.secondary}><Text style={styles.linkText}>Usar padrão da frente: {suggestedMinutes} min</Text></Pressable>{form.date === today && <Text style={styles.muted}>{distributedMinutes} min distribuídos hoje · {suggestedMinutes - distributedMinutes} min restantes no orçamento (ajuste livre)</Text>}</>}
+        {suggestedMinutes !== undefined && <><Pressable onPress={() => setForm({ ...form, durationMinutes: String(Math.max(0,suggestedMinutes-distributedMinutes)) })} style={styles.secondary}><Text style={styles.linkText}>Usar saldo da frente: {Math.max(0,suggestedMinutes-distributedMinutes)} min</Text></Pressable><Text style={styles.muted}>{distributedMinutes} min distribuídos em {formatDate(form.date)} · {suggestedMinutes - distributedMinutes} min restantes no orçamento (ajuste livre)</Text></>}
         <Pressable disabled={saving} onPress={() => void createBlock()} style={[sharedStyles.button, styles.actionButton, saving && styles.disabled]}>{saving ? <ActivityIndicator color="#fff"/> : <Text style={sharedStyles.buttonText}>Criar bloco</Text>}</Pressable>
       </>}
     </Card>

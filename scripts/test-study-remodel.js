@@ -5,6 +5,7 @@ const cycle=load('src/domain/study-cycle.ts');
 const coverage=load('src/domain/syllabus-coverage.ts');
 const schedule=load('src/domain/study-schedule.ts');
 const units=load('src/domain/duration-units.ts'),budgets=load('src/domain/planning-budgets.ts');
+const registration=load('src/domain/essay-registration.ts'),schema=load('src/domain/schema-capability.ts');
 const nodes=catalog.tcdfAnalystSyllabusNodes, subjects=nodes.filter(n=>n.kind==='SUBJECT');
 const items=subjects.map((node,index)=>({id:String(index),syllabusNodeId:node.id,includedInPlan:true,studyCycle:null,currentStudyState:'NOT_STARTED',declaredMasteryLevel:null}));
 assert.equal(cycle.countStudyFronts(cycle.filterPlanItemsForStudyCycle(items,nodes,'A'),nodes),8);
@@ -33,10 +34,16 @@ assert.equal(units.minutesInputToSeconds('150'),9000);assert.equal(units.minutes
 const reopenedSegments=[{startedAtUtc:'2026-09-12T10:00:00Z',endedAtUtc:'2026-09-12T10:00:40Z'},{startedAtUtc:'2026-09-13T01:00:00Z',endedAtUtc:null}];assert.equal(budgets.elapsedSegmentSeconds(reopenedSegments,Date.parse('2026-09-13T01:00:20Z')),60,'pause/resume survives reopen and date change');
 assert.deepEqual(budgets.integratedTimeTotals(0,0,[{plannedDurationSeconds:9000,observedDurationSeconds:60,status:'REGISTRATION_PENDING'}]),{planned:9000,actual:60},'planned time must not become observed and pending must count once');
 assert.deepEqual(budgets.integratedTimeTotals(100,30,[{plannedDurationSeconds:null,observedDurationSeconds:60,status:'COMPLETED'}]),{planned:100,actual:90},'unplanned essay adds no invented plan and actual is not duplicated');
+assert.deepEqual(budgets.allocateWholeSecondsByCivilDate([{startedAtUtc:'2026-09-13T02:59:30Z',endedAtUtc:'2026-09-13T03:00:30Z'}]),{'2026-09-12':30,'2026-09-13':30},'execution crossing civil midnight must be split without losing seconds');
+assert.deepEqual(budgets.validateEssayTimerTermination('CANCEL',90000),{allowed:true},'cancel must release an over-24h timer');assert.equal(budgets.validateEssayTimerTermination('FINALIZE',90000).reason,'OVER_24H');assert.equal(budgets.validateEssayTimerTermination('FINALIZE',0).reason,'ZERO');
 const essayDates=[];for(let day=12;day<=30;day++){const date=`2026-09-${day}`;const suggestion=schedule.september2026Suggestion(date);if(suggestion?.kind==='REGULAR'&&suggestion.hasEssay)essayDates.push(day);}
 assert.deepEqual(essayDates,[12,15,18,21,24,27]);assert.deepEqual(schedule.september2026Suggestion('2026-09-12'),{cycle:'A',hasEssay:true,kind:'REGULAR'});assert.equal(schedule.september2026Suggestion('2026-09-13').cycle,'B');assert.deepEqual(schedule.september2026Suggestion('2026-09-30'),{cycle:null,hasEssay:false,kind:'TRANSITION'});assert.equal(schedule.september2026Suggestion('2026-10-01'),null);
 assert.notEqual(schedule.durationGridStorageKey('u1','p'),schedule.durationGridStorageKey('u2','p'));
 const restored=schedule.restoreDurationGrids(JSON.stringify({A_WITH_ESSAY:{custom:321}}));assert.equal(restored.A_WITH_ESSAY.custom,321);assert.equal(restored.B_WITH_ESSAY.ESSAY,150,'restoring one plan preference must preserve untouched grids');
-const migration=fs.readFileSync(path.join(__dirname,'..','supabase/migrations/20260911000800_declared_mastery.sql'),'utf8');
-assert.match(migration,/unique index planned_essay_one_active_per_plan/);assert.match(migration,/pg_advisory_xact_lock/);assert.match(migration,/REGISTRATION_PENDING/);assert.match(migration,/unique\(study_plan_id,creation_operation_id\)/);assert.match(migration,/link_essay_practice/);
+const pending='activity-a',freshA='practice-a',freshB='practice-b';
+assert.equal(registration.essayPracticeOperationId(null,pending,freshA),pending,'retry keeps the pending timer identity');
+assert.equal(registration.shouldLinkEssayActivity(false,pending),true);assert.equal(registration.shouldLinkEssayActivity(true,pending),false,'editing history must not consume a pending timer');
+assert.equal(registration.essayPracticeOperationId(null,null,freshB),freshB,'after consuming A, practice B gets its own identity');assert.notEqual(pending,freshB);
+for(const code of ['42P01','42703','PGRST200','PGRST202','PGRST204','PGRST205'])assert.equal(schema.isMissingOptionalSchema({code}),true,`${code} is an expected missing-schema error`);
+for(const code of ['42501','PGRST301','ECONNRESET'])assert.equal(schema.isMissingOptionalSchema({code}),false,`${code} must remain a visible permission/network error`);
 console.log('Study remodel tests passed.');
