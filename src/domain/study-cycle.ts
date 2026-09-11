@@ -66,6 +66,17 @@ export function filterPlanItemsForStudyCycle(
   ));
 }
 
+export function countStudyFronts(items: readonly StudyPlanItem[], nodes: readonly SyllabusNode[]) {
+  const nodesById = new Map(nodes.map((node) => [node.id, node]));
+  const subjectIds = new Set<string>();
+  for (const item of items) {
+    let node = nodesById.get(item.syllabusNodeId);
+    while (node && node.kind !== 'SUBJECT') node = node.parentId ? nodesById.get(node.parentId) : undefined;
+    if (node) subjectIds.add(node.id);
+  }
+  return subjectIds.size;
+}
+
 export function todayStudyCyclePreferenceKey(userId: string) {
   return `tcdf-study:${userId}:today-study-cycle`;
 }
@@ -97,6 +108,7 @@ export function buildCanonicalSubjectBootstrapItems(
       topicPriority: null,
       studyCycle: null,
       currentStudyState: 'NOT_STARTED',
+      declaredMasteryLevel: null,
       includedInPlan: true,
       provenance: {
         kind: 'USER_STRATEGY',

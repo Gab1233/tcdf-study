@@ -10,10 +10,12 @@ import { palette } from '@/constants/design';
 import { getOrCreateStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
 import { getTodayQuestionCount } from '@/data/repositories/question-batch-repository';
 import { getReviews } from '@/data/repositories/review-repository';
+import { createPlannedEssayActivity, getPlannedEssayActivities, setPlannedEssayStatus, type PlannedEssayActivity } from '@/data/repositories/essay-planning-repository';
 import { cancelPlannedBlock, createPlannedBlock, getDailyPlanning, reschedulePlannedBlock, type DailyPlanningSnapshot, type PlannedBlockRecord } from '@/data/repositories/planning-repository';
 import type { StudyPlan, StudyPlanItem, UUID } from '@/domain/models';
 import type { StudyActivityKind } from '@/domain/models';
-import { filterPlanItemsForStudyCycle, isTodayStudyCycleFilter, resolveEffectiveStudyCycle, todayStudyCyclePreferenceKey, type TodayStudyCycleFilter } from '@/domain/study-cycle';
+import { countStudyFronts, filterPlanItemsForStudyCycle, isTodayStudyCycleFilter, resolveEffectiveStudyCycle, todayStudyCyclePreferenceKey, type TodayStudyCycleFilter } from '@/domain/study-cycle';
+import { durationGridStorageKey, INITIAL_DURATION_GRIDS, september2026Suggestion, totalGridMinutes, variantForSuggestion, type DurationGrid, type StudyDayVariant } from '@/domain/study-schedule';
 import { cancelStudyTimer, estimatedElapsedSeconds, finalizeStudyTimer, getActiveStudyTimer, pauseStudyTimer, resumeStudyTimer, startStudyTimer, type ActiveTimer } from '@/data/repositories/study-timer-repository';
 import { useOfficialCatalog } from '@/hooks/use-official-catalog';
 import { useAuth } from '@/providers/auth-provider';
@@ -52,6 +54,11 @@ export default function TodayScreen() {
   const [confirmTimerCancel, setConfirmTimerCancel] = useState(false);
   const [cycleFilter, setCycleFilter] = useState<TodayStudyCycleFilter>('ALL');
   const [cyclePreferenceReady, setCyclePreferenceReady] = useState(false);
+  const [durationVariant, setDurationVariant] = useState<StudyDayVariant>(() => { const suggestion = september2026Suggestion(todayInFortaleza()); return suggestion?.kind === 'REGULAR' ? variantForSuggestion(suggestion) : 'A_WITHOUT_ESSAY'; });
+  const [durationGrids, setDurationGrids] = useState<Record<StudyDayVariant, DurationGrid>>(() => cloneDurationGrids());
+  const [durationSaved, setDurationSaved] = useState(false);
+  const [essayActivities, setEssayActivities] = useState<PlannedEssayActivity[]>([]);
+  const [essayKind, setEssayKind] = useState<'DISCURSIVE_QUESTION'|'TECHNICAL_INFORMATION'>('DISCURSIVE_QUESTION');
   const [, setVisualNow] = useState(Date.now());
   const today = todayInFortaleza();
   const nodes = useMemo(() => new Map(catalog.nodes.map((node) => [node.id, node])), [catalog.nodes]);
@@ -63,6 +70,7 @@ export default function TodayScreen() {
     () => items.filter((item) => item.includedInPlan && !resolveEffectiveStudyCycle(item, items, catalog.nodes).cycle).length,
     [catalog.nodes, items],
   );
+  const availableFrontCount = useMemo(() => countStudyFronts(availableItems, catalog.nodes), [availableItems, catalog.nodes]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -72,8 +80,9 @@ export default function TodayScreen() {
       const included = planSnapshot.items.filter((item) => item.includedInPlan);
       setPlan(planSnapshot.plan); setItems(planSnapshot.items);
       if (planSnapshot.plan) {
-        const [daily, activeTimer, questionCount, reviews] = await Promise.all([getDailyPlanning(planSnapshot.plan.id, today), getActiveStudyTimer(planSnapshot.plan.id), getTodayQuestionCount(planSnapshot.plan.id, today), getReviews(planSnapshot.plan.id)]);
+        const [daily, activeTimer, questionCount, reviews, plannedEssays] = await Promise.all([getDailyPlanning(planSnapshot.plan.id, today), getActiveStudyTimer(planSnapshot.plan.id), getTodayQuestionCount(planSnapshot.plan.id, today), getReviews(planSnapshot.plan.id), getPlannedEssayActivities(planSnapshot.plan.id, today).catch(() => [])]);
         setSnapshot(daily); setTimer(activeTimer); setTodayQuestionCount(questionCount);
+        setEssayActivities(plannedEssays);
         setTodayReviewCount(reviews.filter((review) => review.status === 'SCHEDULED' && review.scheduledDate === today).length);
         setOverdueReviewCount(reviews.filter((review) => review.status === 'SCHEDULED' && review.scheduledDate < today).length);
       } else { setSnapshot({ blocks: [], plannedDurationSeconds: 0, actualDurationSeconds: 0 }); setTimer(null); setTodayQuestionCount(0); setTodayReviewCount(0); setOverdueReviewCount(0); }
@@ -95,9 +104,19 @@ export default function TodayScreen() {
     return () => { current = false; };
   }, [user]);
   useEffect(() => {
+    let current = true;
+    setDurationGrids(cloneDurationGrids());
+    if (!user || !plan) return () => { current = false; };
+    void AsyncStorage.getItem(durationGridStorageKey(user.id, plan.id)).then((stored) => {
+      if (current && stored) setDurationGrids({ ...cloneDurationGrids(), ...JSON.parse(stored) });
+    }).catch(() => setError('Não foi possível restaurar as durações padrão.'));
+    return () => { current = false; };
+  }, [plan, user]);
+  useEffect(() => {
     if (!availableItems.some((item) => item.id === form.planItemId)) setForm((current) => ({ ...current, planItemId: availableItems[0]?.id ?? '' }));
     if (!availableItems.some((item) => item.id === timerItemId)) setTimerItemId(availableItems[0]?.id ?? '');
   }, [availableItems, form.planItemId, timerItemId]);
+  useEffect(() => { const suggestion = september2026Suggestion(form.date); if (suggestion?.kind === 'REGULAR') setDurationVariant(variantForSuggestion(suggestion)); }, [form.date]);
   useEffect(() => { const interval = setInterval(() => setVisualNow(Date.now()), 1000); return () => clearInterval(interval); }, []);
   useEffect(() => {
     const appState = Platform.OS === 'web' ? null : AppState.addEventListener('change', (state) => { if (state === 'active') void load(); });
@@ -112,6 +131,18 @@ export default function TodayScreen() {
     if (user) void AsyncStorage.setItem(todayStudyCyclePreferenceKey(user.id), nextFilter)
       .catch(() => setError('Não foi possível salvar a preferência de ciclo neste dispositivo.'));
   }
+  const selectedSubjectKey = subjectStableKeyForItem(form.planItemId, items, catalog.nodes);
+  const suggestedMinutes = selectedSubjectKey ? durationGrids[durationVariant][selectedSubjectKey] : undefined;
+  const essayBudgetMinutes = durationGrids[durationVariant].ESSAY || 150;
+  const distributedMinutes = form.date === today && selectedSubjectKey ? Math.round(snapshot.blocks.filter((block) => !['CANCELLED', 'RESCHEDULED'].includes(block.status) && subjectStableKeyForItem(block.studyPlanItemId, items, catalog.nodes) === selectedSubjectKey).reduce((sum, block) => sum + block.plannedDurationSeconds, 0) / 60) : 0;
+  async function saveDurationGrids() {
+    if (!user || !plan) return;
+    try { await AsyncStorage.setItem(durationGridStorageKey(user.id, plan.id), JSON.stringify(durationGrids)); setDurationSaved(true); }
+    catch { setError('Não foi possível salvar as durações padrão neste dispositivo.'); }
+  }
+  async function planEssay() { if (!plan) return; setSaving(true); try { await createPlannedEssayActivity({ id: createUuid(), planId: plan.id, kind: essayKind, date: form.date, seconds: essayBudgetMinutes * 60 }); await load(); } catch (caught) { setError(message(caught)); } finally { setSaving(false); } }
+  async function startUnplannedEssay() { if (!plan) return; const id=createUuid(); setSaving(true); try { await createPlannedEssayActivity({ id, planId: plan.id, kind: essayKind, date: today, seconds: essayBudgetMinutes * 60 }); await setPlannedEssayStatus(id,'RUNNING'); await load(); } catch (caught) { setError(message(caught)); } finally { setSaving(false); } }
+  async function essayStatus(activity: PlannedEssayActivity, status: PlannedEssayActivity['status']) { setSaving(true); try { await setPlannedEssayStatus(activity.id, status); await load(); if (status === 'COMPLETED') router.push({ pathname: '/discursivas', params: { date: activity.plannedDate, kind: activity.practiceKind, minutes: String(activity.plannedDurationSeconds / 60) } }); } catch (caught) { setError(message(caught)); } finally { setSaving(false); } }
   async function createBlock() {
     const minutes = parseMinutes(form.durationMinutes);
     if (!plan || !form.planItemId) return setError('Selecione um item incluído no plano.');
@@ -187,17 +218,22 @@ export default function TodayScreen() {
     <SectionTitle>Ciclo do planejamento</SectionTitle>
     <Card>
       <View style={styles.cycleOptions}>{(['A', 'B', 'ALL'] as const).map((cycle) => <Choice key={cycle} label={cycle === 'ALL' ? 'Todos' : `Dia ${cycle}`} selected={cycleFilter === cycle} onPress={() => selectCycleFilter(cycle)}/>)}</View>
-      <Text style={styles.availability}>{cyclePreferenceReady ? `${availableItems.length} conteúdo${availableItems.length === 1 ? '' : 's'} disponíve${availableItems.length === 1 ? 'l' : 'is'}` : 'Carregando preferência…'}</Text>
+      <Text style={styles.availability}>{cyclePreferenceReady ? `${availableFrontCount} frente${availableFrontCount === 1 ? '' : 's'} · ${availableItems.length} conteúdo${availableItems.length === 1 ? '' : 's'} disponíve${availableItems.length === 1 ? 'l' : 'is'}` : 'Carregando preferência…'}</Text>
       {unresolvedCount > 0 && <Text style={styles.cycleWarning}>Há {unresolvedCount} conteúdo{unresolvedCount === 1 ? '' : 's'} incluído{unresolvedCount === 1 ? '' : 's'} sem ciclo definido.</Text>}
     </Card>
     <SectionTitle>Planejar bloco</SectionTitle>
     <Card>
       {!plan || availableItems.length === 0 ? <Text style={styles.muted}>{items.some((item) => item.includedInPlan) ? 'Nenhum conteúdo disponível neste ciclo.' : 'Inclua ao menos um item em Meu plano antes de planejar.'}</Text> : <>
         <StudyPlanItemPicker items={availableItems} label="Conteúdo" nodes={catalog.nodes} value={form.planItemId} onChange={(planItemId) => setForm((current) => ({ ...current, planItemId }))}/>
-        <View style={sharedStyles.grid}><Input label="Data (AAAA-MM-DD)" value={form.date} onChangeText={(date) => setForm({ ...form, date })}/><Input label="Duração (minutos)" value={form.durationMinutes} onChangeText={(durationMinutes) => setForm({ ...form, durationMinutes })} keyboardType="number-pad"/><Input label="Horário (HH:MM, opcional)" value={form.localStartTime} onChangeText={(localStartTime) => setForm({ ...form, localStartTime })}/></View>
+        <View style={sharedStyles.grid}><Input label="Data (AAAA-MM-DD)" value={form.date} onChangeText={(date) => setForm({ ...form, date })}/><Input label="Duração deste bloco (minutos)" value={form.durationMinutes} onChangeText={(durationMinutes) => setForm({ ...form, durationMinutes })} keyboardType="number-pad"/><Input label="Horário (HH:MM, opcional)" value={form.localStartTime} onChangeText={(localStartTime) => setForm({ ...form, localStartTime })}/></View>
+        {suggestedMinutes !== undefined && <><Pressable onPress={() => setForm({ ...form, durationMinutes: String(suggestedMinutes) })} style={styles.secondary}><Text style={styles.linkText}>Usar padrão da frente: {suggestedMinutes} min</Text></Pressable>{form.date === today && <Text style={styles.muted}>{distributedMinutes} min distribuídos hoje · {suggestedMinutes - distributedMinutes} min restantes no orçamento (ajuste livre)</Text>}</>}
         <Pressable disabled={saving} onPress={() => void createBlock()} style={[sharedStyles.button, styles.actionButton, saving && styles.disabled]}>{saving ? <ActivityIndicator color="#fff"/> : <Text style={sharedStyles.buttonText}>Criar bloco</Text>}</Pressable>
       </>}
     </Card>
+    <SectionTitle>Durações padrão</SectionTitle>
+    <Card><Text style={styles.muted}>Preferência local deste plano. Alterar a grade não modifica blocos existentes.</Text><View style={styles.options}>{(Object.keys(INITIAL_DURATION_GRIDS) as StudyDayVariant[]).map((variant) => <Choice key={variant} label={variantLabel(variant)} selected={durationVariant === variant} onPress={() => { setDurationVariant(variant); setDurationSaved(false); }}/>)}</View><Text style={styles.itemTitle}>Total: {totalGridMinutes(durationGrids[durationVariant])} min</Text><View style={sharedStyles.grid}>{Object.entries(durationGrids[durationVariant]).map(([key, minutes]) => <Input key={key} label={key === 'ESSAY' ? 'Discursiva (orçamento compartilhado)' : catalog.nodes.find((node) => node.stableKey === key)?.canonicalText ?? key} value={String(minutes)} keyboardType="number-pad" onChangeText={(value) => { const minutesValue = Math.max(0, Number.parseInt(value || '0', 10) || 0); setDurationGrids((current) => ({ ...current, [durationVariant]: { ...current[durationVariant], [key]: minutesValue } })); setDurationSaved(false); }}/>)}</View><Pressable onPress={() => void saveDurationGrids()} style={sharedStyles.button}><Text style={sharedStyles.buttonText}>Salvar durações padrão</Text></Pressable>{durationSaved && <Text style={styles.availability}>Durações salvas neste dispositivo.</Text>}</Card>
+    <SectionTitle>Discursiva</SectionTitle>
+    <Card><Text style={styles.muted}>{scheduleLabel(today)} As duas modalidades compartilham um único orçamento de {essayBudgetMinutes} min.</Text><View style={styles.options}><Choice label="Questão discursiva" selected={essayKind === 'DISCURSIVE_QUESTION'} onPress={() => setEssayKind('DISCURSIVE_QUESTION')}/><Choice label="Peça técnica — Informação" selected={essayKind === 'TECHNICAL_INFORMATION'} onPress={() => setEssayKind('TECHNICAL_INFORMATION')}/></View><View style={styles.actions}><Pressable disabled={saving} onPress={() => void planEssay()} style={[sharedStyles.button, (saving) && styles.disabled]}><Text style={sharedStyles.buttonText}>Planejar em {formatDate(form.date)}</Text></Pressable><Pressable disabled={saving} onPress={() => void startUnplannedEssay()} style={[styles.secondary, (saving) && styles.disabled]}><Text style={styles.linkText}>Iniciar sem bloco</Text></Pressable></View><Pressable onPress={() => router.push('/discursivas')} style={styles.retry}><Text style={styles.linkText}>Praticar ou consultar histórico</Text></Pressable></Card>
     <SectionTitle>Iniciar cronômetro sem bloco</SectionTitle>
     <Card>{availableItems.length === 0 ? <Text style={styles.muted}>Nenhum conteúdo disponível neste ciclo.</Text> : <><StudyPlanItemPicker items={availableItems} label="Conteúdo" nodes={catalog.nodes} value={timerItemId} onChange={setTimerItemId}/><Text style={styles.label}>Atividade</Text><View style={styles.options}>{(Object.keys(activityLabels) as StudyActivityKind[]).map((activity) => <Choice key={activity} label={activityLabels[activity]} selected={timerActivity === activity} onPress={() => setTimerActivity(activity)}/>)}</View><Pressable disabled={saving || Boolean(timer)} onPress={() => void startTimer(timerItemId, null)} style={[sharedStyles.button, styles.actionButton, (saving || Boolean(timer)) && styles.disabled]}><Text style={sharedStyles.buttonText}>Iniciar cronômetro</Text></Pressable></>}</Card>
     <SectionTitle>Agenda de hoje</SectionTitle>
@@ -208,6 +244,7 @@ export default function TodayScreen() {
       {timer?.plannedStudyBlockId === block.id && <Text style={styles.timerLinkedNotice}>Cronômetro ativo neste bloco. Finalize ou cancele o timer antes de registrar manualmente, cancelar ou reagendar.</Text>}
       {rescheduling?.id === block.id && <View style={styles.reschedule}><Text style={styles.itemTitle}>Novo planejamento</Text><View style={sharedStyles.grid}><Input label="Nova data" value={rescheduleDate} onChangeText={setRescheduleDate}/><Input label="Novo horário (opcional)" value={rescheduleTime} onChangeText={setRescheduleTime}/></View><View style={styles.actions}><Pressable onPress={() => setRescheduling(null)} style={styles.secondary}><Text style={styles.linkText}>Voltar</Text></Pressable><Pressable disabled={saving} onPress={() => void confirmReschedule()} style={sharedStyles.button}><Text style={sharedStyles.buttonText}>Confirmar reagendamento</Text></Pressable></View></View>}
     </Card>)}
+    {essayActivities.map((activity) => <Card key={activity.id}><Text style={styles.itemTitle}>{activity.practiceKind === 'DISCURSIVE_QUESTION' ? 'Questão discursiva' : 'Peça técnica — Informação'}</Text><Text style={styles.muted}>{formatDuration(activity.plannedDurationSeconds)} · {activity.status}</Text>{activity.status === 'PLANNED' && <View style={styles.actions}><Pressable onPress={() => void essayStatus(activity, 'RUNNING')} style={styles.secondary}><Text style={styles.linkText}>Iniciar cronômetro</Text></Pressable><Pressable onPress={() => void essayStatus(activity, 'CANCELLED')} style={styles.secondary}><Text style={styles.dangerText}>Cancelar</Text></Pressable></View>}{activity.status === 'RUNNING' && <Pressable onPress={() => void essayStatus(activity, 'COMPLETED')} style={sharedStyles.button}><Text style={sharedStyles.buttonText}>Finalizar e registrar prática</Text></Pressable>}</Card>)}
     <Pressable onPress={() => { retryCatalog(); void load(); }} style={styles.retry}><Text style={styles.linkText}>Atualizar dados</Text></Pressable>
   </AppScreen>;
 }
@@ -224,5 +261,9 @@ function formatDate(value:string){const [y,m,d]=value.split('-');return `${d}/${
 function formatDuration(seconds:number){const minutes=Math.round(seconds/60);const hours=Math.floor(minutes/60);const rest=minutes%60;return hours?`${hours}h${rest?` ${rest}min`:''}`:`${rest}min`;}
 function formatClock(seconds:number){const hours=Math.floor(seconds/3600);const minutes=Math.floor(seconds%3600/60);const rest=seconds%60;return [hours,minutes,rest].map((value)=>String(value).padStart(2,'0')).join(':');}
 function createUuid():UUID{return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,(character)=>{const random=Math.floor(Math.random()*16);return(character==='x'?random:(random&0x3)|0x8).toString(16);}) as UUID;}
+function cloneDurationGrids(): Record<StudyDayVariant, DurationGrid> { return Object.fromEntries(Object.entries(INITIAL_DURATION_GRIDS).map(([variant, grid]) => [variant, { ...grid }])) as Record<StudyDayVariant, DurationGrid>; }
+function variantLabel(variant: StudyDayVariant) { const [cycle, participation] = variant.split('_'); return `Dia ${cycle} · ${participation === 'WITH' ? 'com' : 'sem'} discursiva`; }
+function subjectStableKeyForItem(itemId: string, items: readonly StudyPlanItem[], nodes: readonly { id: string; parentId: string | null; kind: string; stableKey: string }[]) { const item = items.find((candidate) => candidate.id === itemId); const byId = new Map(nodes.map((node) => [node.id, node])); let node = item ? byId.get(item.syllabusNodeId) : undefined; while (node && node.kind !== 'SUBJECT') node = node.parentId ? byId.get(node.parentId) : undefined; return node?.stableKey; }
+function scheduleLabel(date:string){const suggestion=september2026Suggestion(date);if(!suggestion)return'Calendário regular não definido para esta data.';if(suggestion.kind==='TRANSITION')return'30/09: diagnóstico/transição de 8h; a grade regular não é sugerida.';return`Sugestão de ${formatDate(date)}: Dia ${suggestion.cycle}${suggestion.hasEssay?' com':' sem'} discursiva.`;}
 
 const styles=StyleSheet.create({ focusCard:{backgroundColor:'#123D38',borderColor:'#123D38',padding:22},timerCard:{backgroundColor:'#123D38',borderColor:'#123D38',padding:22},timerValue:{color:'#FFFFFF',fontSize:38,fontWeight:'700',marginVertical:12,fontVariant:['tabular-nums']},timerButton:{borderColor:'#6E9A90',borderRadius:9,borderWidth:1,padding:11},timerButtonText:{color:'#FFFFFF',fontSize:13,fontWeight:'700'},timerDangerText:{color:'#FFD0D0',fontSize:13,fontWeight:'700'},timerConfirm:{borderTopColor:'#6E9A90',borderTopWidth:1,marginTop:16,paddingTop:14},timerLinkedNotice:{color:palette.accent,fontSize:13,fontWeight:'700',lineHeight:19,marginTop:14},focusLabel:{color:'#AAD2C8',fontSize:11,fontWeight:'800',letterSpacing:1.2},focusTitle:{color:'#FFFFFF',fontSize:24,fontWeight:'700',marginTop:24,marginBottom:5},focusDescription:{color:'#D5E7E2',fontSize:15,lineHeight:22},loading:{alignItems:'center',flexDirection:'row',gap:10},muted:{color:palette.muted,fontSize:13,lineHeight:20},label:{color:palette.ink,fontSize:13,fontWeight:'700',marginBottom:7,marginTop:12},options:{flexDirection:'row',flexWrap:'wrap',gap:8},cycleOptions:{flexDirection:'row',flexWrap:'wrap',gap:8},availability:{color:palette.primary,fontSize:13,fontWeight:'700',marginTop:12},cycleWarning:{color:palette.muted,fontSize:12,lineHeight:18,marginTop:8},choice:{backgroundColor:'#FAFBFC',borderColor:palette.line,borderRadius:9,borderWidth:1,maxWidth:350,minHeight:44,justifyContent:'center',paddingHorizontal:14,paddingVertical:10},choiceSelected:{backgroundColor:palette.primarySoft,borderColor:palette.primary},choiceText:{color:palette.ink,fontSize:13},choiceTextSelected:{color:palette.primary,fontWeight:'700'},inputField:{flexBasis:200,flexGrow:1},input:{backgroundColor:'#FAFBFC',borderColor:palette.line,borderRadius:9,borderWidth:1,color:palette.ink,fontSize:15,padding:11},actionButton:{marginTop:18},disabled:{opacity:.55},feedback:{backgroundColor:'#FDECEC',borderRadius:9,marginBottom:12,padding:12},feedbackSuccess:{backgroundColor:palette.primarySoft},feedbackText:{color:palette.ink,fontSize:13},copy:{flex:1},itemTitle:{color:palette.ink,fontSize:15,fontWeight:'700'},actions:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},secondary:{borderColor:palette.line,borderRadius:9,borderWidth:1,paddingHorizontal:12,paddingVertical:10},linkText:{color:palette.primary,fontSize:13,fontWeight:'700'},dangerText:{color:palette.danger,fontSize:13,fontWeight:'700'},reschedule:{backgroundColor:palette.canvas,borderRadius:9,marginTop:14,padding:12},retry:{alignSelf:'center',padding:12} });

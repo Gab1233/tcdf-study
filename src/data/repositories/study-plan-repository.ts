@@ -15,6 +15,7 @@ import { RepositoryError } from './catalog-repository';
 export type StudyPlanItemValues = Pick<
   StudyPlanItem,
   'currentStudyState' | 'difficulty' | 'includedInPlan' | 'studyCycle' | 'topicPriority' | 'volume'
+  | 'declaredMasteryLevel'
 >;
 
 export type StudyPlanSnapshot = { plan: StudyPlan | null; items: StudyPlanItem[] };
@@ -77,6 +78,7 @@ export async function saveStudyPlanItem(
       topic_priority: values.topicPriority,
       study_cycle: values.studyCycle,
       current_study_state: values.currentStudyState,
+      declared_mastery_level: values.declaredMasteryLevel,
       included_in_plan: values.includedInPlan,
       provenance_kind: 'USER_DECLARED',
       provenance_source_entity_id: null,
@@ -150,6 +152,7 @@ async function bootstrapCanonicalSubjects(plan: StudyPlan, existingItems: readon
       topic_priority: item.topicPriority,
       study_cycle: item.studyCycle,
       current_study_state: item.currentStudyState,
+      declared_mastery_level: item.declaredMasteryLevel,
       included_in_plan: item.includedInPlan,
       provenance_kind: item.provenance.kind,
       provenance_source_entity_id: item.provenance.sourceEntityId,
@@ -194,6 +197,7 @@ function mapPlanItem(row: Record<string, unknown>): StudyPlanItem {
     topicPriority: row.topic_priority as TopicPriority | null,
     studyCycle: row.study_cycle as StudyCycle | null,
     currentStudyState: row.current_study_state as StudyState,
+    declaredMasteryLevel: row.declared_mastery_level as StudyPlanItem['declaredMasteryLevel'],
     includedInPlan: row.included_in_plan as boolean,
     provenance: {
       kind: row.provenance_kind as StudyPlanItem['provenance']['kind'],
