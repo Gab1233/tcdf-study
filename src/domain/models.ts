@@ -7,6 +7,7 @@ export type Percentage = number;
 export type StudyCycle = 'A' | 'B';
 export type TopicPriority = 'A' | 'B' | 'C';
 export type StudyState = 'NOT_STARTED' | 'ACQUIRING' | 'CONSOLIDATING' | 'MASTERED';
+export type DeclaredMasteryLevel = 1 | 2 | 3 | 4;
 export type ImportExecutionStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
 export type ImportReviewStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
 export type QuestionOutcome = 'CORRECT' | 'WRONG' | 'BLANK';
@@ -108,6 +109,7 @@ export interface StudyPlanItem {
   topicPriority: TopicPriority | null;
   studyCycle: StudyCycle | null;
   currentStudyState: StudyState;
+  declaredMasteryLevel: DeclaredMasteryLevel | null;
   includedInPlan: boolean;
   provenance: DataProvenance;
 }

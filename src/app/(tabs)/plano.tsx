@@ -7,13 +7,14 @@ import {
   saveStudyPlanItem,
   type StudyPlanItemValues,
 } from '@/data/repositories/study-plan-repository';
-import type { StudyPlanItem, StudyState, SyllabusNode, UUID } from '@/domain/models';
+import type { DeclaredMasteryLevel, StudyPlanItem, StudyState, SyllabusNode, UUID } from '@/domain/models';
 import { palette } from '@/constants/design';
 import { useOfficialCatalog } from '@/hooks/use-official-catalog';
 import { useAuth } from '@/providers/auth-provider';
 
 const initialValues: StudyPlanItemValues = {
   currentStudyState: 'NOT_STARTED',
+  declaredMasteryLevel: null,
   difficulty: null,
   includedInPlan: true,
   studyCycle: null,
@@ -161,6 +162,7 @@ export default function StudyPlanScreen() {
 
             <OptionField label="Ciclo de estudo" options={[null, 'A', 'B']} value={values.studyCycle} onChange={(studyCycle) => setValues({ ...values, studyCycle })} />
             <OptionField label="Prioridade do tópico" options={[null, 'A', 'B', 'C']} value={values.topicPriority} onChange={(topicPriority) => setValues({ ...values, topicPriority })} />
+            <MasteryField value={values.declaredMasteryLevel} onChange={(declaredMasteryLevel) => setValues({ ...values, declaredMasteryLevel })} />
             <NumberField label="Dificuldade" value={values.difficulty} onChange={(difficulty) => setValues({ ...values, difficulty })} />
             <NumberField label="Volume" value={values.volume} onChange={(volume) => setValues({ ...values, volume })} />
 
@@ -183,12 +185,18 @@ export default function StudyPlanScreen() {
 function toEditableValues(item?: StudyPlanItem): StudyPlanItemValues {
   return item ? {
     currentStudyState: item.currentStudyState,
+    declaredMasteryLevel: item.declaredMasteryLevel,
     difficulty: item.difficulty,
     includedInPlan: item.includedInPlan,
     studyCycle: item.studyCycle,
     topicPriority: item.topicPriority,
     volume: item.volume,
   } : initialValues;
+}
+
+function MasteryField({ onChange, value }: { onChange: (value: DeclaredMasteryLevel | null) => void; value: DeclaredMasteryLevel | null }) {
+  const labels: Record<DeclaredMasteryLevel, string> = { 1: 'Inicial', 2: 'Em desenvolvimento', 3: 'Seguro', 4: 'Dominado' };
+  return <View style={styles.field}><Text style={styles.label}>Domínio declarado</Text><View style={styles.options}><Choice label="Não avaliado" selected={value === null} onPress={() => onChange(null)} />{([1, 2, 3, 4] as const).map((level) => <Choice key={level} label={labels[level]} selected={value === level} onPress={() => onChange(level)} />)}</View><Text style={styles.fieldHelp}>Avaliação explícita deste item; não é propagada para descendentes.</Text></View>;
 }
 
 function OptionField<T extends 'A' | 'B' | 'C' | null>({ label, onChange, options, value }: { label: string; onChange: (value: T) => void; options: readonly T[]; value: T }) {
