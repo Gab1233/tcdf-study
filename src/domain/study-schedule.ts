@@ -41,3 +41,10 @@ export function variantForSuggestion(suggestion: Extract<SeptemberSuggestion, { 
 
 export function durationGridStorageKey(userId: string, planId: string) { return `tcdf-study:${userId}:${planId}:duration-grids`; }
 export function totalGridMinutes(grid: DurationGrid) { return Object.values(grid).reduce((sum, minutes) => sum + minutes, 0); }
+export function restoreDurationGrids(stored: string | null): Record<StudyDayVariant, DurationGrid> {
+  const defaults = Object.fromEntries(Object.entries(INITIAL_DURATION_GRIDS).map(([key, grid]) => [key, { ...grid }])) as Record<StudyDayVariant, DurationGrid>;
+  if (!stored) return defaults;
+  const parsed = JSON.parse(stored) as Partial<Record<StudyDayVariant, DurationGrid>>;
+  for (const variant of Object.keys(defaults) as StudyDayVariant[]) if (parsed[variant]) defaults[variant] = { ...defaults[variant], ...parsed[variant] };
+  return defaults;
+}

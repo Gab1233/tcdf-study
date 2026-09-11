@@ -1,25 +1,38 @@
--- Additive user-declared mastery assessment. Existing records remain unassessed.
-alter table public.study_plan_items
-  add column declared_mastery_level smallint
-  check (declared_mastery_level between 1 and 4);
-
-comment on column public.study_plan_items.declared_mastery_level is
-  'Explicit user assessment: 1=inicial, 2=em desenvolvimento, 3=seguro, 4=dominado; null=nao avaliado.';
+-- Additive declared mastery and essay planning/timer support. Not applied automatically.
+alter table public.study_plan_items add column declared_mastery_level smallint check (declared_mastery_level between 1 and 4);
+comment on column public.study_plan_items.declared_mastery_level is '1=inicial, 2=em desenvolvimento, 3=seguro, 4=dominado; null=nao avaliado.';
 
 create table public.planned_essay_activities (
-  id uuid primary key,
-  study_plan_id uuid not null references public.study_plans(id) on delete cascade,
-  practice_kind text not null check (practice_kind in ('DISCURSIVE_QUESTION', 'TECHNICAL_INFORMATION')),
-  planned_date date not null,
-  planned_duration_seconds integer not null check (planned_duration_seconds > 0 and planned_duration_seconds <= 86400),
-  status text not null default 'PLANNED' check (status in ('PLANNED', 'RUNNING', 'COMPLETED', 'CANCELLED')),
-  started_at_utc timestamptz,
-  ended_at_utc timestamptz,
-  created_at timestamptz not null default now()
+ id uuid primary key, study_plan_id uuid not null references public.study_plans(id) on delete cascade,
+ practice_kind text not null check(practice_kind in ('DISCURSIVE_QUESTION','TECHNICAL_INFORMATION')),
+ planned_date date, planned_duration_seconds integer check(planned_duration_seconds between 1 and 86400),
+ status text not null check(status in ('PLANNED','RUNNING','PAUSED','REGISTRATION_PENDING','COMPLETED','CANCELLED')),
+ creation_operation_id uuid not null, observed_date date, observed_duration_seconds integer check(observed_duration_seconds between 0 and 86400),
+ practice_id uuid unique references public.essay_practices(id) on delete restrict,
+ started_at_utc timestamptz, ended_at_utc timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+ unique(study_plan_id,creation_operation_id),
+ check((planned_date is null)=(planned_duration_seconds is null)),
+ check((status='COMPLETED')=(practice_id is not null))
 );
-create index planned_essay_activities_plan_date_idx on public.planned_essay_activities(study_plan_id, planned_date);
-alter table public.planned_essay_activities enable row level security;
-create policy planned_essay_select on public.planned_essay_activities for select to authenticated using (exists(select 1 from public.study_plans p where p.id=study_plan_id and p.user_id=(select auth.uid())));
-create policy planned_essay_insert on public.planned_essay_activities for insert to authenticated with check (exists(select 1 from public.study_plans p where p.id=study_plan_id and p.user_id=(select auth.uid())));
-create policy planned_essay_update on public.planned_essay_activities for update to authenticated using (exists(select 1 from public.study_plans p where p.id=study_plan_id and p.user_id=(select auth.uid()))) with check (exists(select 1 from public.study_plans p where p.id=study_plan_id and p.user_id=(select auth.uid())));
-grant select, insert, update on public.planned_essay_activities to authenticated;
+create unique index planned_essay_one_active_per_plan on public.planned_essay_activities(study_plan_id) where status in ('RUNNING','PAUSED');
+create index planned_essay_plan_date on public.planned_essay_activities(study_plan_id,planned_date);
+create table public.planned_essay_timer_segments(id uuid primary key default gen_random_uuid(),activity_id uuid not null references public.planned_essay_activities(id) on delete cascade,started_at_utc timestamptz not null,ended_at_utc timestamptz,created_at timestamptz not null default now());
+create table public.planned_essay_operations(activity_id uuid not null references public.planned_essay_activities(id) on delete cascade,operation_id uuid not null,kind text not null,created_at timestamptz not null default now(),primary key(activity_id,operation_id,kind));
+
+alter table public.planned_essay_activities enable row level security; alter table public.planned_essay_timer_segments enable row level security; alter table public.planned_essay_operations enable row level security;
+create policy planned_essay_all on public.planned_essay_activities for all to authenticated using(exists(select 1 from public.study_plans p where p.id=study_plan_id and p.user_id=(select auth.uid()))) with check(exists(select 1 from public.study_plans p where p.id=study_plan_id and p.user_id=(select auth.uid())));
+create policy planned_essay_segments_all on public.planned_essay_timer_segments for all to authenticated using(exists(select 1 from public.planned_essay_activities a join public.study_plans p on p.id=a.study_plan_id where a.id=activity_id and p.user_id=(select auth.uid()))) with check(exists(select 1 from public.planned_essay_activities a join public.study_plans p on p.id=a.study_plan_id where a.id=activity_id and p.user_id=(select auth.uid())));
+create policy planned_essay_operations_all on public.planned_essay_operations for all to authenticated using(exists(select 1 from public.planned_essay_activities a join public.study_plans p on p.id=a.study_plan_id where a.id=activity_id and p.user_id=(select auth.uid()))) with check(exists(select 1 from public.planned_essay_activities a join public.study_plans p on p.id=a.study_plan_id where a.id=activity_id and p.user_id=(select auth.uid())));
+grant select,insert,update on public.planned_essay_activities,public.planned_essay_timer_segments to authenticated; grant select,insert on public.planned_essay_operations to authenticated;
+
+create function public.prevent_common_timer_during_essay() returns trigger language plpgsql set search_path='' as $$ begin perform pg_advisory_xact_lock(hashtextextended(new.study_plan_id::text,0)); if exists(select 1 from public.planned_essay_activities where study_plan_id=new.study_plan_id and status in ('RUNNING','PAUSED')) then raise exception 'Já existe um cronômetro discursivo ativo.' using errcode='23505'; end if; return new; end $$;
+create trigger prevent_common_timer_during_essay before insert on public.study_timer_runs for each row execute function public.prevent_common_timer_during_essay();
+
+create function public.start_essay_timer(p_id uuid,p_operation_id uuid,p_study_plan_id uuid,p_kind text,p_planned_date date default null,p_planned_seconds integer default null) returns public.planned_essay_activities language plpgsql security invoker set search_path='' as $$
+declare r public.planned_essay_activities;n timestamptz:=clock_timestamp();begin perform pg_advisory_xact_lock(hashtextextended(p_study_plan_id::text,0));select * into r from public.planned_essay_activities where study_plan_id=p_study_plan_id and creation_operation_id=p_operation_id;if found then return r;end if;if exists(select 1 from public.study_timer_runs where study_plan_id=p_study_plan_id and status in('RUNNING','PAUSED')) or exists(select 1 from public.planned_essay_activities where study_plan_id=p_study_plan_id and status in('RUNNING','PAUSED')) then raise exception 'Já existe um cronômetro ativo neste plano.' using errcode='23505';end if;insert into public.planned_essay_activities(id,study_plan_id,practice_kind,planned_date,planned_duration_seconds,status,creation_operation_id,started_at_utc)values(p_id,p_study_plan_id,p_kind,p_planned_date,p_planned_seconds,'RUNNING',p_operation_id,n)returning * into r;insert into public.planned_essay_timer_segments(activity_id,started_at_utc)values(r.id,n);return r;end $$;
+create function public.operate_essay_timer(p_id uuid,p_operation_id uuid,p_kind text) returns public.planned_essay_activities language plpgsql security invoker set search_path='' as $$
+declare r public.planned_essay_activities;n timestamptz:=clock_timestamp();seconds integer;begin select * into r from public.planned_essay_activities where id=p_id for update;if not found then raise exception 'Execução não encontrada.';end if;if exists(select 1 from public.planned_essay_operations where activity_id=p_id and operation_id=p_operation_id and kind=p_kind) then return r;end if;if p_kind='PAUSE' and r.status='RUNNING' then update public.planned_essay_timer_segments set ended_at_utc=n where activity_id=p_id and ended_at_utc is null;update public.planned_essay_activities set status='PAUSED',updated_at=n where id=p_id returning * into r;elsif p_kind='RESUME' and r.status='PAUSED' then insert into public.planned_essay_timer_segments(activity_id,started_at_utc)values(p_id,n);update public.planned_essay_activities set status='RUNNING',updated_at=n where id=p_id returning * into r;elsif p_kind in('FINALIZE','CANCEL') and (r.status in('RUNNING','PAUSED') or (p_kind='CANCEL' and r.status='PLANNED')) then if r.status='RUNNING' then update public.planned_essay_timer_segments set ended_at_utc=n where activity_id=p_id and ended_at_utc is null;end if;select floor(sum(extract(epoch from(ended_at_utc-started_at_utc))))::integer into seconds from public.planned_essay_timer_segments where activity_id=p_id;update public.planned_essay_activities set status=case when p_kind='FINALIZE' then 'REGISTRATION_PENDING' else 'CANCELLED' end,observed_date=case when p_kind='FINALIZE' then (coalesce(started_at_utc,n) at time zone 'America/Fortaleza')::date else observed_date end,observed_duration_seconds=coalesce(seconds,0),ended_at_utc=n,updated_at=n where id=p_id returning * into r;else raise exception 'Transição inválida.';end if;insert into public.planned_essay_operations values(p_id,p_operation_id,p_kind,n);return r;end $$;
+create function public.link_essay_practice(p_activity_id uuid,p_practice_id uuid) returns public.planned_essay_activities language plpgsql security invoker set search_path='' as $$ declare r public.planned_essay_activities;begin select * into r from public.planned_essay_activities where id=p_activity_id for update;if r.practice_id is not null then return r;end if;if r.status<>'REGISTRATION_PENDING' or not exists(select 1 from public.essay_practices where id=p_practice_id and study_plan_id=r.study_plan_id) then raise exception 'Registro incompatível.';end if;update public.planned_essay_activities set practice_id=p_practice_id,status='COMPLETED',updated_at=clock_timestamp() where id=p_activity_id returning * into r;return r;end $$;
+grant execute on function public.start_essay_timer(uuid,uuid,uuid,text,date,integer),public.operate_essay_timer(uuid,uuid,text),public.link_essay_practice(uuid,uuid) to authenticated;
+create function public.start_planned_essay_timer(p_id uuid,p_operation_id uuid) returns public.planned_essay_activities language plpgsql security invoker set search_path='' as $$ declare r public.planned_essay_activities;n timestamptz:=clock_timestamp();begin select * into r from public.planned_essay_activities where id=p_id for update;if exists(select 1 from public.planned_essay_operations where activity_id=p_id and operation_id=p_operation_id and kind='START') then return r;end if;perform pg_advisory_xact_lock(hashtextextended(r.study_plan_id::text,0));if r.status<>'PLANNED' or exists(select 1 from public.study_timer_runs where study_plan_id=r.study_plan_id and status in('RUNNING','PAUSED')) or exists(select 1 from public.planned_essay_activities where study_plan_id=r.study_plan_id and id<>r.id and status in('RUNNING','PAUSED')) then raise exception 'Já existe um cronômetro ativo ou o bloco não está disponível.' using errcode='23505';end if;update public.planned_essay_activities set status='RUNNING',started_at_utc=n,updated_at=n where id=p_id returning * into r;insert into public.planned_essay_timer_segments(activity_id,started_at_utc)values(p_id,n);insert into public.planned_essay_operations values(p_id,p_operation_id,'START',n);return r;end $$;
+grant execute on function public.start_planned_essay_timer(uuid,uuid) to authenticated;

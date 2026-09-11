@@ -26,6 +26,7 @@ export type DashboardSnapshot = {
   questionsBySubject: SubjectQuestions[];
   coverage: ReturnType<typeof calculateSyllabusCoverage>;
   mastery: ReturnType<typeof calculateDeclaredMastery>;
+  masteryAvailable: boolean;
   goals: { startsOn: string; endsOn: string; targetSeconds: number; actualSeconds: number; differenceSeconds: number; percent: number | null }[];
   reviews: { scheduled: number; completed: number; overdueNow: number; results: Record<'POOR' | 'PARTIAL' | 'GOOD' | 'STRONG', number> };
   mockExams: { count: number; lastDate: string | null; metrics: QuestionMetrics; evolution: { date: string; net: number }[] };
@@ -42,7 +43,7 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange): Prom
   const planId = plan.id as string;
 
   const requests = await Promise.all([
-    client.from('study_plan_items').select('id, syllabus_node_id, included_in_plan, current_study_state, declared_mastery_level').eq('study_plan_id', planId),
+    client.from('study_plan_items').select('*').eq('study_plan_id', planId),
     client.from('syllabus_nodes').select('*').eq('official_notice_id', plan.official_notice_id),
     client.from('planned_study_blocks').select('planned_duration_seconds, status, study_sessions(actual_duration_seconds)').eq('study_plan_id', planId).gte('planned_study_date', range.start).lte('planned_study_date', range.end).neq('status', 'CANCELLED'),
     client.from('question_batches').select('study_date, study_plan_item_id, total_count, correct_count, wrong_count, blank_count, first_seen_count, repeated_count').eq('study_plan_id', planId).eq('status', 'ACTIVE').eq('origin_kind', 'PRACTICE').gte('study_date', range.start).lte('study_date', range.end),
@@ -53,6 +54,10 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange): Prom
   ]);
   if (requests.some(({ error }) => error)) throw new RepositoryError('Não foi possível atualizar o Dashboard. Tente novamente.');
   const [itemsResult, nodesResult, blocksResult, batchesResult, reviewsResult, examsResult, essaysResult, goalsResult] = requests;
+  const essayPlanningResult = await client.from('planned_essay_activities').select('planned_date,observed_date,planned_duration_seconds,observed_duration_seconds,status').eq('study_plan_id', planId).or(`and(planned_date.gte.${range.start},planned_date.lte.${range.end}),and(observed_date.gte.${range.start},observed_date.lte.${range.end})`);
+  const essayPlanningUnavailable = essayPlanningResult.error?.code === '42P01' || essayPlanningResult.error?.message?.includes('planned_essay_activities');
+  if (essayPlanningResult.error && !essayPlanningUnavailable) throw new RepositoryError('Não foi possível carregar os tempos discursivos do Dashboard.');
+  const essayActivities = essayPlanningUnavailable ? [] : essayPlanningResult.data as Row[];
   const goalRows = dedupeGoals(goalsResult.data as Row[]).filter((goal) =>
     rangesIntersect(goal.starts_on, goal.ends_on, range.start, range.end));
   const allocationStart = goalRows.reduce((earliest, goal) => goal.starts_on < earliest ? goal.starts_on : earliest, range.start);
@@ -73,14 +78,16 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange): Prom
     return node?.kind === 'SUBJECT' ? { id: node.id as string, name: node.canonical_text as string, historical: item?.included_in_plan === false } : { id: 'unattributed', name: 'Conteúdo não atribuído', historical: item?.included_in_plan === false };
   };
 
-  const plannedSeconds = (blocksResult.data as Row[]).reduce((sum, row) => sum + plannedBlockContribution({
+  const commonPlannedSeconds = (blocksResult.data as Row[]).reduce((sum, row) => sum + plannedBlockContribution({
     plannedDurationSeconds: Number(row.planned_duration_seconds),
     status: row.status,
     linkedSessionDurationSeconds: (row.study_sessions as Row[] ?? []).map((session) => Number(session.actual_duration_seconds)),
   }), 0);
+  const essayPlannedSeconds = essayActivities.filter((row) => row.status !== 'CANCELLED' && row.planned_date >= range.start && row.planned_date <= range.end).reduce((sum, row) => sum + Number(row.planned_duration_seconds ?? 0), 0);
+  const plannedSeconds = commonPlannedSeconds + essayPlannedSeconds;
   const allAllocations = allocationsResult.data as Row[];
   const allocations = allAllocations.filter((row) => row.study_date >= range.start && row.study_date <= range.end);
-  const actualSeconds = allocations.reduce((sum, row) => sum + Number(row.actual_duration_seconds), 0);
+  const actualSeconds = allocations.reduce((sum, row) => sum + Number(row.actual_duration_seconds), 0) + essayActivities.filter((row) => ['REGISTRATION_PENDING','COMPLETED'].includes(row.status) && row.observed_date >= range.start && row.observed_date <= range.end).reduce((sum,row)=>sum+Number(row.observed_duration_seconds??0),0);
   const subjectSeconds = new Map<string, { name: string; seconds: number }>();
   for (const allocation of allocations) {
     const session = relationOne(allocation.study_sessions);
@@ -118,6 +125,7 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange): Prom
   const coverageItems = items.map(mapCoverageItem);
   const coverage = calculateSyllabusCoverage(coverageNodes, coverageItems);
   const mastery = calculateDeclaredMastery(coverageNodes, coverageItems);
+  const masteryAvailable = items.length > 0 && Object.prototype.hasOwnProperty.call(items[0], 'declared_mastery_level');
   const reviewRows = reviewsResult.data as Row[];
   const completed = reviewRows.filter((row) => row.status === 'COMPLETED' && instantDate(row.completed_at_utc) >= range.start && instantDate(row.completed_at_utc) <= range.end);
   const today = fortalezaToday();
@@ -140,7 +148,7 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange): Prom
     range, plannedSeconds, actualSeconds, differenceSeconds: actualSeconds - plannedSeconds,
     planExecutionPercent: plannedSeconds > 0 ? actualSeconds / plannedSeconds * 100 : null,
     subjectTimes, rhythm: [...rhythmMap.values()], questions, questionsBySubject,
-    coverage, mastery, goals,
+    coverage, mastery, masteryAvailable, goals,
     reviews: { scheduled: reviewRows.filter((row) => row.status !== 'CANCELLED' && row.status !== 'RESCHEDULED' && row.scheduled_date >= range.start && row.scheduled_date <= range.end).length, completed: completed.length, overdueNow: reviewRows.filter((row) => row.status === 'SCHEDULED' && row.scheduled_date < today).length, results: resultCounts },
     mockExams: { count: exams.length, lastDate: exams.at(-1)?.exam_date ?? null, metrics: questionMetrics(examRows), evolution: exams.map((exam, index) => ({ date: exam.exam_date, net: examRows[index].correct_count - examRows[index].wrong_count })) },
     essays: { count: essays.length, corrected: corrected.length, lastDate: essays.at(-1)?.practice_date ?? null, lastScorePercent: latestCorrected ? score(latestCorrected) : null, averagePercent: corrected.length ? corrected.reduce((sum, row) => sum + score(row), 0) / corrected.length : null },
@@ -154,7 +162,7 @@ function questionMetrics(rows: Row[]): QuestionMetrics {
 function relationOne(value: Row | Row[] | null): Row | null { return Array.isArray(value) ? value[0] ?? null : value; }
 function addTime(map: Map<string, { name: string; seconds: number }>, subject: { id: string; name: string }, seconds: number) { const value = map.get(subject.id) ?? { name: subject.name, seconds: 0 }; value.seconds += seconds; map.set(subject.id, value); }
 function mapCoverageNode(row: Row): SyllabusNode { return { id: row.id, officialNoticeId: row.official_notice_id, parentId: row.parent_id, stableKey: row.stable_key, kind: row.kind, originalReference: row.original_reference, rawSourceText: row.raw_source_text, canonicalText: row.canonical_text, position: row.position, depth: row.depth, orderPath: row.order_path, sourceStartLine: row.source_start_line, sourceEndLine: row.source_end_line, rawSourceTextHash: row.raw_source_text_hash, createdByImportId: row.created_by_import_id, lastSeenImportId: row.last_seen_import_id, provenance: { kind: 'OFFICIAL_SOURCE', sourceEntityId: null, sourceField: null, methodologyVersion: null, recordedAt: '' } }; }
-function mapCoverageItem(row: Row): StudyPlanItem { return { id: row.id, studyPlanId: '' as UUID, officialNoticeId: '' as UUID, syllabusNodeId: row.syllabus_node_id, difficulty: null, volume: null, topicPriority: null, studyCycle: null, currentStudyState: row.current_study_state, declaredMasteryLevel: row.declared_mastery_level, includedInPlan: row.included_in_plan, provenance: { kind: 'USER_DECLARED', sourceEntityId: null, sourceField: null, methodologyVersion: null, recordedAt: '' } }; }
+function mapCoverageItem(row: Row): StudyPlanItem { return { id: row.id, studyPlanId: '' as UUID, officialNoticeId: '' as UUID, syllabusNodeId: row.syllabus_node_id, difficulty: null, volume: null, topicPriority: null, studyCycle: null, currentStudyState: row.current_study_state, declaredMasteryLevel: row.declared_mastery_level ?? null, includedInPlan: row.included_in_plan, provenance: { kind: 'USER_DECLARED', sourceEntityId: null, sourceField: null, methodologyVersion: null, recordedAt: '' } }; }
 function eachDate(range: DateRange) { const dates: string[] = []; const cursor = new Date(`${range.start}T12:00:00Z`); const end = new Date(`${range.end}T12:00:00Z`); while (cursor <= end) { dates.push(cursor.toISOString().slice(0, 10)); cursor.setUTCDate(cursor.getUTCDate() + 1); } return dates; }
 function fortalezaToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: DASHBOARD_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
 function instantDate(value: string | null) { return value ? new Intl.DateTimeFormat('en-CA', { timeZone: DASHBOARD_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value)) : ''; }

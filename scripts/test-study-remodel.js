@@ -4,6 +4,7 @@ const catalog=load('src/data/tcdf-analista-v2.ts');
 const cycle=load('src/domain/study-cycle.ts');
 const coverage=load('src/domain/syllabus-coverage.ts');
 const schedule=load('src/domain/study-schedule.ts');
+const units=load('src/domain/duration-units.ts'),budgets=load('src/domain/planning-budgets.ts');
 const nodes=catalog.tcdfAnalystSyllabusNodes, subjects=nodes.filter(n=>n.kind==='SUBJECT');
 const items=subjects.map((node,index)=>({id:String(index),syllabusNodeId:node.id,includedInPlan:true,studyCycle:null,currentStudyState:'NOT_STARTED',declaredMasteryLevel:null}));
 assert.equal(cycle.countStudyFronts(cycle.filterPlanItemsForStudyCycle(items,nodes,'A'),nodes),8);
@@ -24,9 +25,18 @@ const mastery=coverage.calculateDeclaredMastery(nodes,[{...items[0],syllabusNode
 assert.equal(mastery.counts[3],1);assert.equal(mastery.counts[4],0,'parent assessment must not duplicate/replace leaves');assert.equal(mastery.counts.UNASSESSED,mastery.total-1);
 
 for(const grid of Object.values(schedule.INITIAL_DURATION_GRIDS))assert.equal(schedule.totalGridMinutes(grid),780);
-assert.equal(Object.keys(schedule.INITIAL_DURATION_GRIDS.A_WITH_ESSAY).filter(key=>key==='ESSAY').length,1,'essay modalities share one budget');
+assert.equal(budgets.remainingBudgetMinutes(150,[50*60,100*60]),0,'both essay modalities consume the same 150-minute budget');
+assert.equal(budgets.remainingBudgetMinutes(0,[]),0,'zero must remain a valid no-essay budget');
+assert.equal(budgets.remainingBudgetMinutes(180,[40*60,55*60]),85,'future blocks from multiple topics share their subject budget');
 const blockMinutes=42,savedGrid={...schedule.INITIAL_DURATION_GRIDS.A_WITH_ESSAY,ESSAY:120};assert.equal(blockMinutes,42);assert.equal(savedGrid.ESSAY,120,'block duration and saved default are independent');
+assert.equal(units.minutesInputToSeconds('150'),9000);assert.equal(units.minutesInputToSeconds(units.secondsToMinutesInput(61)),61,'editing must preserve observed seconds');
+const reopenedSegments=[{startedAtUtc:'2026-09-12T10:00:00Z',endedAtUtc:'2026-09-12T10:00:40Z'},{startedAtUtc:'2026-09-13T01:00:00Z',endedAtUtc:null}];assert.equal(budgets.elapsedSegmentSeconds(reopenedSegments,Date.parse('2026-09-13T01:00:20Z')),60,'pause/resume survives reopen and date change');
+assert.deepEqual(budgets.integratedTimeTotals(0,0,[{plannedDurationSeconds:9000,observedDurationSeconds:60,status:'REGISTRATION_PENDING'}]),{planned:9000,actual:60},'planned time must not become observed and pending must count once');
+assert.deepEqual(budgets.integratedTimeTotals(100,30,[{plannedDurationSeconds:null,observedDurationSeconds:60,status:'COMPLETED'}]),{planned:100,actual:90},'unplanned essay adds no invented plan and actual is not duplicated');
 const essayDates=[];for(let day=12;day<=30;day++){const date=`2026-09-${day}`;const suggestion=schedule.september2026Suggestion(date);if(suggestion?.kind==='REGULAR'&&suggestion.hasEssay)essayDates.push(day);}
 assert.deepEqual(essayDates,[12,15,18,21,24,27]);assert.deepEqual(schedule.september2026Suggestion('2026-09-12'),{cycle:'A',hasEssay:true,kind:'REGULAR'});assert.equal(schedule.september2026Suggestion('2026-09-13').cycle,'B');assert.deepEqual(schedule.september2026Suggestion('2026-09-30'),{cycle:null,hasEssay:false,kind:'TRANSITION'});assert.equal(schedule.september2026Suggestion('2026-10-01'),null);
 assert.notEqual(schedule.durationGridStorageKey('u1','p'),schedule.durationGridStorageKey('u2','p'));
+const restored=schedule.restoreDurationGrids(JSON.stringify({A_WITH_ESSAY:{custom:321}}));assert.equal(restored.A_WITH_ESSAY.custom,321);assert.equal(restored.B_WITH_ESSAY.ESSAY,150,'restoring one plan preference must preserve untouched grids');
+const migration=fs.readFileSync(path.join(__dirname,'..','supabase/migrations/20260911000800_declared_mastery.sql'),'utf8');
+assert.match(migration,/unique index planned_essay_one_active_per_plan/);assert.match(migration,/pg_advisory_xact_lock/);assert.match(migration,/REGISTRATION_PENDING/);assert.match(migration,/unique\(study_plan_id,creation_operation_id\)/);assert.match(migration,/link_essay_practice/);
 console.log('Study remodel tests passed.');

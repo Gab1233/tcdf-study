@@ -6,11 +6,11 @@ Ao carregar um plano existente ou criar um novo, a aplicação materializa em lo
 
 ## Distribuição canônica
 
-**Dia A:** Direito Constitucional; Direito Administrativo; Raciocínio Lógico e Matemática Financeira; Administração Financeira e Orçamentária (AFO); Língua Portuguesa; Lei Orgânica do TCDF e Regimento Interno; Conhecimentos do Distrito Federal e Política para Mulheres; Noções de Primeiros Socorros; e Discursiva / Informação Técnica.
+**Dia A:** Direito Constitucional; Direito Administrativo; Raciocínio Lógico e Matemática Financeira; Administração Financeira e Orçamentária (AFO); Língua Portuguesa; Lei Orgânica do TCDF e Regimento Interno; Conhecimentos do Distrito Federal e Política para Mulheres; e Noções de Primeiros Socorros.
 
 **Dia B:** Regime Jurídico dos Servidores Públicos Civis do Distrito Federal (LC 840/2011); Gestão de Contratos; Análise de Dados, Noções de Estatística e Inteligência Artificial (incluindo Excel no conteúdo); Administração Geral e Pública; Direito Previdenciário; Noções de Direito Tributário; Lei Orgânica do Distrito Federal; e Noções de Direito Civil.
 
-Discursiva / Informação Técnica é conceitualmente Dia A, mas atualmente segue o fluxo próprio de `essay_practices`: não se cria `StudyPlanItem` ou nó de edital artificial para ela.
+Discursiva é um treinamento separado do catálogo, disponível em ambos os ciclos nas modalidades Questão discursiva e Peça técnica — Informação, e nunca cria `StudyPlanItem` ou nó artificial. O calendário provisório apenas a sugere em 12, 15, 18, 21, 24 e 27/09/2026.
 
 ## Semântica e precedência
 
@@ -30,6 +30,8 @@ Assim, uma configuração explícita no tópico vence a disciplina canônica, um
 O seletor **Dia A / Dia B / Todos** é somente um filtro de interface para novas escolhas em **Planejar bloco** e **Iniciar cronômetro sem bloco**. Ele nunca altera plano, itens, inclusão, ciclo ou fatos históricos e nunca escreve no Supabase.
 
 A seleção começa em **Todos** e é persistida no AsyncStorage pela chave `tcdf-study:<user-id>:today-study-cycle`; portanto, é uma preferência local isolada por conta. Não há inferência pelo calendário nem alternância automática.
+
+O calendário sugerido e o filtro são independentes: a referência 12/09/2026 inicia a alternância diária A/B somente como sugestão de grade; ela não muda o filtro. Em 30/09 prevalece diagnóstico/transição sem grade regular, e fora de setembro nenhuma grade é sugerida automaticamente.
 
 Itens não incluídos nunca são oferecidos. Conteúdo defensivamente sem ciclo aparece em **Todos**, não em A/B, acompanhado de aviso. Para evitar listas extensas, cada fluxo usa um seletor compacto em dois níveis: primeiro a disciplina e depois somente os `StudyPlanItem`s persistidos daquela disciplina, mantendo o caminho hierárquico de tópicos e subtópicos.
 

@@ -20,6 +20,6 @@ A referência civil absoluta é 12/09/2026 (Dia A com discursiva). A sugestão a
 
 ## Discursiva
 
-Questão discursiva e Peça técnica — Informação compartilham um único orçamento de 150 minutos. O planejamento e o estado de execução usam `planned_essay_activities` (migration 00800), sem `SUBJECT` ou IDs fictícios. Ao finalizar, a tela abre o formulário existente de Discursivas pré-preenchido; somente o salvamento explícito nesse formulário cria a prática observada em `essay_practices`, evitando duas fontes de realização.
+Questão discursiva e Peça técnica — Informação compartilham um único orçamento de 150 minutos, distribuído em blocos com duração própria. O planejamento e o cronômetro segmentado usam `planned_essay_activities` (migration 00800), sem `SUBJECT` ou IDs fictícios. Pausa/retomada sobrevivem à reabertura; a finalização persiste a duração observada em segundos e entra em `REGISTRATION_PENDING`. O formulário existente é aberto com essa duração e usa o ID da atividade como operação idempotente; somente seu salvamento explícito cria/vincula a prática em `essay_practices` e conclui o fluxo.
 
 Até a migration 00800 ser revisada e aplicada posteriormente, domínio e planejamento/cronômetro de discursiva não funcionam no ambiente remoto. Nenhuma migration foi aplicada nesta entrega.
