@@ -1,4 +1,5 @@
 import type { UUID } from '@/domain/models';
+import { plannedBlockContribution, rangesIntersect } from '@/domain/dashboard-metrics';
 import { supabase } from '@/lib/supabase';
 import { RepositoryError } from './catalog-repository';
 
@@ -41,16 +42,21 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange): Prom
   const requests = await Promise.all([
     client.from('study_plan_items').select('id, syllabus_node_id, included_in_plan, current_study_state').eq('study_plan_id', planId),
     client.from('syllabus_nodes').select('id, parent_id, kind, canonical_text').eq('official_notice_id', plan.official_notice_id),
-    client.from('planned_study_blocks').select('planned_duration_seconds, status').eq('study_plan_id', planId).gte('planned_study_date', range.start).lte('planned_study_date', range.end).in('status', ['PLANNED', 'PARTIALLY_COMPLETED', 'COMPLETED']),
-    client.from('study_session_day_allocations').select('study_date, actual_duration_seconds, study_sessions!inner(id, study_plan_id, actual_duration_seconds, study_session_items(study_plan_item_id, actual_duration_seconds))').eq('study_sessions.study_plan_id', planId).gte('study_date', range.start).lte('study_date', range.end),
+    client.from('planned_study_blocks').select('planned_duration_seconds, status, study_sessions(actual_duration_seconds)').eq('study_plan_id', planId).gte('planned_study_date', range.start).lte('planned_study_date', range.end).neq('status', 'CANCELLED'),
     client.from('question_batches').select('study_date, study_plan_item_id, total_count, correct_count, wrong_count, blank_count, first_seen_count, repeated_count').eq('study_plan_id', planId).eq('status', 'ACTIVE').eq('origin_kind', 'PRACTICE').gte('study_date', range.start).lte('study_date', range.end),
     client.from('reviews').select('scheduled_date, status, result_kind, completed_at_utc').eq('study_plan_id', planId),
     client.from('mock_exams').select('exam_date, p1_total, p1_correct, p1_wrong, p1_blank, p2_total, p2_correct, p2_wrong, p2_blank, p3_total, p3_correct, p3_wrong, p3_blank').eq('study_plan_id', planId).eq('status', 'ACTIVE').gte('exam_date', range.start).lte('exam_date', range.end).order('exam_date'),
     client.from('essay_practices').select('practice_date, score_value, score_max').eq('study_plan_id', planId).eq('status', 'ACTIVE').gte('practice_date', range.start).lte('practice_date', range.end).order('practice_date'),
-    client.from('goals').select('starts_on, ends_on, target_value, created_at, status').eq('study_plan_id', planId).eq('kind', 'TIME').eq('target_unit', 'SECONDS').neq('status', 'CANCELLED').gte('starts_on', range.start).lte('ends_on', range.end).order('created_at', { ascending: false }),
+    client.from('goals').select('starts_on, ends_on, target_value, created_at, status').eq('study_plan_id', planId).eq('kind', 'TIME').eq('target_unit', 'SECONDS').eq('status', 'ACTIVE').lte('starts_on', range.end).gte('ends_on', range.start).order('created_at', { ascending: false }),
   ]);
   if (requests.some(({ error }) => error)) throw new RepositoryError('Não foi possível atualizar o Dashboard. Tente novamente.');
-  const [itemsResult, nodesResult, blocksResult, allocationsResult, batchesResult, reviewsResult, examsResult, essaysResult, goalsResult] = requests;
+  const [itemsResult, nodesResult, blocksResult, batchesResult, reviewsResult, examsResult, essaysResult, goalsResult] = requests;
+  const goalRows = dedupeGoals(goalsResult.data as Row[]).filter((goal) =>
+    rangesIntersect(goal.starts_on, goal.ends_on, range.start, range.end));
+  const allocationStart = goalRows.reduce((earliest, goal) => goal.starts_on < earliest ? goal.starts_on : earliest, range.start);
+  const allocationEnd = goalRows.reduce((latest, goal) => goal.ends_on > latest ? goal.ends_on : latest, range.end);
+  const allocationsResult = await client.from('study_session_day_allocations').select('study_date, actual_duration_seconds, study_sessions!inner(id, study_plan_id, actual_duration_seconds, study_session_items(study_plan_item_id, actual_duration_seconds))').eq('study_sessions.study_plan_id', planId).gte('study_date', allocationStart).lte('study_date', allocationEnd);
+  if (allocationsResult.error) throw new RepositoryError('Não foi possível atualizar o Dashboard. Tente novamente.');
   const items = itemsResult.data as Row[];
   const nodes = nodesResult.data as Row[];
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
@@ -65,8 +71,13 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange): Prom
     return node?.kind === 'SUBJECT' ? { id: node.id as string, name: node.canonical_text as string, historical: item?.included_in_plan === false } : { id: 'unattributed', name: 'Conteúdo não atribuído', historical: item?.included_in_plan === false };
   };
 
-  const plannedSeconds = (blocksResult.data as Row[]).reduce((sum, row) => sum + Number(row.planned_duration_seconds), 0);
-  const allocations = allocationsResult.data as Row[];
+  const plannedSeconds = (blocksResult.data as Row[]).reduce((sum, row) => sum + plannedBlockContribution({
+    plannedDurationSeconds: Number(row.planned_duration_seconds),
+    status: row.status,
+    linkedSessionDurationSeconds: (row.study_sessions as Row[] ?? []).map((session) => Number(session.actual_duration_seconds)),
+  }), 0);
+  const allAllocations = allocationsResult.data as Row[];
+  const allocations = allAllocations.filter((row) => row.study_date >= range.start && row.study_date <= range.end);
   const actualSeconds = allocations.reduce((sum, row) => sum + Number(row.actual_duration_seconds), 0);
   const subjectSeconds = new Map<string, { name: string; seconds: number }>();
   for (const allocation of allocations) {
@@ -115,8 +126,8 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange): Prom
   const corrected = essays.filter((row) => row.score_value != null && row.score_max != null && Number(row.score_max) > 0);
   const score = (row: Row) => Number(row.score_value) / Number(row.score_max) * 100;
   const latestCorrected = [...corrected].sort((a, b) => b.practice_date.localeCompare(a.practice_date))[0];
-  const goals = dedupeGoals(goalsResult.data as Row[]).map((goal) => {
-    const goalActual = allocations.filter((row) => row.study_date >= goal.starts_on && row.study_date <= goal.ends_on).reduce((sum, row) => sum + Number(row.actual_duration_seconds), 0);
+  const goals = goalRows.map((goal) => {
+    const goalActual = allAllocations.filter((row) => row.study_date >= goal.starts_on && row.study_date <= goal.ends_on).reduce((sum, row) => sum + Number(row.actual_duration_seconds), 0);
     const target = Number(goal.target_value);
     return { startsOn: goal.starts_on, endsOn: goal.ends_on, targetSeconds: target, actualSeconds: goalActual, differenceSeconds: goalActual - target, percent: target > 0 ? goalActual / target * 100 : null };
   });

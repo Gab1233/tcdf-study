@@ -6,9 +6,13 @@ conversão de `completed_at_utc` usam `America/Fortaleza`; o intervalo seleciona
 
 ## Metodologia
 
-- **Planejado:** soma de `planned_duration_seconds` dos blocos cuja data pertence
-  ao período e cujo estado é `PLANNED`, `PARTIALLY_COMPLETED` ou `COMPLETED`.
-  Blocos `CANCELLED` e `RESCHEDULED` não entram.
+- **Planejado:** para blocos cuja data pertence ao período, `PLANNED`,
+  `PARTIALLY_COMPLETED` e `COMPLETED` contribuem com toda a
+  `planned_duration_seconds`; `CANCELLED` contribui zero. Um bloco `RESCHEDULED`
+  contribui apenas com a soma de `study_sessions.actual_duration_seconds`
+  vinculada ao bloco original, limitada à duração planejada. Assim, a parte já
+  consumida permanece no dia original e somente o restante aparece no novo
+  bloco, sem subcontagem ou duplicação.
 - **Realizado:** soma exclusiva de
   `study_session_day_allocations.actual_duration_seconds` no período.
 - **Planejado × realizado:** diferença = realizado − planejado; percentual =
@@ -33,10 +37,12 @@ conversão de `completed_at_utc` usam `America/Fortaleza`; o intervalo seleciona
 - **Inéditas/repetidas:** exibidas apenas como volume e como parcela do volume
   total. O schema não cruza exposição com resultado, portanto não há acurácia ou
   líquido por exposição.
-- **Metas:** somente versões `ACTIVE` de metas semanais de tempo, persistidas e
-  integralmente contidas no filtro. Para cada semana, resultado é a soma das
-  alocações daquela semana; diferença = resultado − meta e atingimento =
-  resultado ÷ meta × 100. Outros tipos de meta não são fabricados.
+- **Metas:** somente versões `ACTIVE` de metas semanais de tempo persistidas cuja
+  semana intersecta o filtro (`starts_on <= fim` e `ends_on >= início`). Cada meta
+  permanece integral, sem prorrateamento, e o resultado soma as alocações de toda
+  a semana da própria meta, carregadas em lote. Diferença = resultado − meta e
+  atingimento = resultado ÷ meta × 100. A meta não é aplicada a outra semana e
+  outros tipos de meta não são fabricados.
 - **Revisões:** previstas excluem `CANCELLED` e `RESCHEDULED`; realizadas usam o
   dia civil de `completed_at_utc`; atrasadas agora são as `SCHEDULED` anteriores
   ao dia atual em Fortaleza. Resultados qualitativos são contagens, não notas.
@@ -62,8 +68,9 @@ ou um percentual artificial.
 5. Conferir inéditas e repetidas apenas em volume e a mensagem de limitação.
 6. Criar uma hierarquia com pai e filho incluídos e conferir a cobertura sem
    dupla contagem e sem alteração automática de estado.
-7. Conferir uma meta semanal de tempo inteiramente contida no filtro, revisões
-   previstas/realizadas/atrasadas, simulados e discursivas com e sem nota.
+7. Conferir que uma meta semanal aparece até no filtro Hoje quando sua semana o
+   intersecta, mantendo meta e resultado da semana completos; conferir também
+   revisões previstas/realizadas/atrasadas, simulados e discursivas com e sem nota.
 8. Repetir com todos os conjuntos vazios e confirmar ausência de `NaN`,
    `Infinity`, `undefined` ou `null` visível.
 9. Alternar filtros rapidamente e usar **Atualizar dados**; confirmar que resposta

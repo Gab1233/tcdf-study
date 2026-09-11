@@ -6,6 +6,7 @@ import { AppScreen, Card, MetricCard, SectionTitle, sharedStyles } from '@/compo
 import { palette } from '@/constants/design';
 import { DASHBOARD_TIME_ZONE, getDashboardSnapshot, type DashboardSnapshot, type DateRange, type QuestionMetrics } from '@/data/repositories/analytics-repository';
 import type { UUID } from '@/domain/models';
+import { isValidCivilDate } from '@/domain/dashboard-metrics';
 import { useAuth } from '@/providers/auth-provider';
 
 type Period = 'TODAY' | '7D' | '30D' | 'CUSTOM';
@@ -23,8 +24,11 @@ export default function DashboardScreen() {
   const invalidRange = !validDate(range.start) || !validDate(range.end) || range.start > range.end;
 
   const load = useCallback(async () => {
-    if (!user || invalidRange) return;
     const id = ++requestId.current;
+    if (!user || invalidRange) {
+      setSnapshot(null); setError(null); setIsLoading(false);
+      return;
+    }
     setIsLoading(true); setError(null); setSnapshot(null);
     try {
       const next = await getDashboardSnapshot(user.id as UUID, range);
@@ -80,7 +84,7 @@ function DashboardContent({ data }: { data: DashboardSnapshot }) {
     <Card><Text style={styles.bigValue}>{percent(data.coverage.percent)}</Text><Text style={styles.cardTitle}>{data.coverage.started} / {data.coverage.total} itens iniciados</Text><Text style={styles.note}>Situação atual. Considera apenas itens incluídos mais específicos, sem sobreposição; iniciado significa estado diferente de “Não iniciado”. É cobertura declarada do plano, não domínio, retenção ou proficiência.</Text></Card>
 
     <SectionTitle>Meta × resultado</SectionTitle>
-    {data.goals.length === 0 ? <Empty title="Sem meta aplicável" text="Somente metas semanais de tempo integralmente contidas no período são exibidas; nenhuma meta é inventada ou aplicada retroativamente." /> : <View style={styles.stack}>{data.goals.map((goal) => <Card key={`${goal.startsOn}:${goal.endsOn}`}><Text style={styles.cardTitle}>{formatDate(goal.startsOn)} a {formatDate(goal.endsOn)}</Text><MetricRows rows={[['Meta', duration(goal.targetSeconds)], ['Realizado', duration(goal.actualSeconds)], ['Diferença', signedDuration(goal.differenceSeconds)], ['Atingimento', percent(goal.percent)]]} /></Card>)}</View>}
+    {data.goals.length === 0 ? <Empty title="Sem meta aplicável" text="Não há meta semanal persistida de tempo que intersecte o período." /> : <View style={styles.stack}>{data.goals.map((goal) => <Card key={`${goal.startsOn}:${goal.endsOn}`}><Text style={styles.cardTitle}>Meta semanal — {formatDate(goal.startsOn)} a {formatDate(goal.endsOn)}</Text><MetricRows rows={[['Meta integral', duration(goal.targetSeconds)], ['Realizado na semana', duration(goal.actualSeconds)], ['Diferença', signedDuration(goal.differenceSeconds)], ['Atingimento', percent(goal.percent)]]} /></Card>)}</View>}
 
     <SectionTitle>Revisões</SectionTitle>
     <Card><MetricRows rows={[['Previstas no período', String(data.reviews.scheduled)], ['Realizadas no período', String(data.reviews.completed)], ['Pendentes/atrasadas agora', String(data.reviews.overdueNow)], ['Fraco', String(data.reviews.results.POOR)], ['Parcial', String(data.reviews.results.PARTIAL)], ['Bom', String(data.reviews.results.GOOD)], ['Forte', String(data.reviews.results.STRONG)]]} /></Card>
@@ -104,7 +108,7 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
 function Empty({ title, text }: { title: string; text: string }) { return <Card><Text style={styles.cardTitle}>{title}</Text><Text style={styles.muted}>{text}</Text></Card>; }
 
 function rangeFor(period: Exclude<Period, 'CUSTOM'>): DateRange { const today = new Intl.DateTimeFormat('en-CA', { timeZone: DASHBOARD_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); const days = period === 'TODAY' ? 0 : period === '7D' ? 6 : 29; const start = new Date(`${today}T12:00:00Z`); start.setUTCDate(start.getUTCDate() - days); return { start: start.toISOString().slice(0, 10), end: today }; }
-function validDate(value: string) { return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`)); }
+function validDate(value: string) { return isValidCivilDate(value); }
 function periodLabel(value: Period) { return value === 'TODAY' ? 'HOJE' : value === '7D' ? '7 DIAS' : value === '30D' ? '30 DIAS' : 'PERSONALIZADO'; }
 function formatDate(value: string) { if (!validDate(value)) return '—'; const [year, month, day] = value.split('-'); return `${day}/${month}/${year}`; }
 function duration(seconds: number) { const rounded = Math.round(seconds); const hours = Math.floor(rounded / 3600); const minutes = Math.floor((rounded % 3600) / 60); if (!hours) return `${minutes}min`; if (!minutes) return `${hours}h`; return `${hours}h ${minutes}min`; }
