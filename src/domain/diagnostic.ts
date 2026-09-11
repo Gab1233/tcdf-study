@@ -1,4 +1,5 @@
 import type { DateRange, QuestionMetrics } from '@/data/repositories/analytics-repository';
+import { isValidCivilDate } from './dashboard-metrics';
 
 export const DIAGNOSTIC_TIME_ZONE = 'America/Fortaleza';
 export const OPERATIONAL_SAMPLE_MINIMUM = 20;
@@ -8,6 +9,7 @@ export function currentFortalezaDate(now = new Date()) {
 }
 
 export function weekContaining(date: string): DateRange {
+  if(!isValidCivilDate(date)) throw new Error('Data civil inválida.');
   const cursor = new Date(`${date}T12:00:00Z`);
   const mondayOffset = (cursor.getUTCDay() + 6) % 7;
   cursor.setUTCDate(cursor.getUTCDate() - mondayOffset);
@@ -17,6 +19,7 @@ export function weekContaining(date: string): DateRange {
 }
 
 export function shiftWeek(range: DateRange, weeks: number): DateRange {
+  if(!isValidCivilDate(range.start)||!isValidCivilDate(range.end)||range.start>range.end)throw new Error('Intervalo civil inválido.');
   const cursor = new Date(`${range.start}T12:00:00Z`);
   cursor.setUTCDate(cursor.getUTCDate() + weeks * 7);
   return weekContaining(cursor.toISOString().slice(0, 10));

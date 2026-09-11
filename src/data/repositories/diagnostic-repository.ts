@@ -6,6 +6,8 @@ import { resolveEffectiveStudyCycle } from '@/domain/study-cycle';
 import type { StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
 import { RepositoryError } from './catalog-repository';
+import { isValidCivilDate } from '@/domain/dashboard-metrics';
+import { getActualDurationSeconds } from './actual-time-repository';
 
 type Row = Record<string, any>;
 export type DiagnosticNote = { id: UUID; difficulties: string; adjustments: string; updatedAt: string };
@@ -16,15 +18,18 @@ export type DiagnosticSnapshot = {
   reviews: Row[]; mockExams: Row[]; essayPractices: Row[]; pendingEssays: Row[];
   planContext: Array<{ id: string; name: string; included: boolean; cycle: string; cycleSource: string; priority: string; difficulty: string; volume: string }>;
   suggestion: { text: string; rule: string }; note: DiagnosticNote | null; notesAvailable: boolean;
+  goalComparisons: Array<{id:string;startsOn:string;endsOn:string;targetSeconds:number;actualSeconds:number;differenceSeconds:number;percent:number|null;status:string;supersedesGoalId:string|null;createdAt:string;usedForComparison:boolean;historyLimitation:boolean}>;
   limitations: string[];
 };
 
 export async function getDiagnosticSnapshot(userId: UUID, range: DateRange): Promise<DiagnosticSnapshot | null> {
+  if(!isValidCivilDate(range.start)||!isValidCivilDate(range.end)||range.start>range.end)throw new RepositoryError('Intervalo civil inválido para o diagnóstico.');
   const client = required();
-  const dashboard = await getDashboardSnapshot(userId, range);
-  if (!dashboard) return null;
-  const { data: plan, error: planError } = await client.from('study_plans').select('id,name,official_notice_id').eq('user_id', userId).in('status',['ACTIVE','DRAFT']).order('updated_at',{ascending:false}).limit(1).single();
+  const { data: plan, error: planError } = await client.from('study_plans').select('id,name,official_notice_id').eq('user_id', userId).in('status',['ACTIVE','DRAFT']).order('updated_at',{ascending:false}).limit(1).maybeSingle();
   if (planError) throw new RepositoryError('Não foi possível localizar o plano do diagnóstico.');
+  if(!plan)return null;
+  const dashboard = await getDashboardSnapshot(userId, range, plan);
+  if (!dashboard) return null;
   const planId = plan.id as UUID;
   const results = await Promise.all([
     allRows('study_plan_items', (q) => q.eq('study_plan_id', planId)),
@@ -34,8 +39,9 @@ export async function getDiagnosticSnapshot(userId: UUID, range: DateRange): Pro
     allRows('mock_exams', (q) => q.eq('study_plan_id',planId).eq('status','ACTIVE').gte('exam_date',range.start).lte('exam_date',range.end)),
     allRows('essay_practices', (q) => q.eq('study_plan_id',planId).eq('status','ACTIVE').gte('practice_date',range.start).lte('practice_date',range.end)),
     allRows('planned_essay_activities', (q) => q.eq('study_plan_id',planId).eq('status','REGISTRATION_PENDING')),
+    allRows('goals',(q)=>q.eq('study_plan_id',planId).eq('kind','TIME').eq('target_unit','SECONDS').lte('starts_on',range.end).gte('ends_on',range.start)),
   ]);
-  const [items,nodes,batches,reviews,mockExams,essayPractices,pendingEssays] = results;
+  const [items,nodes,batches,reviews,mockExams,essayPractices,pendingEssays,goals] = results;
   const nodeById=new Map(nodes.map(n=>[n.id,n])); const itemById=new Map(items.map(i=>[i.id,i]));
   const subjectNode=(itemId:string)=>{let n=nodeById.get(itemById.get(itemId)?.syllabus_node_id);const seen=new Set();while(n&&n.kind!=='SUBJECT'&&n.parent_id&&!seen.has(n.id)){seen.add(n.id);n=nodeById.get(n.parent_id);}return n;};
   const grouped=new Map<string,Row[]>(); batches.forEach(b=>{const a=grouped.get(b.study_plan_item_id)??[];a.push(b);grouped.set(b.study_plan_item_id,a);});
@@ -47,18 +53,22 @@ export async function getDiagnosticSnapshot(userId: UUID, range: DateRange): Pro
   let note:DiagnosticNote|null=null,notesAvailable=true;
   const noteResult=await client.from('diagnostic_notes').select('*').eq('study_plan_id',planId).eq('period_start',range.start).eq('period_end',range.end).eq('time_zone',DASHBOARD_TIME_ZONE).maybeSingle();
   if(noteResult.error&&isMissingOptionalSchema(noteResult.error)) notesAvailable=false; else if(noteResult.error) throw new RepositoryError('Não foi possível consultar as anotações. Verifique a conexão e tente novamente.'); else if(noteResult.data) note={id:noteResult.data.id,difficulties:noteResult.data.difficulties,adjustments:noteResult.data.adjustments,updatedAt:noteResult.data.updated_at};
-  const subjects=dashboard.questionsBySubject.map(s=>({id:s.id,name:s.name,included:questionDetails.some(d=>d.subjectId===s.id&&d.included),studiedSeconds:dashboard.subjectTimes.find(t=>t.id===s.id)?.seconds??0,metrics:s.metrics}));
+  const subjectIncluded=new Map<string,boolean>();typedItems.forEach(i=>{const subject=subjectNode(i.id);if(subject&&i.syllabusNodeId===subject.id)subjectIncluded.set(subject.id,i.includedInPlan);});
+  const subjects=dashboard.questionsBySubject.map(s=>({id:s.id,name:s.name,included:subjectIncluded.get(s.id)??questionDetails.some(d=>d.subjectId===s.id&&d.included),studiedSeconds:dashboard.subjectTimes.find(t=>t.id===s.id)?.seconds??0,metrics:s.metrics}));
   dashboard.subjectTimes.filter(t=>t.id!=='essay'&&!subjects.some(s=>s.id===t.id)).forEach(t=>subjects.push({id:t.id,name:t.name,included:planContext.some(c=>c.included&&subjectNode(c.id)?.id===t.id),studiedSeconds:t.seconds,metrics:aggregateQuestionMetrics([])}));
   const limitations:string[]=[]; if(questionDetails.some(d=>d.directToSubject))limitations.push('Há baterias atribuídas somente à disciplina; elas não foram distribuídas artificialmente entre tópicos.');if(unclassified)limitations.push(`${unclassified} erro(s) não possuem classificação.`);if(essayPractices.some(e=>e.duration_seconds==null))limitations.push('Há práticas discursivas com duração desconhecida.');if(essayPractices.some(e=>e.score_value==null))limitations.push('Há práticas discursivas sem correção.');if(!notesAvailable)limitations.push('Anotações indisponíveis até a migration 00900 ser aplicada; rascunhos existem somente nesta sessão.');
-  return {plan:{id:planId,name:plan.name},range,collectedAt:new Date().toISOString(),dashboard,questionDetails,errors:{counts,classified,unclassified},reviews,mockExams,essayPractices,pendingEssays,planContext,suggestion:chooseSuggestion({overdueReviews:dashboard.reviews.overdueNow,subjects}),note,notesAvailable,limitations};
+  const goalIntervals=[...new Set(goals.map(g=>`${g.starts_on}:${g.ends_on}`))];const actualByInterval=new Map<string,number>();await Promise.all(goalIntervals.map(async key=>{const[start,end]=key.split(':');actualByInterval.set(key,await getActualDurationSeconds(planId,start,end));}));
+  const goalComparisons=goals.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map((g,index,array)=>{const key=`${g.starts_on}:${g.ends_on}`,actual=actualByInterval.get(key)??0,target=Number(g.target_value);const active=g.status==='ACTIVE';return{id:g.id,startsOn:g.starts_on,endsOn:g.ends_on,targetSeconds:target,actualSeconds:actual,differenceSeconds:actual-target,percent:target>0?actual/target*100:null,status:g.status,supersedesGoalId:g.supersedes_goal_id??null,createdAt:g.created_at,usedForComparison:active,historyLimitation:!active&&!g.supersedes_goal_id&&!array.some(x=>x.supersedes_goal_id===g.id)};});
+  return {plan:{id:planId,name:plan.name},range,collectedAt:new Date().toISOString(),dashboard,questionDetails,errors:{counts,classified,unclassified},reviews,mockExams,essayPractices,pendingEssays,planContext,suggestion:chooseSuggestion({overdueReviews:dashboard.reviews.overdueNow,subjects}),note,notesAvailable,limitations,goalComparisons};
 }
 
-export async function saveDiagnosticNote(input:{id:UUID;planId:UUID;range:DateRange;difficulties:string;adjustments:string;expectedUpdatedAt:string|null}){
-  const {data,error}=await required().rpc('save_diagnostic_note',{p_id:input.id,p_study_plan_id:input.planId,p_period_start:input.range.start,p_period_end:input.range.end,p_time_zone:DASHBOARD_TIME_ZONE,p_difficulties:input.difficulties,p_adjustments:input.adjustments,p_expected_updated_at:input.expectedUpdatedAt});
+export async function saveDiagnosticNote(input:{id:UUID;operationId:UUID;planId:UUID;range:DateRange;difficulties:string;adjustments:string;expectedUpdatedAt:string|null}){
+  if(!isValidCivilDate(input.range.start)||!isValidCivilDate(input.range.end)||input.range.start>input.range.end)throw new RepositoryError('Intervalo civil inválido para salvar anotações.');
+  const {data,error}=await required().rpc('save_diagnostic_note',{p_id:input.id,p_operation_id:input.operationId,p_study_plan_id:input.planId,p_period_start:input.range.start,p_period_end:input.range.end,p_time_zone:DASHBOARD_TIME_ZONE,p_difficulties:input.difficulties,p_adjustments:input.adjustments,p_expected_updated_at:input.expectedUpdatedAt});
   if(error){if(isMissingOptionalSchema(error))throw new RepositoryError('Anotações indisponíveis até a migration 00900 ser aplicada. O rascunho foi mantido nesta sessão.');if(error.code==='40001')throw new RepositoryError('Conflito: as anotações mudaram em outro cliente. Seu rascunho foi preservado; atualize e tente novamente.');throw new RepositoryError('Não foi possível salvar as anotações. Seu rascunho foi preservado; tente novamente.');}
   return {id:data.id as UUID,difficulties:data.difficulties,adjustments:data.adjustments,updatedAt:data.updated_at} satisfies DiagnosticNote;
 }
-async function allRows(table:string,apply:(q:any)=>any){const page=500;let from=0,out:Row[]=[];for(;;){let q=required().from(table).select('*');q=apply(q);const {data,error}=await q.range(from,from+page-1);if(error){if(table==='planned_essay_activities'&&isMissingOptionalSchema(error))return [];throw new RepositoryError('Não foi possível carregar todos os fatos do diagnóstico.');}out=out.concat(data??[]);if((data??[]).length<page)return out;from+=page;}}
+async function allRows(table:string,apply:(q:any)=>any){const page=500;let from=0,out:Row[]=[];for(;;){let q=required().from(table).select('*');q=apply(q).order('id');const {data,error}=await q.range(from,from+page-1);if(error){if(table==='planned_essay_activities'&&isMissingOptionalSchema(error))return [];throw new RepositoryError('Não foi possível carregar todos os fatos do diagnóstico.');}out=out.concat(data??[]);if((data??[]).length<page)return out;from+=page;}}
 function mapItem(r:Row):StudyPlanItem{return{id:r.id,studyPlanId:r.study_plan_id,officialNoticeId:r.official_notice_id,syllabusNodeId:r.syllabus_node_id,difficulty:r.difficulty,volume:r.volume,topicPriority:r.topic_priority,studyCycle:r.study_cycle,currentStudyState:r.current_study_state,declaredMasteryLevel:r.declared_mastery_level??null,includedInPlan:r.included_in_plan,provenance:{kind:r.provenance_kind,sourceEntityId:null,sourceField:null,methodologyVersion:null,recordedAt:r.provenance_recorded_at}};}
 function mapNode(r:Row):SyllabusNode{return{id:r.id,officialNoticeId:r.official_notice_id,parentId:r.parent_id,stableKey:r.stable_key,kind:r.kind,originalReference:r.original_reference,rawSourceText:r.raw_source_text,canonicalText:r.canonical_text,position:r.position,depth:r.depth,orderPath:r.order_path,sourceStartLine:r.source_start_line,sourceEndLine:r.source_end_line,rawSourceTextHash:r.raw_source_text_hash,createdByImportId:r.created_by_import_id,lastSeenImportId:r.last_seen_import_id,provenance:{kind:'OFFICIAL_SOURCE',sourceEntityId:null,sourceField:null,methodologyVersion:null,recordedAt:''}};}
 function required(){if(!supabase)throw new RepositoryError('Supabase não está configurado neste ambiente.');return supabase;}

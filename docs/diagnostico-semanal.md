@@ -8,6 +8,8 @@ Base da implementação: `995b50c85b3832c91aa11422da0ffac7b36a0194` (a `main` n�
 - Tempo comum usa exclusivamente alocações civis. O tempo discursivo usa alocações observadas e práticas manuais ativas, excluindo práticas vinculadas/operações de execução. O planejamento mantém a contribuição consumida de reagendados parciais.
 - O limiar de 20 questões é operacional v1, não uma garantia estatística. Exposição não é cruzada artificialmente com resultado; atribuição apenas à disciplina não é distribuída; nota ausente, duração ausente e retenção ausente não viram zero.
 - Cobertura e domínio são situação atual e usam os helpers vigentes. Não são reconstrução histórica, desempenho nem retenção.
+- Todas as coleções usadas nos totais são percorridas em páginas com ordenação única. Metas, Dashboard e Diagnóstico incluem tempo discursivo sem duplicar prática vinculada; uma falha interrompe o snapshot completo.
+- Anotações usam uma identidade estável por operação. Repetir a mesma criação/atualização confirma o resultado sem reaplicar conteúdo antigo; outra operação sobre uma revisão obsoleta permanece conflito real.
 
 ## Exemplo sintético completo do texto
 
@@ -19,13 +21,16 @@ Coleta dos fatos: 2026-09-11T14:00:00Z. Geração do texto: 2026-09-11T14:02:00Z
 Plano: Plano sintético.
 
 METAS E EXECUÇÃO
-- 07/09 a 13/09: meta 10h, realizado 8h, diferença −2h, atingimento 80% (versão ACTIVE).
+- 07/09 a 13/09: meta 10h, realizado 8h, diferença −2h, atingimento 80%; ID sintético meta-1; status ACTIVE; versão usada na comparação.
 - Constitucional: 6h. Discursiva: 2h.
 
 QUESTÕES POR DISCIPLINA E CONTEÚDO
 - Constitucional: 40 questões; líquido 15 (37,5%); inéditas 30; repetidas 10; amostra 40.
 - Constitucional › Direitos fundamentais: 25 questões; atribuição direta.
 - Constitucional: 15 questões atribuídas somente à disciplina, sem tópico.
+
+MENORES RESULTADOS LÍQUIDOS NO PERÍODO
+- Constitucional: 37,5%, amostra 40, período 2026-09-07 a 2026-09-13.
 
 TIPOS DE ERRO
 - C 2; CC 1; L 2; I 1; A 1; CAL 0; EX 1; T 0.
@@ -35,7 +40,7 @@ REVISÕES E PENDÊNCIAS
 - Previstas 3; concluídas 2 (Bom 1, Parcial 1); atualmente atrasadas 1.
 
 SIMULADOS
-- 10/09; fonte Curso X; PARTIAL; P1 8/15, P2 10/20, P3 0/0; duração 1h.
+- 10/09; fonte Curso X; PARTIAL; P1 total 15/acertos 10/erros 2/brancos 3/líquido 8; P2 total 20/acertos 14/erros 4/brancos 2/líquido 10; P3 total 0; consolidado total 35/acertos 24/erros 6/brancos 5/líquido 18; percentuais com denominadores exibidos; duração 1h.
 
 DISCURSIVAS
 - Questão discursiva; tema Controle; 09/09; 60 min; 30 linhas; 7/10 (70%), corretor Curso X.
@@ -71,6 +76,8 @@ LIMITAÇÕES
 5. Edite anotações, troque o período (o rascunho deve permanecer na sessão), volte, salve e recarregue. Em dois clientes, provoque conflito e confirme que o texto digitado permanece.
 6. Copie com seções fechadas e confira todos os detalhes; negue/indisponibilize o clipboard e use a visualização selecionável. Confirme marcação de rascunho não salvo.
 7. Repita com segunda conta para confirmar isolamento. Teste antes da `00900` para confirmar fatos acessíveis, aviso de indisponibilidade e ausência de falso sucesso.
+
+Os testes automatizados locais cobrem helpers de calendário inválido, 19/20, UUID portátil, paginação simulada, sugestão por inclusão da disciplina, reconciliação de edição posterior e diferença negativa. O SQL do workflow cobre retry de criação/atualização, conflito, replay tardio, intervalos e RLS. Troca visual de conta/período, clipboard indisponível e interação em dispositivo continuam no roteiro manual, não são declarados como testes de dispositivo.
 
 ## Implantação e dependências
 
