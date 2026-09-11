@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AppScreen, Card, MetricCard, SectionTitle, sharedStyles } from '@/components/app-screen';
@@ -11,6 +12,7 @@ import { getReviews } from '@/data/repositories/review-repository';
 import { cancelPlannedBlock, createPlannedBlock, getDailyPlanning, reschedulePlannedBlock, type DailyPlanningSnapshot, type PlannedBlockRecord } from '@/data/repositories/planning-repository';
 import type { StudyPlan, StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
 import type { StudyActivityKind } from '@/domain/models';
+import { filterPlanItemsForStudyCycle, isTodayStudyCycleFilter, resolveEffectiveStudyCycle, todayStudyCyclePreferenceKey, type TodayStudyCycleFilter } from '@/domain/study-cycle';
 import { cancelStudyTimer, estimatedElapsedSeconds, finalizeStudyTimer, getActiveStudyTimer, pauseStudyTimer, resumeStudyTimer, startStudyTimer, type ActiveTimer } from '@/data/repositories/study-timer-repository';
 import { useOfficialCatalog } from '@/hooks/use-official-catalog';
 import { useAuth } from '@/providers/auth-provider';
@@ -47,9 +49,19 @@ export default function TodayScreen() {
   const [timerActionId, setTimerActionId] = useState<UUID>(() => createUuid());
   const [timerSessionId, setTimerSessionId] = useState<UUID>(() => createUuid());
   const [confirmTimerCancel, setConfirmTimerCancel] = useState(false);
+  const [cycleFilter, setCycleFilter] = useState<TodayStudyCycleFilter>('ALL');
+  const [cyclePreferenceReady, setCyclePreferenceReady] = useState(false);
   const [, setVisualNow] = useState(Date.now());
   const today = todayInFortaleza();
   const nodes = useMemo(() => new Map(catalog.nodes.map((node) => [node.id, node])), [catalog.nodes]);
+  const availableItems = useMemo(
+    () => filterPlanItemsForStudyCycle(items, catalog.nodes, cycleFilter),
+    [catalog.nodes, cycleFilter, items],
+  );
+  const unresolvedCount = useMemo(
+    () => items.filter((item) => item.includedInPlan && !resolveEffectiveStudyCycle(item, items, catalog.nodes).cycle).length,
+    [catalog.nodes, items],
+  );
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -57,7 +69,7 @@ export default function TodayScreen() {
     try {
       const planSnapshot = await getStudyPlanSnapshot(user.id as UUID, catalog.notice);
       const included = planSnapshot.items.filter((item) => item.includedInPlan);
-      setPlan(planSnapshot.plan); setItems(included);
+      setPlan(planSnapshot.plan); setItems(planSnapshot.items);
       if (planSnapshot.plan) {
         const [daily, activeTimer, questionCount, reviews] = await Promise.all([getDailyPlanning(planSnapshot.plan.id, today), getActiveStudyTimer(planSnapshot.plan.id), getTodayQuestionCount(planSnapshot.plan.id, today), getReviews(planSnapshot.plan.id)]);
         setSnapshot(daily); setTimer(activeTimer); setTodayQuestionCount(questionCount);
@@ -70,6 +82,21 @@ export default function TodayScreen() {
     finally { setLoading(false); }
   }, [catalog.notice, today, user]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let current = true;
+    setCycleFilter('ALL');
+    setCyclePreferenceReady(false);
+    if (!user) return () => { current = false; };
+    void AsyncStorage.getItem(todayStudyCyclePreferenceKey(user.id))
+      .then((value) => { if (current && isTodayStudyCycleFilter(value)) setCycleFilter(value); })
+      .catch(() => { /* ALL remains the safe local default. */ })
+      .finally(() => { if (current) setCyclePreferenceReady(true); });
+    return () => { current = false; };
+  }, [user]);
+  useEffect(() => {
+    if (!availableItems.some((item) => item.id === form.planItemId)) setForm((current) => ({ ...current, planItemId: availableItems[0]?.id ?? '' }));
+    if (!availableItems.some((item) => item.id === timerItemId)) setTimerItemId(availableItems[0]?.id ?? '');
+  }, [availableItems, form.planItemId, timerItemId]);
   useEffect(() => { const interval = setInterval(() => setVisualNow(Date.now()), 1000); return () => clearInterval(interval); }, []);
   useEffect(() => {
     const appState = Platform.OS === 'web' ? null : AppState.addEventListener('change', (state) => { if (state === 'active') void load(); });
@@ -79,6 +106,11 @@ export default function TodayScreen() {
   }, [load]);
 
   const nextBlock = snapshot.blocks.find((block) => block.status === 'PLANNED');
+  function selectCycleFilter(nextFilter: TodayStudyCycleFilter) {
+    setCycleFilter(nextFilter);
+    if (user) void AsyncStorage.setItem(todayStudyCyclePreferenceKey(user.id), nextFilter)
+      .catch(() => setError('Não foi possível salvar a preferência de ciclo neste dispositivo.'));
+  }
   async function createBlock() {
     const minutes = parseMinutes(form.durationMinutes);
     if (!plan || !form.planItemId) return setError('Selecione um item incluído no plano.');
@@ -151,17 +183,23 @@ export default function TodayScreen() {
     <Pressable onPress={() => router.push('/questoes')} style={styles.retry}><Text style={styles.linkText}>Registrar bateria de questões</Text></Pressable>
     <SectionTitle>Revisões previstas</SectionTitle>
     <Card><Text style={styles.itemTitle}>{loading ? '—' : `${todayReviewCount} para hoje`}</Text><Text style={styles.muted}>{loading ? 'Carregando…' : `${overdueReviewCount} pendente${overdueReviewCount === 1 ? '' : 's'} atrasada${overdueReviewCount === 1 ? '' : 's'}`}</Text><Pressable onPress={() => router.push('/revisoes')} style={styles.retry}><Text style={styles.linkText}>Abrir revisões</Text></Pressable></Card>
+    <SectionTitle>Ciclo do planejamento</SectionTitle>
+    <Card>
+      <View style={styles.cycleOptions}>{(['A', 'B', 'ALL'] as const).map((cycle) => <Choice key={cycle} label={cycle === 'ALL' ? 'Todos' : `Dia ${cycle}`} selected={cycleFilter === cycle} onPress={() => selectCycleFilter(cycle)}/>)}</View>
+      <Text style={styles.availability}>{cyclePreferenceReady ? `${availableItems.length} conteúdo${availableItems.length === 1 ? '' : 's'} disponíve${availableItems.length === 1 ? 'l' : 'is'}` : 'Carregando preferência…'}</Text>
+      {unresolvedCount > 0 && <Text style={styles.cycleWarning}>Há {unresolvedCount} conteúdo{unresolvedCount === 1 ? '' : 's'} incluído{unresolvedCount === 1 ? '' : 's'} sem ciclo definido.</Text>}
+    </Card>
     <SectionTitle>Planejar bloco</SectionTitle>
     <Card>
-      {!plan || items.length === 0 ? <Text style={styles.muted}>Inclua ao menos um item em Meu plano antes de planejar.</Text> : <>
+      {!plan || availableItems.length === 0 ? <Text style={styles.muted}>{items.some((item) => item.includedInPlan) ? 'Nenhum conteúdo disponível neste ciclo.' : 'Inclua ao menos um item em Meu plano antes de planejar.'}</Text> : <>
         <Text style={styles.label}>Item do plano</Text>
-        <View style={styles.options}>{items.map((item) => <Choice key={item.id} label={nodes.get(item.syllabusNodeId)?.canonicalText ?? 'Item do plano'} selected={form.planItemId === item.id} onPress={() => setForm({ ...form, planItemId: item.id })}/>)}</View>
+        <View style={styles.options}>{availableItems.map((item) => <Choice key={item.id} label={hierarchicalLabel(nodes.get(item.syllabusNodeId), nodes)} selected={form.planItemId === item.id} onPress={() => setForm({ ...form, planItemId: item.id })}/>)}</View>
         <View style={sharedStyles.grid}><Input label="Data (AAAA-MM-DD)" value={form.date} onChangeText={(date) => setForm({ ...form, date })}/><Input label="Duração (minutos)" value={form.durationMinutes} onChangeText={(durationMinutes) => setForm({ ...form, durationMinutes })} keyboardType="number-pad"/><Input label="Horário (HH:MM, opcional)" value={form.localStartTime} onChangeText={(localStartTime) => setForm({ ...form, localStartTime })}/></View>
         <Pressable disabled={saving} onPress={() => void createBlock()} style={[sharedStyles.button, styles.actionButton, saving && styles.disabled]}>{saving ? <ActivityIndicator color="#fff"/> : <Text style={sharedStyles.buttonText}>Criar bloco</Text>}</Pressable>
       </>}
     </Card>
     <SectionTitle>Iniciar cronômetro sem bloco</SectionTitle>
-    <Card><Text style={styles.label}>Item do plano</Text><View style={styles.options}>{items.map((item) => <Choice key={item.id} label={nodes.get(item.syllabusNodeId)?.canonicalText ?? 'Item do plano'} selected={timerItemId === item.id} onPress={() => setTimerItemId(item.id)}/>)}</View><Text style={styles.label}>Atividade</Text><View style={styles.options}>{(Object.keys(activityLabels) as StudyActivityKind[]).map((activity) => <Choice key={activity} label={activityLabels[activity]} selected={timerActivity === activity} onPress={() => setTimerActivity(activity)}/>)}</View><Pressable disabled={saving || Boolean(timer)} onPress={() => void startTimer(timerItemId, null)} style={[sharedStyles.button, styles.actionButton, (saving || Boolean(timer)) && styles.disabled]}><Text style={sharedStyles.buttonText}>Iniciar cronômetro</Text></Pressable></Card>
+    <Card>{availableItems.length === 0 ? <Text style={styles.muted}>Nenhum conteúdo disponível neste ciclo.</Text> : <><Text style={styles.label}>Item do plano</Text><View style={styles.options}>{availableItems.map((item) => <Choice key={item.id} label={hierarchicalLabel(nodes.get(item.syllabusNodeId), nodes)} selected={timerItemId === item.id} onPress={() => setTimerItemId(item.id)}/>)}</View><Text style={styles.label}>Atividade</Text><View style={styles.options}>{(Object.keys(activityLabels) as StudyActivityKind[]).map((activity) => <Choice key={activity} label={activityLabels[activity]} selected={timerActivity === activity} onPress={() => setTimerActivity(activity)}/>)}</View><Pressable disabled={saving || Boolean(timer)} onPress={() => void startTimer(timerItemId, null)} style={[sharedStyles.button, styles.actionButton, (saving || Boolean(timer)) && styles.disabled]}><Text style={sharedStyles.buttonText}>Iniciar cronômetro</Text></Pressable></>}</Card>
     <SectionTitle>Agenda de hoje</SectionTitle>
     {!loading && snapshot.blocks.length === 0 && <Card><Text style={styles.muted}>Nenhuma atividade planejada para hoje.</Text></Card>}
     {snapshot.blocks.map((block) => <Card key={block.id}>
@@ -186,5 +224,6 @@ function formatDate(value:string){const [y,m,d]=value.split('-');return `${d}/${
 function formatDuration(seconds:number){const minutes=Math.round(seconds/60);const hours=Math.floor(minutes/60);const rest=minutes%60;return hours?`${hours}h${rest?` ${rest}min`:''}`:`${rest}min`;}
 function formatClock(seconds:number){const hours=Math.floor(seconds/3600);const minutes=Math.floor(seconds%3600/60);const rest=seconds%60;return [hours,minutes,rest].map((value)=>String(value).padStart(2,'0')).join(':');}
 function createUuid():UUID{return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,(character)=>{const random=Math.floor(Math.random()*16);return(character==='x'?random:(random&0x3)|0x8).toString(16);}) as UUID;}
+function hierarchicalLabel(node: SyllabusNode | undefined, nodes: ReadonlyMap<string, SyllabusNode>) { if (!node) return 'Item do plano'; let parent = node.parentId ? nodes.get(node.parentId) : undefined; while (parent && parent.kind === 'SECTION') parent = parent.parentId ? nodes.get(parent.parentId) : undefined; return parent && parent.kind !== 'SECTION' ? `${parent.canonicalText} › ${node.canonicalText}` : node.canonicalText; }
 
-const styles=StyleSheet.create({ focusCard:{backgroundColor:'#123D38',borderColor:'#123D38',padding:22},timerCard:{backgroundColor:'#123D38',borderColor:'#123D38',padding:22},timerValue:{color:'#FFFFFF',fontSize:38,fontWeight:'700',marginVertical:12,fontVariant:['tabular-nums']},timerButton:{borderColor:'#6E9A90',borderRadius:9,borderWidth:1,padding:11},timerButtonText:{color:'#FFFFFF',fontSize:13,fontWeight:'700'},timerDangerText:{color:'#FFD0D0',fontSize:13,fontWeight:'700'},timerConfirm:{borderTopColor:'#6E9A90',borderTopWidth:1,marginTop:16,paddingTop:14},timerLinkedNotice:{color:palette.accent,fontSize:13,fontWeight:'700',lineHeight:19,marginTop:14},focusLabel:{color:'#AAD2C8',fontSize:11,fontWeight:'800',letterSpacing:1.2},focusTitle:{color:'#FFFFFF',fontSize:24,fontWeight:'700',marginTop:24,marginBottom:5},focusDescription:{color:'#D5E7E2',fontSize:15,lineHeight:22},loading:{alignItems:'center',flexDirection:'row',gap:10},muted:{color:palette.muted,fontSize:13,lineHeight:20},label:{color:palette.ink,fontSize:13,fontWeight:'700',marginBottom:7,marginTop:12},options:{flexDirection:'row',flexWrap:'wrap',gap:8},choice:{backgroundColor:'#FAFBFC',borderColor:palette.line,borderRadius:9,borderWidth:1,maxWidth:350,padding:10},choiceSelected:{backgroundColor:palette.primarySoft,borderColor:palette.primary},choiceText:{color:palette.ink,fontSize:13},choiceTextSelected:{color:palette.primary,fontWeight:'700'},inputField:{flexBasis:200,flexGrow:1},input:{backgroundColor:'#FAFBFC',borderColor:palette.line,borderRadius:9,borderWidth:1,color:palette.ink,fontSize:15,padding:11},actionButton:{marginTop:18},disabled:{opacity:.55},feedback:{backgroundColor:'#FDECEC',borderRadius:9,marginBottom:12,padding:12},feedbackSuccess:{backgroundColor:palette.primarySoft},feedbackText:{color:palette.ink,fontSize:13},copy:{flex:1},itemTitle:{color:palette.ink,fontSize:15,fontWeight:'700'},actions:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},secondary:{borderColor:palette.line,borderRadius:9,borderWidth:1,paddingHorizontal:12,paddingVertical:10},linkText:{color:palette.primary,fontSize:13,fontWeight:'700'},dangerText:{color:palette.danger,fontSize:13,fontWeight:'700'},reschedule:{backgroundColor:palette.canvas,borderRadius:9,marginTop:14,padding:12},retry:{alignSelf:'center',padding:12} });
+const styles=StyleSheet.create({ focusCard:{backgroundColor:'#123D38',borderColor:'#123D38',padding:22},timerCard:{backgroundColor:'#123D38',borderColor:'#123D38',padding:22},timerValue:{color:'#FFFFFF',fontSize:38,fontWeight:'700',marginVertical:12,fontVariant:['tabular-nums']},timerButton:{borderColor:'#6E9A90',borderRadius:9,borderWidth:1,padding:11},timerButtonText:{color:'#FFFFFF',fontSize:13,fontWeight:'700'},timerDangerText:{color:'#FFD0D0',fontSize:13,fontWeight:'700'},timerConfirm:{borderTopColor:'#6E9A90',borderTopWidth:1,marginTop:16,paddingTop:14},timerLinkedNotice:{color:palette.accent,fontSize:13,fontWeight:'700',lineHeight:19,marginTop:14},focusLabel:{color:'#AAD2C8',fontSize:11,fontWeight:'800',letterSpacing:1.2},focusTitle:{color:'#FFFFFF',fontSize:24,fontWeight:'700',marginTop:24,marginBottom:5},focusDescription:{color:'#D5E7E2',fontSize:15,lineHeight:22},loading:{alignItems:'center',flexDirection:'row',gap:10},muted:{color:palette.muted,fontSize:13,lineHeight:20},label:{color:palette.ink,fontSize:13,fontWeight:'700',marginBottom:7,marginTop:12},options:{flexDirection:'row',flexWrap:'wrap',gap:8},cycleOptions:{flexDirection:'row',flexWrap:'wrap',gap:8},availability:{color:palette.primary,fontSize:13,fontWeight:'700',marginTop:12},cycleWarning:{color:palette.muted,fontSize:12,lineHeight:18,marginTop:8},choice:{backgroundColor:'#FAFBFC',borderColor:palette.line,borderRadius:9,borderWidth:1,maxWidth:350,minHeight:44,justifyContent:'center',paddingHorizontal:14,paddingVertical:10},choiceSelected:{backgroundColor:palette.primarySoft,borderColor:palette.primary},choiceText:{color:palette.ink,fontSize:13},choiceTextSelected:{color:palette.primary,fontWeight:'700'},inputField:{flexBasis:200,flexGrow:1},input:{backgroundColor:'#FAFBFC',borderColor:palette.line,borderRadius:9,borderWidth:1,color:palette.ink,fontSize:15,padding:11},actionButton:{marginTop:18},disabled:{opacity:.55},feedback:{backgroundColor:'#FDECEC',borderRadius:9,marginBottom:12,padding:12},feedbackSuccess:{backgroundColor:palette.primarySoft},feedbackText:{color:palette.ink,fontSize:13},copy:{flex:1},itemTitle:{color:palette.ink,fontSize:15,fontWeight:'700'},actions:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},secondary:{borderColor:palette.line,borderRadius:9,borderWidth:1,paddingHorizontal:12,paddingVertical:10},linkText:{color:palette.primary,fontSize:13,fontWeight:'700'},dangerText:{color:palette.danger,fontSize:13,fontWeight:'700'},reschedule:{backgroundColor:palette.canvas,borderRadius:9,marginTop:14,padding:12},retry:{alignSelf:'center',padding:12} });
