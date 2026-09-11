@@ -1,0 +1,36 @@
+name: Validate migration 00800
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  essay-timer-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable Supabase and apply all migrations
+        run: |
+          supabase start
+          supabase db reset --local
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create isolated test fixture
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/setup_essay_timer_00800.sql
+      - name: Exercise real timer and atomic practice RPCs
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          TEST_STUDY_PLAN_ID: 82000000-0000-4000-8000-000000000002
+        run: npm run test:essay-sql
+      - name: Stop disposable Supabase
+        if: always()
+        run: supabase stop --no-backup

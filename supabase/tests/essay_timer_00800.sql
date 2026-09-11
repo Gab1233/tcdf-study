@@ -1,13 +1,16 @@
 -- Execute after all migrations against an isolated local database. Everything is rolled back.
 begin;
 
-select exists(select 1 from public.study_plans where id = :'plan_id'::uuid) as plan_exists \gset
-\if :plan_exists
-  select set_config('test.plan_id', :'plan_id', false);
-\else
-  \echo 'ERRO: TEST_STUDY_PLAN_ID não identifica um plano no banco local.'
-  \quit 3
-\endif
+create temporary table essay_timer_test_context(plan_id uuid not null) on commit drop;
+insert into essay_timer_test_context values (:'plan_id'::uuid);
+do $$ begin
+  if not exists (
+    select 1 from public.study_plans p
+    join essay_timer_test_context context on context.plan_id=p.id
+  ) then
+    raise exception 'TEST_STUDY_PLAN_ID não identifica um plano no banco local.' using errcode='P0002';
+  end if;
+end $$;
 
 -- Same-day 60 seconds and idempotent finalization.
 select public.start_essay_timer('80000000-0000-4000-8000-000000000001', '80000000-0000-4000-8000-000000000011', :'plan_id', 'DISCURSIVE_QUESTION', null, null);
@@ -47,7 +50,7 @@ create function public.test_reject_essay_link_00800() returns trigger language p
 end $$;
 create trigger test_reject_essay_link_00800 before update on public.planned_essay_activities for each row execute function public.test_reject_essay_link_00800();
 do $$ begin
-  begin perform public.save_linked_essay_practice('80000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000002',current_setting('test.plan_id')::uuid,null,'2026-09-13','TECHNICAL_INFORMATION','Prática atômica B','','',60,null,null,null,'',''); raise exception 'falha injetada não ocorreu';
+  begin perform public.save_linked_essay_practice('80000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000002',(select plan_id from essay_timer_test_context),null,'2026-09-13','TECHNICAL_INFORMATION','Prática atômica B','','',60,null,null,null,'',''); raise exception 'falha injetada não ocorreu';
   exception when sqlstate '40002' then null; end;
 end $$;
 do $$ begin
