@@ -18,4 +18,5 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run test:data-export
       - run: npm run test:diagnostic
+      - run: npm run test:build-env
       - run: npx expo export --platform web
