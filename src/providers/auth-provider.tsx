@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { shouldInitiallyRestoreSession } from '@/domain/auth-initial-state';
 import { supabase, supabaseConfigurationError } from '@/lib/supabase';
 
 type AuthResult = { error: string | null; message: string | null };
@@ -35,7 +36,11 @@ function unavailableResult(): AuthResult {
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState(Boolean(supabase));
+  const [isLoading, setIsLoading] = useState(() => shouldInitiallyRestoreSession({
+    clientAvailable: Boolean(supabase),
+    configurationError: supabaseConfigurationError,
+    isStaticWebRendering: Platform.OS === 'web' && typeof window === 'undefined',
+  }));
   const [initializationError, setInitializationError] = useState<string | null>(null);
 
   useEffect(() => {

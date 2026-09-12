@@ -28,7 +28,11 @@ function getConfigurationError() {
 
 export const supabaseConfigurationError = getConfigurationError();
 
-export const supabase: SupabaseClient | null = supabaseConfigurationError
+// Static route rendering runs in Node, where SDK 57 evaluates route modules.
+// The authenticated client belongs in the browser/native runtime, never in SSG.
+const isStaticWebRendering = Platform.OS === 'web' && typeof window === 'undefined';
+
+export const supabase: SupabaseClient | null = supabaseConfigurationError || isStaticWebRendering
   ? null
   : createClient(supabaseUrl!, supabasePublishableKey!, {
       auth: {
