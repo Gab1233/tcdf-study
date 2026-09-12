@@ -1,6 +1,6 @@
 # Lote A — APK Android independente
 
-Documento conferido em **11/09/2026**. O Lote B (hospedagem Web) não foi
+Documento conferido em **12/09/2026**. O Lote B (hospedagem Web) não foi
 configurado nem publicado.
 
 ## Estado desta entrega
@@ -8,7 +8,7 @@ configurado nem publicado.
 | Item | Estado |
 | --- | --- |
 | Commit-base da `main` recebida | `a9f53084d1ab99c45428797b181a923b45edf522` |
-| Branch de entrega | `codex/lote-a-apk-android` |
+| Branch de entrega | `codex/gerar-apk-android-do-tcdf-study` |
 | Configuração Android/EAS | preparada |
 | Build EAS e APK | não iniciados: este ambiente não está autenticado nem vinculado a uma conta/projeto EAS |
 | Instalação e teste em aparelho | pendentes do APK e do usuário |
@@ -77,10 +77,11 @@ Não há Gradle debug, EAS Submit, EAS Update/OTA ou configuração iOS.
 
 ### Pendente ou não verificável aqui
 
-- Aplicação das migrations no projeto Supabase cotidiano, RLS efetiva e
-  isolamento com uma segunda conta não são comprováveis pela presença dos SQLs.
-  Verifique o histórico no Supabase antes do teste; a migration `00900` é
-  necessária para salvar notas do Diagnóstico e a `00800` para domínio declarado.
+- O usuário confirmou que as migrations `00800` e `00900` já foram aplicadas no
+  projeto Supabase cotidiano. Essa confirmação foi registrada, mas não equivale
+  a uma nova verificação remota pelo agente. Não repita migrations: nenhuma ação
+  SQL é necessária para este lote. RLS efetiva e isolamento com uma segunda
+  conta continuam dependendo do teste manual no projeto real.
 - Credenciais e valores do Supabase, conta/owner Expo, vínculo/projectId EAS,
   cota disponível e assinatura Android não estavam acessíveis. Não foi criado
   outro projeto Supabase nem EAS.
@@ -95,17 +96,54 @@ Não há Gradle debug, EAS Submit, EAS Update/OTA ou configuração iOS.
   locais podem exigir reconfiguração. JSONs já compartilhados continuam sendo
   arquivos externos e não são importados pelo app.
 
-## Procedimento único — primeira geração (PowerShell/Windows)
+## Procedimento único — primeira geração (GitHub Desktop e PowerShell/Windows)
 
 Execute tudo na raiz `tcdf-study`, a pasta que contém `package.json`. Não é
 necessário Android Studio, emulador, Docker, Expo Go nem Metro para o build EAS
 em nuvem.
 
+### 1. Atualizar exatamente a branch do PR
+
+No **GitHub Desktop**: escolha **Current Branch** →
+`codex/gerar-apk-android-do-tcdf-study` → **Fetch origin** → **Pull origin**,
+quando o botão estiver disponível. Não selecione `main` e não faça merge.
+
+Abra então o terminal integrado do VS Code nessa cópia e vá à raiz:
+
 ```powershell
 cd C:\caminho\para\tcdf-study
-git fetch --all --prune
-git switch codex/lote-a-apk-android
-git pull --ff-only
+
+node --version
+npm --version
+git --version
+```
+
+Se o PowerShell disser que `npm.ps1` ou `npx.ps1` não pode ser executado, não
+altere a política de segurança: use `npm.cmd` e `npx.cmd` nos mesmos comandos.
+
+Se somente `git` não for encontrado, embora o GitHub Desktop esteja instalado,
+localize o `git.exe` existente e acrescente sua pasta **apenas à sessão atual**:
+
+```powershell
+$gitExe = @(
+  Get-Item "$env:ProgramFiles\Git\cmd\git.exe" -ErrorAction SilentlyContinue
+  Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop" -Filter git.exe -Recurse -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -match '\\resources\\app\\git\\cmd\\git\.exe$' } |
+    Sort-Object LastWriteTime -Descending
+) | Select-Object -First 1
+
+if (-not $gitExe) { throw "git.exe não encontrado. Confirme a instalação existente no GitHub Desktop." }
+$env:Path = "$(Split-Path $gitExe.FullName);$env:Path"
+git --version
+```
+
+Isso não exige reiniciar o Windows, instalar WSL ou desativar controle de
+versão. Se Node/npm também não forem encontrados, corrija a instalação/PATH
+existente antes de continuar.
+
+### 2. Dependências e conta Expo
+
+```powershell
 
 # Se houver um Expo/Metro aberto no terminal, encerre-o com Ctrl+C.
 npm ci
@@ -113,31 +151,72 @@ npx eas-cli@latest --version
 npx eas-cli@latest whoami
 ```
 
-1. Se `whoami` mostrar a conta correta, **não execute login**. Se disser que não
-   há autenticação, execute `npx eas-cli@latest login` e autentique-se sem enviar
-   senha ou token a terceiros.
-2. Confira no painel Expo se já existe um projeto EAS para este app. Se existir,
-   vincule **esse mesmo projeto** com `npx eas-cli@latest init` e selecione-o; não
-   crie uma duplicata. Se não existir, use o mesmo comando para criar o primeiro
-   vínculo na conta/owner correto. Aceite a gravação do `projectId` real no app
-   config e versione essa alteração. `npx eas-cli@latest build:configure` é uma
-   configuração **inicial**; execute-a uma vez se o projeto ainda não estiver
-   configurado e preserve o perfil `apk` deste repositório.
-3. Cadastre no escopo desse projeto e no ambiente `production` os dois valores
-   públicos do projeto Supabase cotidiano. O CLI pede o valor interativamente,
-   evitando deixá-lo no histórico do PowerShell:
+As variantes equivalentes são `npm.cmd ci` e
+`npx.cmd eas-cli@latest whoami` (e assim por diante).
+
+Se `whoami` mostrar a conta correta, **não execute login**. Se disser que não
+há autenticação, execute `npx eas-cli@latest login` e autentique-se sem enviar
+senha ou token a terceiros.
+
+### 3. Vincular uma única vez, quando necessário
+
+Confira no painel Expo se já existe um projeto EAS para este app. Se existir,
+vincule **esse mesmo projeto** com `npx eas-cli@latest init` e selecione-o; não
+crie uma duplicata. Se não existir, use o mesmo comando para criar o primeiro
+vínculo na conta/owner correto. Aceite a gravação do `projectId` real no app
+config e versione essa alteração. `npx eas-cli@latest build:configure` é uma
+configuração **inicial**; execute-a uma vez se o projeto ainda não estiver
+configurado, sempre restrita ao Android:
+
+```powershell
+npx eas-cli@latest build:configure --platform android
+```
+
+Preserve o perfil `apk`, `com.tcdfstudy.app` e o scheme `tcdfstudy`. Depois do
+`init`, confira em **Changes** no GitHub Desktop os campos públicos reais gerados
+(normalmente `extra.eas.projectId` e, se aplicável, `owner`), faça commit na
+**mesma branch deste PR** e use **Push origin**. Esses identificadores públicos
+podem ser versionados; `.env`, tokens, senhas, keystore e `credentials.json` não.
+
+### 4. Cadastrar e validar o ambiente `production` antes do build
+
+Cadastre no escopo desse projeto e no ambiente `production` os dois valores
+públicos do projeto Supabase cotidiano. O CLI pede o valor interativamente,
+evitando deixá-lo no histórico do PowerShell:
 
 ```powershell
 npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --environment production --visibility sensitive
 npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --environment production --visibility sensitive
 npx eas-cli@latest env:list --environment production
-npx eas-cli@latest env:exec production "npm run validate:build-env"
 ```
 
 Também é possível cadastrá-las em **Project > Environment variables** no painel
-Expo, marcando `production`. A validação deve terminar com “Configuração pública
-do Supabase válida” antes de gastar uma tentativa. Não use `.env` como fonte do
-build remoto.
+Expo, marcando `production`. Para validar manualmente exatamente esse ambiente
+antes de consumir uma tentativa, baixe-o para um arquivo exclusivo, carregue-o
+explicitamente com o recurso `--env-file` do Node e apague o arquivo no final:
+
+```powershell
+$validationEnv = ".env.eas-production-validation"
+if (Test-Path $validationEnv) { throw "$validationEnv já existe; preserve ou remova conscientemente antes de continuar." }
+
+npx eas-cli@latest env:pull --environment production --path $validationEnv
+node --env-file=$validationEnv .\scripts\validate-build-env.js
+if ($LASTEXITCODE -ne 0) { throw "Variáveis production inválidas; não inicie o build." }
+Remove-Item $validationEnv
+```
+
+O arquivo tem nome diferente de `.env`/`.env.local`, portanto não os sobrescreve,
+e o padrão `.env.*` já está ignorado pelo Git. O script Node **não carrega `.env`
+automaticamente**; por isso `--env-file` é obrigatório nesse roteiro. Variáveis
+com visibilidade `sensitive` podem ser baixadas para essa validação; variáveis
+`secret` não servem para valores `EXPO_PUBLIC_*` que precisam ser incorporados ao
+cliente. Com bloqueio de `.ps1`, troque apenas `npx` por `npx.cmd`.
+
+A mensagem “Formato local válido” rejeita ausências, placeholders, prefixo vazio,
+tipos secretos/administrativos, HTTP, domínio incorreto e credenciais na URL.
+Ela **não comprova** que o projeto existe, que a chave pertence à URL, que o
+Supabase está acessível ou que login funcionará; isso é confirmado somente no
+teste real do APK. Não prossiga se `env:pull` ou o validador falhar.
 
 `EXPO_PUBLIC_*` é substituída e incorporada ao cliente. Uma
 `sb_publishable_*` é própria para cliente, mas ainda é pública. Visibilidade
@@ -146,14 +225,16 @@ no APK. Nunca cadastre `service_role`, `sb_secret_*`, senha de banco, tokens de
 sessão, Expo/GitHub ou credenciais administrativas. Alterar a variável no painel
 não modifica APK já produzido: gere outro APK.
 
-4. Inspecione a assinatura com `npx eas-cli@latest credentials --platform
-   android`. Se já houve APK com `com.tcdfstudy.app`, selecione/reutilize sua
-   keystore. Em primeira versão, deixe o EAS gerar e gerenciar a keystore no
-   primeiro fluxo. **Nunca gere outra em cada atualização.** Use o próprio menu
-   `credentials` para baixar uma cópia de recuperação; guarde `.jks` e senhas em
-   cofre seguro, fora do Git, nuvem pública e conversas. `*.jks`, `*.keystore` e
-   `credentials.json` são ignorados neste repositório.
-5. Gere uma única vez e investigue qualquer falha antes de repetir:
+### 5. Assinatura e submissão de uma única tentativa
+
+Inspecione a assinatura com `npx eas-cli@latest credentials --platform
+android`. Se já houve APK com `com.tcdfstudy.app`, selecione/reutilize sua
+keystore. Em primeira versão, deixe o EAS gerar e gerenciar a keystore no
+primeiro fluxo. **Nunca gere outra em cada atualização.** Use o próprio menu
+`credentials` para baixar uma cópia de recuperação; guarde `.jks` e senhas em
+cofre seguro, fora do Git, nuvem pública e conversas. `*.jks`, `*.keystore` e
+`credentials.json` são ignorados neste repositório.
+Gere uma única vez e investigue qualquer falha antes de repetir:
 
 ```powershell
 npx eas-cli@latest build --platform android --profile apk

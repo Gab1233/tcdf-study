@@ -47,6 +47,7 @@
     "test:study-remodel": "node ./scripts/test-study-remodel.js",
     "test:diagnostic": "node ./scripts/test-diagnostic.js",
     "test:data-export": "node ./scripts/test-data-export.js",
+    "test:build-env": "node ./scripts/test-build-env.js",
     "test:essay-sql": "bash ./scripts/test-essay-timer-sql.sh",
     "validate:build-env": "node ./scripts/validate-build-env.js",
     "android": "expo start --android",
