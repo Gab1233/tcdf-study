@@ -15,13 +15,18 @@ for (const route of routes) {
     : [path.join(dist, 'index.html')];
   assert.ok(candidates.some(existsSync), `Rota /${route} não foi gerada como HTML estático.`);
 }
+assert.match(readFileSync(path.join(dist, 'index.html'), 'utf8'), /Restaurando sua sessão/, 'A primeira renderização configurada não exibiu o estado de restauração da sessão.');
 
 const files = walk(dist);
 const htmlFiles = files.filter((file) => file.endsWith('.html'));
 assert.ok(files.some((file) => /(?:^|[\\/])_expo[\\/].+\.js$/.test(file)), 'Bundle JavaScript de _expo ausente.');
+const textualFiles = files.filter((file) => /\.(?:css|html|js|json|map|svg|txt|xml)$/i.test(file));
+const credentialShape = /(?:sb_secret_[A-Za-z0-9_-]{8,}|service_role[.:=_-][A-Za-z0-9_-]{8,})/i;
+for (const file of textualFiles) {
+  assert.doesNotMatch(readFileSync(file, 'utf8'), credentialShape, `${file} contém valor com formato de credencial proibida.`);
+}
 for (const file of htmlFiles) {
   const html = readFileSync(file, 'utf8');
-  assert.doesNotMatch(html, /service_role|sb_secret_/i, `${file} contém marcador de credencial proibida.`);
   for (const match of html.matchAll(/(?:src|href)=["'](\/[^"'#?]+)["']/g)) {
     const relative = decodeURIComponent(match[1]).replace(/^\/+|\/+$/g, '');
     const targets = !relative
@@ -33,7 +38,7 @@ for (const file of htmlFiles) {
   }
 }
 
-console.log(`${routes.length} rotas estáticas, assets referenciados e ausência de marcadores secretos foram validados.`);
+console.log(`${routes.length} rotas estáticas e destinos locais foram encontrados; ${textualFiles.length} arquivos textuais publicados não contêm valores com os formatos proibidos verificados.`);
 
 function walk(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

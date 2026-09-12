@@ -1,5 +1,5 @@
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
+const { existsSync, mkdtempSync, readFileSync, rmSync } = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -35,14 +35,16 @@ function main(argv = process.argv.slice(2)) {
   const suppliedSource = sourceIndex >= 0 ? argv[sourceIndex + 1] : null;
   if (sourceIndex >= 0 && !suppliedSource) throw new Error('Informe um arquivo após --source.');
 
-  const temporaryDirectory = suppliedSource ? null : mkdtempSync(path.join(os.tmpdir(), 'tcdf-eas-production-'));
+  const temporaryRoot = process.env.TCDF_WEB_EXPORT_TEST_TEMP_ROOT || os.tmpdir();
+  const temporaryDirectory = suppliedSource ? null : mkdtempSync(path.join(temporaryRoot, 'tcdf-eas-production-'));
   const source = suppliedSource ? path.resolve(suppliedSource) : path.join(temporaryDirectory, 'production.env');
-  const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  const npmCli = resolveNpmCli();
+  const expoCli = process.env.TCDF_WEB_EXPORT_TEST_EXPO_CLI || require.resolve('expo/bin/cli');
 
   try {
     if (!suppliedSource) {
       console.log('Obtendo as variáveis do ambiente production do projeto Expo (sem alterar .env ou .env.local)...');
-      run(npx, ['--yes', 'eas-cli@latest', 'env:pull', '--environment', 'production', '--path', source, '--non-interactive']);
+      run(process.execPath, [npmCli, 'exec', '--yes', '--', 'eas-cli@latest', 'env:pull', '--environment', 'production', '--path', source, '--non-interactive']);
     }
 
     const pulled = parseEnvFile(readFileSync(source, 'utf8'));
@@ -52,16 +54,30 @@ function main(argv = process.argv.slice(2)) {
       if (name.startsWith('EXPO_PUBLIC_')) delete cleanEnvironment[name];
     }
     Object.assign(cleanEnvironment, selected);
+    cleanEnvironment.EXPO_NO_DOTENV = '1';
 
     console.log('Validando exclusivamente as variáveis production selecionadas (valores ocultos)...');
     run(process.execPath, [path.join(__dirname, 'validate-build-env.js')], { env: cleanEnvironment });
     console.log('Exportando a Web somente após a validação...');
-    run(npx, ['expo', 'export', '--platform', 'web', '--clear'], { env: cleanEnvironment });
+    run(process.execPath, [expoCli, 'export', '--platform', 'web', '--clear'], { env: cleanEnvironment });
     console.log('Validando arquivos e rotas da exportação estática...');
     run(process.execPath, [path.join(__dirname, 'validate-web-export.js')], { env: cleanEnvironment });
   } finally {
     if (temporaryDirectory) rmSync(temporaryDirectory, { force: true, recursive: true });
   }
+}
+
+function resolveNpmCli() {
+  const candidates = [
+    process.env.TCDF_WEB_EXPORT_TEST_NPM_CLI,
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ].filter(Boolean);
+  const npmCli = candidates.find(existsSync);
+  if (!npmCli) {
+    throw new Error('Não foi possível localizar o entrypoint JavaScript do npm. Execute por npm.cmd run export:web:production.');
+  }
+  return npmCli;
 }
 
 if (require.main === module) {
@@ -73,4 +89,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { parseEnvFile };
+module.exports = { parseEnvFile, resolveNpmCli };

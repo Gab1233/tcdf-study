@@ -7,7 +7,7 @@
 - Foram preservados `com.tcdfstudy.app`, o scheme `tcdfstudy`, o perfil Android `apk`, seu versionamento remoto e `expo.web.output: static`.
 - As migrations `00100` a `00900` permanecem intactas. **Não** executar migrations, SQL, seed ou reset neste lote; `00800` e `00900` já foram aplicadas.
 
-O EAS Hosting aceita `single`, `static` e `server`; portanto não há motivo para trocar o output `static`. A exportação gera um HTML por rota, e o Hosting serve esse output sem um rewrite genérico para `index.html`. A sessão é restaurada no cliente pelo Supabase antes que o navegador apresente o navegador de rotas; as rotas protegidas continuam guardadas. Na geração estática não há sessão pessoal e nenhuma consulta de dados pessoais é pré-renderizada.
+O EAS Hosting aceita `single`, `static` e `server`; portanto não há motivo para trocar o output `static`. A exportação gera um HTML por rota, e o Hosting serve esse output sem um rewrite genérico para `index.html`. Com configuração válida, tanto o HTML estático quanto a primeira renderização do navegador mostram o mesmo estado neutro “Restaurando sua sessão”; só depois da restauração no cliente o navegador de rotas é apresentado. As rotas protegidas continuam guardadas. Na geração estática não há sessão pessoal e nenhuma consulta de dados pessoais é pré-renderizada. Se a configuração estiver ausente, o tratamento de erro existente continua disponível em vez de aguardar uma sessão impossível.
 
 ## O que a oferta atual significa
 
@@ -17,14 +17,16 @@ Cada deployment é imutável e ganha URL HTTPS exclusiva `https://<subdominio>--
 
 ## Publicação (Windows CMD no terminal do VS Code)
 
-Abra um CMD novo na pasta do repositório. Se `git` não for encontrado e o Git veio com GitHub Desktop, ajuste **somente o terminal atual** (confirme a pasta/versionamento instalado):
+No GitHub Desktop, selecione **Current Branch → `codex/preparar-hospedagem-web-do-lote-b` → Fetch origin → Pull origin** (quando o botão estiver disponível). Depois abra o CMD integrado do VS Code **na pasta que contém `package.json`**.
+
+Se `git` não for encontrado nesse CMD e o Git veio com GitHub Desktop, descubra a instalação existente e ajuste **somente o terminal atual**:
 
 ```cmd
-set "PATH=%PATH%;%LOCALAPPDATA%\GitHubDesktop\app-3.4.20\resources\app\git\cmd"
+for /d %G in ("%LOCALAPPDATA%\GitHubDesktop\app-*") do @if exist "%~G\resources\app\git\cmd\git.exe" set "PATH=%~G\resources\app\git\cmd;%PATH%"
 git --version
 ```
 
-Não grave essa versão de exemplo no PATH permanente. Localize a pasta `app-*` efetivamente instalada pelo Explorer caso seja diferente.
+O comando procura a versão `app-*` realmente instalada; não grave um caminho versionado no PATH permanente.
 
 ### 1. Atualizar, instalar e conferir identidade
 
@@ -32,8 +34,8 @@ Após o PR ser revisado, use a branch indicada no PR (não publique a `main` ant
 
 ```cmd
 git fetch origin
-git switch codex/lote-b-web-hosting
-git pull --ff-only origin codex/lote-b-web-hosting
+git switch codex/preparar-hospedagem-web-do-lote-b
+git pull --ff-only origin codex/preparar-hospedagem-web-do-lote-b
 npm.cmd ci
 npx.cmd --yes eas-cli@latest whoami
 npx.cmd --yes eas-cli@latest project:info
@@ -50,7 +52,7 @@ npm.cmd run test:web-export
 npm.cmd run export:web:production
 ```
 
-O helper chama `eas env:pull --environment production` para um diretório temporário fora do projeto, sem tocar em `.env` ou `.env.local`. Em seguida ele remove do subprocesso todas as variáveis `EXPO_PUBLIC_*` herdadas, injeta apenas URL e publishable key recém-obtidas, reutiliza o validador, exporta e valida as rotas/assets. O temporário é apagado mesmo em erro. Os valores não são impressos.
+O helper chama o entrypoint JavaScript do npm pelo Node para executar `eas env:pull --environment production` em um diretório temporário fora do projeto, sem tocar em `.env` ou `.env.local`. Ele chama também o entrypoint JavaScript local do Expo pelo Node; assim não tenta executar um arquivo `.cmd` como binário, não concatena argumentos e preserva caminhos com espaços/códigos de saída. Em seguida remove do subprocesso todas as variáveis `EXPO_PUBLIC_*` herdadas, injeta apenas URL e publishable key recém-obtidas, define `EXPO_NO_DOTENV=1`, reutiliza o validador, exporta e valida as rotas/assets. O temporário é apagado mesmo em erro. Os valores não são impressos.
 
 Isso é deliberadamente diferente de `eas deploy --environment production`: `EXPO_PUBLIC_*` é incorporada ao JavaScript durante `expo export`, e selecionar ambiente somente no deploy não conserta um bundle já exportado. Nunca use no cliente `service_role`, `sb_secret_`, senha ou token administrativo. Não abra nem cole credenciais no chat. Os `.env*` locais continuam ignorados pelo Git.
 
@@ -109,7 +111,8 @@ Registros remotos reaparecem ao entrar na mesma conta porque usam o mesmo Supaba
 
 ## Evidência local versus pendências do usuário
 
-- Automatizável localmente: TypeScript, edital, testes de domínio/configuração, validação das páginas estáticas e exports Web/Android.
+- Automatizável localmente: TypeScript, edital, testes de domínio/configuração, presença das páginas/destinos estáticos, busca limitada por formatos proibidos nos arquivos textuais publicados e exports Web/Android. Essa busca não é uma auditoria de segurança.
 - Exportação não é publicação: gerar `dist` ou um bundle Android não prova Hosting, login nem acesso ao Supabase.
+- O CI executa o fluxo controlado do helper em Linux e em `windows-latest`; isso verifica a estratégia real de subprocessos Node no Windows sem login Expo. Não comprova a configuração particular do computador do usuário.
 - Interação real: URL/F5/404, autenticação, RLS, gravação, cronômetro, Clipboard e download exigem navegador na prévia.
 - Dependente do usuário autenticado: escolher o subdomínio, publicar a prévia, registrar URL/ID, configurar URLs no Supabase, promover e eventualmente retornar.
