@@ -75,3 +75,19 @@ Interações com Chromium e fixtures locais: formulário recolhido preserva o es
 2. Em Meu Plano, testar A/B/Todos, selecionar tópico e salvar apenas o estado de estudo: V/D fracionados devem permanecer intactos. Escolher explicitamente outra categoria deve salvar seu inteiro.
 3. Em Hoje, preencher um planejamento, recolher e reabrir; confirmar valores e seleção. Repetir no cronômetro sem bloco e nos ajustes da grade.
 4. Conferir uma data futura, 25/09 e 02/10; nenhuma realização deve surgir automaticamente. Testar os fluxos autenticados e Android real antes de publicar.
+
+## Divisão editorial da leitura do Edital
+
+A aba Edital possui uma hierarquia de leitura própria, definida em `src/domain/notice-reading-outline.ts`. O importador e o catálogo persistido continuam intactos. As referências desta visualização são editoriais; não são numeração da FCC nem novos IDs de itens de estudo. As contagens visíveis dizem explicitamente “tópicos de leitura”. Meu Plano, cronômetros, histórico, cobertura e domínio continuam usando os mesmos nós cadastrados.
+
+Foram revisadas somente seis disciplinas: Administração Pública, CASP, Administração Geral, Administração Estratégica, Comportamento Organizacional e Gestão de Pessoas. As outras oito mantêm a divisão anterior. As regras são curadas por disciplina e preservam os trechos literais, inclusive a pontuação; não existe um corte global por ponto, vírgula ou ponto e vírgula.
+
+- Administração Pública: títulos com dois pontos identificam os assuntos, descrições curtas permanecem juntas, e o bloco Gestão da Qualidade ganha 14 subdivisões. Princípios Básicos da Administração Pública é um tópico independente. O agrupamento sob Gestão da Qualidade acompanha a disposição textual, sem afirmar que todos esses assuntos sejam conceitualmente subordinados à qualidade.
+- CASP: preservados os cinco tópicos; as NBC TSP são separadas por grupos normativos, sem expandir os intervalos nem inventar seus nomes. O prefixo NBC TSP é repetido na apresentação para dar contexto aos números. O MCASP mostra as quatro partes expressamente citadas; nenhuma Parte III foi acrescentada.
+- Administração Geral e demais listas extensas: separação dos assuntos autônomos por ponto e vírgula e agrupamentos explícitos onde existe título introdutório. Pares e enumerações explicativas permanecem juntos.
+
+Cada trecho editorial referencia o(s) nó(s) real(is) de origem; não pode ser usado como StudyPlanItem. Um eventual acompanhamento individual dessas subdivisões exigirá outro ajuste, com persistência aditiva e tratamento explícito da cobertura, sem redistribuir registros antigos automaticamente.
+
+A numeração é calculada antes da busca; resultados mantêm seus títulos ancestrais. A busca ignora acentos e caixa. Cada disciplina permite abrir o texto original completo. Fonte remota cuja estrutura não corresponda às regras curadas volta à apresentação original, evitando perda de conteúdo.
+
+Validação: `npm run test:notice-reading` reconstrói o texto das 14 disciplinas a partir dos trechos, confere as divisões das seis revisadas, as oito intactas, referências normativas, origem dos trechos, busca e fallback. O teste integra `validate:edital`. Conferência manual: abrir Administração Pública e CASP em desktop e celular, buscar um subtópico, conferir numeração e abrir/recolher o texto original. Nenhuma migration ou ação no Supabase é necessária para esta divisão de leitura.
