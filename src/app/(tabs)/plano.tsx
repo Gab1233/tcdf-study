@@ -11,6 +11,7 @@ import type { DeclaredMasteryLevel, StudyPlanItem, StudyState, SyllabusNode, UUI
 import { palette } from '@/constants/design';
 import { useOfficialCatalog } from '@/hooks/use-official-catalog';
 import { useAuth } from '@/providers/auth-provider';
+import { TCEGO_PLAN_REFERENCES, TCEGO_SUBJECT_STRATEGY } from '@/domain/tcego-plan';
 
 const initialValues: StudyPlanItemValues = {
   currentStudyState: 'NOT_STARTED',
@@ -123,6 +124,15 @@ export default function StudyPlanScreen() {
 
       {!loading && selectedNode && (
         <>
+          {catalog.notice.stableKey.startsWith('official-notice:tcego:') && <>
+            <SectionTitle>Referências do planejamento</SectionTitle>
+            <Card>
+              <Text style={styles.label}>{TCEGO_PLAN_REFERENCES.version} · 19/09/2026 a 02/10/2026</Text>
+              <Text style={styles.fieldHelp}>USER_STRATEGY: referências pessoais, separadas da configuração editável e dos resultados realizados. IPE não é nota oficial, domínio ou prioridade A/B/C.</Text>
+              {TCEGO_SUBJECT_STRATEGY.map((entry) => <Text key={entry.stableKey} style={styles.strategyRow}>{entry.shortName} · {entry.group === 'GERAIS' ? 'Gerais' : 'Específicos'} · ciclo {entry.cycle} · {entry.normalMinutes} min · {entry.examQuestions} questões · V {entry.volume} · D {entry.difficulty} · IPE {entry.referenceIpe} · inéditas {entry.newQuestionsPeriod1}/{entry.newQuestionsPeriod2}</Text>)}
+              <Text style={styles.masteryNote}>Período 1: 420 inéditas de estudo + T1 separado (70) + 60 repetidas. Período 2: 480 inéditas de estudo + T2 separado (70) + 80 repetidas.</Text>
+            </Card>
+          </>}
           <SectionTitle>Disciplina</SectionTitle>
           <View style={styles.options}>
             {subjects.map((subject) => (
@@ -248,4 +258,5 @@ const styles = StyleSheet.create({
   feedbackText: { color: palette.ink, fontSize: 13, lineHeight: 19 },
   saveButton: { marginTop: 20, minHeight: 48, justifyContent: 'center' },
   disabled: { opacity: 0.55 },
+  strategyRow: { borderTopColor: palette.line, borderTopWidth: 1, color: palette.ink, fontSize: 12, lineHeight: 18, marginTop: 8, paddingTop: 8 },
 });

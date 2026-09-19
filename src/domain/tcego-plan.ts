@@ -28,18 +28,22 @@ export const TCEGO_SUBJECT_STRATEGY: readonly TcegoSubjectStrategy[] = [
 ].map(([stableKey,shortName,cycle,normalMinutes,group,examQuestions,volume,difficulty,referenceIpe,newQuestionsPeriod1,newQuestionsPeriod2]) => ({ stableKey,shortName,cycle,normalMinutes,group,examQuestions,volume,difficulty,referenceIpe,newQuestionsPeriod1,newQuestionsPeriod2 })) as readonly TcegoSubjectStrategy[];
 
 export type TcegoTransverseCategory = 'TEST' | 'CORRECTION' | 'CLOSING' | 'REPORT';
+export type TcegoDurationDefaults = Readonly<Record<string, number>>;
+export const TCEGO_INITIAL_DURATION_DEFAULTS: TcegoDurationDefaults = Object.fromEntries(TCEGO_SUBJECT_STRATEGY.map((entry)=>[entry.stableKey,entry.normalMinutes]));
+export function tcegoDurationDefaultsStorageKey(userId:string,planId:string){return`tcdf-study:${userId}:${planId}:tcego-duration-defaults-v1`;}
+export function restoreTcegoDurationDefaults(stored:string|null):TcegoDurationDefaults {const result={...TCEGO_INITIAL_DURATION_DEFAULTS};if(!stored)return result;const parsed=JSON.parse(stored) as Record<string,unknown>;for(const key of Object.keys(result)){const value=parsed[key];if(typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=1440)result[key]=value}return result;}
 export type TcegoDaySuggestion = { date: string; kind: 'REGULAR' | 'SPECIAL'; cycle: StudyCycle; subjectMinutes: Readonly<Record<string, number>>; transverse: readonly { category: TcegoTransverseCategory; minutes: number; label: string }[] };
 const special: Record<string, { subjects: number[]; transverse: TcegoDaySuggestion['transverse'] }> = {
   '2026-09-25': { subjects: [45,70,120,75,45,70,25], transverse: [{category:'TEST',minutes:165,label:'T1 · 70 novas (25 Gerais + 45 Específicos), dirigido até 24/09 · alvo 54/70'},{category:'CORRECTION',minutes:135,label:'Correção T1'},{category:'CLOSING',minutes:30,label:'Fechamento'}] },
   '2026-10-02': { subjects: [105,90,75,60,45,30,30], transverse: [{category:'TEST',minutes:165,label:'T2 · 70 novas (25 Gerais + 45 Específicos), amostra ampla · alvo 56/70'},{category:'CORRECTION',minutes:150,label:'Correção T2'},{category:'REPORT',minutes:30,label:'Relatório'}] },
 };
-export function tcegoDaySuggestion(date: string): TcegoDaySuggestion | null {
+export function tcegoDaySuggestion(date: string, durationDefaults: TcegoDurationDefaults = TCEGO_INITIAL_DURATION_DEFAULTS): TcegoDaySuggestion | null {
   if (date < '2026-09-19' || date > '2026-10-02') return null;
   const days = Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse('2026-09-19T12:00:00Z')) / 86400000);
   const cycle: StudyCycle = days % 2 === 0 ? 'A' : 'B';
   const subjects = TCEGO_SUBJECT_STRATEGY.filter((entry) => entry.cycle === cycle);
   const exception = special[date];
-  return { date, kind: exception ? 'SPECIAL' : 'REGULAR', cycle, subjectMinutes: Object.fromEntries(subjects.map((entry, index) => [entry.stableKey, exception?.subjects[index] ?? entry.normalMinutes])), transverse: exception?.transverse ?? [] };
+  return { date, kind: exception ? 'SPECIAL' : 'REGULAR', cycle, subjectMinutes: Object.fromEntries(subjects.map((entry, index) => [entry.stableKey, exception?.subjects[index] ?? durationDefaults[entry.stableKey] ?? entry.normalMinutes])), transverse: exception?.transverse ?? [] };
 }
 export const TCEGO_PLAN_REFERENCES = {
   provenance: 'USER_STRATEGY', version: 'fase-2026-09-19-a-2026-10-02-v1', examDate: '2027-01-17',

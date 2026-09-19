@@ -16,9 +16,9 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { isLoading, session } = useAuth();
-  const { catalogKey } = useContest();
+  const { catalogKey, isRestoring } = useContest();
 
-  if (isLoading) return <AuthLoadingScreen />;
+  if (isLoading || isRestoring) return <AuthLoadingScreen />;
 
   return (
     <>

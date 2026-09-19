@@ -14,11 +14,13 @@ A allow-list executável em `src/data/repositories/data-export-repository.ts` é
 
 As referências de catálogo incluem o edital usado pelos planos e apenas nós referenciados mais seus ancestrais, com IDs, stable keys, nomes, versão e proveniência. Interfaces TypeScript sem tabela persistida não criam coleções artificiais.
 
-`local_preferences` só lê as chaves conhecidas `tcdf-study:<user>:today-study-cycle` e `tcdf-study:<user>:<plan>:duration-grids`. A origem é `LOCAL_DEVICE`; as grades preservam seus valores originais em minutos. O exportador nunca enumera o armazenamento inteiro nem lê sessão, tokens ou rascunhos.
+`local_preferences` só lê as chaves conhecidas da seleção de concurso, a preferência legada de ciclo, o ciclo isolado por plano, as grades TCDF e os padrões de duração TCE-GO (`selected-contest`, `today-study-cycle`, `duration-grids` e `tcego-duration-defaults-v1`). A origem é `LOCAL_DEVICE`; as grades preservam seus valores originais em minutos. O exportador nunca enumera o armazenamento inteiro nem lê sessão, tokens ou rascunhos.
 
 ## Segurança e consistência
 
 O repository usa o cliente autenticado e RLS, filtra os planos por `user_id`, valida pertencimento, unicidade e relações. Falha de qualquer página/tabela obrigatória cancela tudo. Não há gravação no Supabase, bootstrap, `getOrCreate`, upload ou envio automático.
+
+Antes das migrations TCE-GO, apenas a ausência específica das novas colunas ativa a consulta legada: as linhas recebem `_schema_compatibility: "PRE_TCEGO_MIGRATION"` e a limitação aparece no arquivo. Falhas de rede, autorização ou RLS continuam cancelando a exportação; nunca são tratadas como schema antigo nem viram coleções vazias.
 
 Consultas sucessivas não são uma fotografia transacional atômica. Início e fim são registrados e inconsistências relacionais evidentes pedem nova tentativa; recomenda-se não editar durante a coleta. Exclusões físicas são irrecuperáveis. Uma troca de conta/logout ou geração mais recente invalida o resultado anterior antes de exibir, baixar ou compartilhar.
 

@@ -2,7 +2,7 @@
 
 ## Fonte e recorte
 
-O catálogo foi transcrito do Edital 01/2026 consolidado em 15/09/2026, Anexo II, páginas impressas 21–23, desde **Conhecimentos Gerais** até o fim de **Gestão de Pessoas**, antes do cargo B02. A cópia auditável está em `docs/TCEGO_A01_conteudo_programatico_consolidado_2026.txt`; o gerador registra o SHA-256, as linhas de origem, IDs determinísticos e stableKeys. Resultado: **2 grupos, 14 disciplinas e 199 nós**. A prova prevista é 17/01/2027; a fase pessoal termina em 02/10/2026.
+O catálogo foi transcrito do Edital 01/2026 consolidado em 15/09/2026, Anexo II, páginas impressas 21–23, desde **Conhecimentos Gerais** até o fim de **Gestão de Pessoas**, antes do cargo B02. A cópia auditável está em `docs/TCEGO_A01_conteudo_programatico_consolidado_2026.txt`; o gerador registra o SHA-256, as linhas de origem, IDs determinísticos e stableKeys. Resultado após segmentação contextual: **2 grupos, 14 disciplinas e 179 nós**. O teste recompõe o texto integral de cada disciplina, confere hashes e protege números de leis, abreviações e os contextos de Receita/Despesa; o total de nós é consequência da estrutura, não uma meta do parser. A prova prevista é 17/01/2027; a fase pessoal termina em 02/10/2026.
 
 Fonte oficial: <https://www.concursosfcc.com.br/concursos/tcego125/edital_de_abertura_versaex771_o_15_09_2026_-_consolidado_com_retificacoes__1_.pdf>
 
@@ -10,9 +10,9 @@ Fonte oficial: <https://www.concursosfcc.com.br/concursos/tcego125/edital_de_abe
 
 Aplicar, após revisão, exatamente nesta ordem:
 
-1. migrations legadas `00100` a `00900`, se ainda não constarem no ambiente;
-2. `20260919001000_tcego_a01_catalog.sql`;
-3. `20260919001100_tcego_transverse_rpc.sql`.
+1. confirmar que as migrations legadas `00100` a `00900` já constam no ambiente (não reaplicá-las);
+2. aplicar `20260919001000_tcego_a01_catalog.sql`;
+3. aplicar `20260919001100_tcego_transverse_rpc.sql`.
 
 As migrations `01000` e `01100` são aditivas: preservam catálogo/UUIDs TCDF, aceitam avaliações em meios pontos, incluem metadados FCC/CEBRASPE e de origem, modalidade de redação, categoria transversal e fazem upsert idempotente do catálogo A01. RLS e RPCs legadas não são removidas. Enquanto elas não forem aplicadas, o catálogo local permanece consultável e operações dependentes do esquema novo informam o erro do Supabase em vez de simularem sucesso.
 
@@ -40,9 +40,10 @@ As migrations `01000` e `01100` são aditivas: preservam catálogo/UUIDs TCDF, a
 # após aplicar/revisar o banco no lote seguinte
 npm ci
 npm run test:tcego
-npx expo export --platform web
-eas deploy
-eas build --platform android --profile preview
+npm run export:web:production
+npx --yes eas-cli@latest deploy # prévia; validar a URL antes de promover
+npx --yes eas-cli@latest deploy:alias --prod --id=DEPLOYMENT_VALIDADO
+npx --yes eas-cli@latest build --platform android --profile apk
 ```
 
-Os comandos de deploy/build acima são somente roteiro: não foram executados neste lote.
+Os comandos de deploy/build acima são somente roteiro: não foram executados neste lote. Exports locais validam empacotamento, não equivalem a teste em dispositivo. A aplicação das migrations e a publicação permanecem pendentes para o lote posterior aprovado.

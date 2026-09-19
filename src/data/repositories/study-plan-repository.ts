@@ -10,6 +10,7 @@ import type {
 } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
 import { buildCanonicalSubjectBootstrapItems, CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY } from '@/domain/study-cycle';
+import { TCEGO_SUBJECT_STRATEGY } from '@/domain/tcego-plan';
 import { RepositoryError } from './catalog-repository';
 
 export type StudyPlanItemValues = Pick<
@@ -139,6 +140,7 @@ async function bootstrapCanonicalSubjects(plan: StudyPlan, existingItems: readon
     existingItems,
     subjectRows.map((row) => ({ id: row.id as UUID, kind: row.kind as SyllabusNode['kind'], stableKey: row.stable_key as string })),
     new Date().toISOString(),
+    Object.fromEntries(TCEGO_SUBJECT_STRATEGY.map((subject) => [subject.stableKey, { difficulty: subject.difficulty, volume: subject.volume }])),
   );
   if (missing.length === 0) return false;
   const rows = missing.map((item) => ({

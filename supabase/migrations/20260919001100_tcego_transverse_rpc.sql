@@ -18,6 +18,21 @@ begin
 end $$;
 grant execute on function public.save_transverse_study_session(uuid,uuid,uuid,date,integer,text,text) to authenticated;
 
+create or replace function public.create_planned_transverse_block(p_block_id uuid,p_operation_id uuid,p_study_plan_id uuid,p_study_date date,p_duration_seconds integer,p_category text)
+returns public.planned_study_blocks language plpgsql security invoker set search_path='' as $$
+declare result public.planned_study_blocks;
+begin
+ if p_category not in ('TEST','CORRECTION','CLOSING','REPORT') then raise exception 'Categoria transversal inválida.' using errcode='22023';end if;
+ select * into result from public.planned_study_blocks where study_plan_id=p_study_plan_id and creation_operation_id=p_operation_id;
+ if found then return result;end if;
+ insert into public.planned_study_blocks(id,study_plan_id,planned_study_date,planned_duration_seconds,status,creation_operation_id,transverse_category,provenance_kind,provenance_source_field,provenance_methodology_version)
+ values(p_block_id,p_study_plan_id,p_study_date,p_duration_seconds,'PLANNED',p_operation_id,p_category,'USER_STRATEGY','explicit_transverse_planning','tcego-phase-v1') returning * into result;
+ return result;
+exception when unique_violation then
+ select * into result from public.planned_study_blocks where study_plan_id=p_study_plan_id and creation_operation_id=p_operation_id;if found then return result;end if;raise;
+end $$;
+grant execute on function public.create_planned_transverse_block(uuid,uuid,uuid,date,integer,text) to authenticated;
+
 -- Nova assinatura; a RPC antiga permanece intacta para APKs instalados.
 create or replace function public.save_question_batch_v2(
   p_id uuid,p_study_plan_id uuid,p_study_plan_item_id uuid,p_study_date date,p_source_label text,
@@ -28,6 +43,10 @@ create or replace function public.save_question_batch_v2(
 declare result public.question_batches;
 begin
   if p_source_kind not in ('REFERENCE_MATERIAL','AI_GENERATED','UNKNOWN') then raise exception 'Origem inválida.' using errcode='22023'; end if;
+  if p_expected_updated_at is null then
+    select * into result from public.question_batches where study_plan_id=p_study_plan_id and creation_operation_id=p_creation_operation_id;
+    if found then return result;end if;
+  end if;
   select * into result from public.save_question_batch(p_id,p_study_plan_id,p_study_plan_item_id,p_study_date,p_source_label,p_total_count,p_correct_count,p_wrong_count,p_blank_count,p_first_seen_count,p_repeated_count,p_creation_operation_id,p_error_counts,p_expected_updated_at);
   update public.question_batches set source_kind=p_source_kind,origin_kind=case when p_source_kind='AI_GENERATED' then 'AI_GENERATED' else 'PRACTICE' end where id=result.id returning * into result;
   return result;

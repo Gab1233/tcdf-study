@@ -91,8 +91,8 @@ export function countStudyFronts(items: readonly StudyPlanItem[], nodes: readonl
   return subjectIds.size;
 }
 
-export function todayStudyCyclePreferenceKey(userId: string) {
-  return `tcdf-study:${userId}:today-study-cycle`;
+export function todayStudyCyclePreferenceKey(userId: string, planId?: string) {
+  return planId ? `tcdf-study:${userId}:${planId}:today-study-cycle` : `tcdf-study:${userId}:today-study-cycle`;
 }
 
 export function isTodayStudyCycleFilter(value: string | null): value is TodayStudyCycleFilter {
@@ -108,6 +108,7 @@ export function buildCanonicalSubjectBootstrapItems(
   existingItems: readonly Pick<StudyPlanItem, 'syllabusNodeId'>[],
   nodes: readonly Pick<SyllabusNode, 'id' | 'kind' | 'stableKey'>[],
   recordedAt: ISOInstant,
+  initialStrategy: Readonly<Record<string, { difficulty: number; volume: number }>> = {},
 ): CanonicalSubjectBootstrapItem[] {
   const existingNodeIds = new Set(existingItems.map((item) => item.syllabusNodeId));
   const canonicalKeys = new Set(Object.keys(CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY));
@@ -117,8 +118,8 @@ export function buildCanonicalSubjectBootstrapItems(
       studyPlanId,
       officialNoticeId,
       syllabusNodeId: node.id,
-      difficulty: null,
-      volume: null,
+      difficulty: initialStrategy[node.stableKey]?.difficulty ?? null,
+      volume: initialStrategy[node.stableKey]?.volume ?? null,
       topicPriority: null,
       studyCycle: null,
       currentStudyState: 'NOT_STARTED',

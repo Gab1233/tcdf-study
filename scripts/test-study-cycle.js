@@ -89,5 +89,7 @@ assert.deepEqual(filterPlanItemsForStudyCycle(choices, nodes, 'A').map(({ id }) 
 assert.deepEqual(filterPlanItemsForStudyCycle(choices, nodes, 'B').map(({ id }) => id), [canonicalB.id]);
 assert.deepEqual(filterPlanItemsForStudyCycle(choices, nodes, 'ALL').map(({ id }) => id), [canonicalA.id, canonicalB.id, unresolved.id]);
 assert.notEqual(todayStudyCyclePreferenceKey('account-one'), todayStudyCyclePreferenceKey('account-two'));
+assert.notEqual(todayStudyCyclePreferenceKey('account-one','plan-tcdf'), todayStudyCyclePreferenceKey('account-one','plan-tcego'));
+assert.notEqual(todayStudyCyclePreferenceKey('account-one'), todayStudyCyclePreferenceKey('account-one','plan-tcdf'));
 
 console.log('Study-cycle domain tests passed.');

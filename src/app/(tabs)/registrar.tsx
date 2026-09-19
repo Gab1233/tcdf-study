@@ -55,6 +55,7 @@ export default function RegisterScreen() {
   const [linkedBlockId, setLinkedBlockId] = useState<UUID | null>(null);
   const [loadedLinkId, setLoadedLinkId] = useState<string | null>(null);
   const [transverse, setTransverse] = useState<{date:string;minutes:string;category:'TEST'|'CORRECTION'|'CLOSING'|'REPORT';note:string}>({ date: todayInFortaleza(), minutes: '', category: 'TEST', note: '' });
+  const [transverseOperationId,setTransverseOperationId]=useState<UUID>(()=>createUuid());
   const isTcego = catalog.notice.stableKey.startsWith('official-notice:tcego:');
 
   const nodesById = useMemo(() => new Map(catalog.nodes.map((node) => [node.id, node])), [catalog.nodes]);
@@ -89,7 +90,7 @@ export default function RegisterScreen() {
     void getPlannedBlock(plannedBlockId as UUID).then((block) => {
       setLinkedBlockId(block.id);
       setLoadedLinkId(plannedBlockId);
-      setForm((current) => ({ ...current, date: block.plannedStudyDate, plannedMinutes: String(Math.round(block.plannedDurationSeconds / 60)), studyPlanItemId: block.studyPlanItemId }));
+      setForm((current) => ({ ...current, date: block.plannedStudyDate, plannedMinutes: String(Math.round(block.plannedDurationSeconds / 60)), studyPlanItemId: block.studyPlanItemId ?? '' }));
       const item = items.find((candidate) => candidate.id === block.studyPlanItemId);
       const node = item ? nodesById.get(item.syllabusNodeId) : null;
       if (node) setSelectedSubjectId(subjectOf(node, nodesById)?.id ?? '');
@@ -154,8 +155,9 @@ export default function RegisterScreen() {
   }
 
   async function saveTransverse() {
+    if(saving)return;
     const minutes=parseMinutes(transverse.minutes);if(!plan)return setError('Configure o plano TCE-GO antes de registrar.');if(!validDate(transverse.date)||!minutes)return setError('Informe data válida e duração entre 1 e 1.440 minutos.');
-    const id=createUuid();setSaving(true);setError(null);try{await saveTransverseStudySession({sessionId:id,operationId:id,studyPlanId:plan.id,studyDate:transverse.date,actualDurationSeconds:minutes*60,category:transverse.category,note:transverse.note});setTransverse({date:todayInFortaleza(),minutes:'',category:'TEST',note:''});setConfirmation('Atividade transversal realizada foi salva sem disciplina artificial.');await load()}catch(caught){setError(caught instanceof Error?caught.message:'Não foi possível salvar.')}finally{setSaving(false)}
+    setSaving(true);setError(null);try{await saveTransverseStudySession({sessionId:transverseOperationId,operationId:transverseOperationId,studyPlanId:plan.id,studyDate:transverse.date,actualDurationSeconds:minutes*60,category:transverse.category,note:transverse.note});setTransverseOperationId(createUuid());setTransverse({date:todayInFortaleza(),minutes:'',category:'TEST',note:''});setConfirmation('Atividade transversal realizada foi salva sem disciplina artificial.');await load()}catch(caught){setError(caught instanceof Error?caught.message:'Não foi possível salvar.')}finally{setSaving(false)}
   }
 
   return <AppScreen title="Registrar" subtitle="Registre uma sessão de estudo" statusMessage="Sessões pessoais protegidas pela sua conta">

@@ -11,27 +11,37 @@ type ContestContextValue = {
   catalog: OfficialCatalog;
   catalogKey: CatalogKey;
   error: string | null;
+  isRestoring: boolean;
   isSwitching: boolean;
   selectCatalog: (key: CatalogKey) => Promise<boolean>;
 };
 
 const ContestContext = createContext<ContestContextValue | null>(null);
-const storageKey = (userId: string | undefined) => `tcdf-study:${userId ?? 'guest'}:selected-contest`;
+export const contestSelectionStorageKey = (userId: string | undefined) => `tcdf-study:${userId ?? 'guest'}:selected-contest`;
 
 export function ContestProvider({ children }: PropsWithChildren) {
   const { user } = useAuth();
   const [catalogKey, setCatalogKey] = useState<CatalogKey>('TCDF_ANALYST_V2');
   const [error, setError] = useState<string | null>(null);
   const [isSwitching, setIsSwitching] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(true);
   const accountGeneration = useRef(0);
   const switchGeneration = useRef(0);
 
   useEffect(() => {
     const generation = ++accountGeneration.current;
+    setIsRestoring(true);
+    setError(null);
     switchGeneration.current += 1;
-    void AsyncStorage.getItem(storageKey(user?.id)).then((stored) => {
+    void AsyncStorage.getItem(contestSelectionStorageKey(user?.id)).then((stored) => {
       if (generation !== accountGeneration.current) return;
       setCatalogKey(stored === 'TCEGO_A01_2026' ? stored : 'TCDF_ANALYST_V2');
+    }).catch((caught) => {
+      if (generation !== accountGeneration.current) return;
+      setCatalogKey('TCDF_ANALYST_V2');
+      setError(caught instanceof Error ? caught.message : 'Não foi possível restaurar o concurso selecionado.');
+    }).finally(() => {
+      if (generation === accountGeneration.current) setIsRestoring(false);
     });
   }, [user?.id]);
 
@@ -50,7 +60,7 @@ export function ContestProvider({ children }: PropsWithChildren) {
           return false;
         }
       }
-      await AsyncStorage.setItem(storageKey(user?.id), next);
+      await AsyncStorage.setItem(contestSelectionStorageKey(user?.id), next);
       if (generation !== accountGeneration.current || switchRequest !== switchGeneration.current) return false;
       setCatalogKey(next);
       return true;
@@ -62,7 +72,7 @@ export function ContestProvider({ children }: PropsWithChildren) {
     }
   }, [catalogKey, user]);
 
-  const value = useMemo(() => ({ catalog: localCatalogs[catalogKey], catalogKey, error, isSwitching, selectCatalog }), [catalogKey, error, isSwitching, selectCatalog]);
+  const value = useMemo(() => ({ catalog: localCatalogs[catalogKey], catalogKey, error, isRestoring, isSwitching, selectCatalog }), [catalogKey, error, isRestoring, isSwitching, selectCatalog]);
   return <ContestContext.Provider value={value}>{children}</ContestContext.Provider>;
 }
 
