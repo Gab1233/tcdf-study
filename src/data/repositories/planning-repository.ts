@@ -8,6 +8,7 @@ export type PlannedBlockRecord = PlannedStudyBlock & {
   rescheduledFromBlockId: UUID | null;
   studyPlanItemId: UUID | null;
   transverseCategory: 'TEST'|'CORRECTION'|'CLOSING'|'REPORT'|null;
+  actualDurationSeconds: number;
   updatedAt: string;
 };
 
@@ -37,7 +38,7 @@ export async function getDailyPlanning(studyPlanId: UUID, studyDate: string): Pr
 
 export async function getPlannedBlock(id: UUID): Promise<PlannedBlockRecord> {
   const client = requireClient();
-  const { data, error } = await client.from('planned_study_blocks').select('*, planned_study_block_items(study_plan_item_id)').eq('id', id).single();
+  const { data, error } = await client.from('planned_study_blocks').select('*, planned_study_block_items(study_plan_item_id), study_sessions(actual_duration_seconds)').eq('id', id).single();
   const item = data ? firstRelation(data.planned_study_block_items) : null;
   if (error || !data || (!item && !data.transverse_category)) throw new RepositoryError('O bloco planejado não está mais disponível.');
   return mapBlock(data, item?.study_plan_item_id as UUID | undefined);
@@ -89,6 +90,7 @@ function mapBlock(row: Record<string, unknown>, studyPlanItemId?: UUID): Planned
     updatedAt: row.updated_at as string, rescheduledFromBlockId: row.rescheduled_from_block_id as UUID | null,
     studyPlanItemId: studyPlanItemId ?? null,
     transverseCategory: (row.transverse_category as PlannedBlockRecord['transverseCategory']) ?? null,
+    actualDurationSeconds: Array.isArray(row.study_sessions) ? row.study_sessions.reduce((sum:number,session:any)=>sum+Number(session.actual_duration_seconds??0),0) : 0,
   };
 }
 function firstRelation(value: unknown): Record<string, unknown> | null { if (Array.isArray(value)) return value[0] as Record<string, unknown> | undefined ?? null; return value && typeof value === 'object' ? value as Record<string, unknown> : null; }

@@ -1,49 +1,53 @@
-# Lote A — TCE-GO A01
+# Substituir a preparação TCDF pelo TCE-GO
 
-## Fonte e recorte
+## Produto e fonte
 
-O catálogo foi transcrito do Edital 01/2026 consolidado em 15/09/2026, Anexo II, páginas impressas 21–23, desde **Conhecimentos Gerais** até o fim de **Gestão de Pessoas**, antes do cargo B02. A cópia auditável está em `docs/TCEGO_A01_conteudo_programatico_consolidado_2026.txt`; o gerador registra o SHA-256, as linhas de origem, IDs determinísticos e stableKeys. Resultado após segmentação contextual: **2 grupos, 14 disciplinas e 179 nós**. O teste recompõe o texto integral de cada disciplina, confere hashes e protege números de leis, abreviações e os contextos de Receita/Despesa; o total de nós é consequência da estrutura, não uma meta do parser. A prova prevista é 17/01/2027; a fase pessoal termina em 02/10/2026.
+O produto visível é exclusivamente **TCE-GO Study**, para Técnico de Controle Externo — Técnico Administrativo (A01), FCC. Os identificadores técnicos do aplicativo instalado (`tcdf-study`, `tcdfstudy`, `com.tcdfstudy.app`, projeto Expo/Supabase e hospedagem) permanecem inalterados.
 
-Fonte oficial: <https://www.concursosfcc.com.br/concursos/tcego125/edital_de_abertura_versaex771_o_15_09_2026_-_consolidado_com_retificacoes__1_.pdf>
+O catálogo foi transcrito do Edital 01/2026 consolidado em 15/09/2026, Anexo II, páginas impressas 21–23, desde Conhecimentos Gerais até o fim de Gestão de Pessoas, antes do cargo B02. A cópia auditável está em `docs/TCEGO_A01_conteudo_programatico_consolidado_2026.txt`; o gerador preserva o texto, SHA-256, linhas de origem, IDs e stableKeys determinísticos. A estrutura atual resulta em 2 grupos, 14 disciplinas e 172 nós; a contagem é consequência da segmentação contextual, não uma meta.
 
-## Banco preparado (não aplicado)
+Fonte: <https://www.concursosfcc.com.br/concursos/tcego125/edital_de_abertura_versaex771_o_15_09_2026_-_consolidado_com_retificacoes__1_.pdf>
 
-Aplicar, após revisão, exatamente nesta ordem:
+## Banco preparado, não aplicado
 
-1. confirmar que as migrations legadas `00100` a `00900` já constam no ambiente (não reaplicá-las);
+Migrations `00100`–`00900` são histórico já aplicado e não devem ser modificadas ou reaplicadas. Após revisão:
+
+1. confirmar `00100`–`00900` no histórico do ambiente;
 2. aplicar `20260919001000_tcego_a01_catalog.sql`;
-3. aplicar `20260919001100_tcego_transverse_rpc.sql`.
+3. aplicar `20260919001100_tcego_transverse_rpc.sql`;
+4. validar as RPCs autenticadas e RLS antes da publicação.
 
-As migrations `01000` e `01100` são aditivas: preservam catálogo/UUIDs TCDF, aceitam avaliações em meios pontos, incluem metadados FCC/CEBRASPE e de origem, modalidade de redação, categoria transversal e fazem upsert idempotente do catálogo A01. RLS e RPCs legadas não são removidas. Enquanto elas não forem aplicadas, o catálogo local permanece consultável e operações dependentes do esquema novo informam o erro do Supabase em vez de simularem sucesso.
+`01000` usa a chave única real `syllabus_nodes.stable_key`; `reviewed_by` permanece nulo. `01100` contém planejamento/realização transversal, origem atômica de baterias e escopo declarado de simulados. Nada foi aplicado remotamente neste lote.
 
-## Regras do plano
+Não é necessária limpeza para o funcionamento: o app e a exportação filtram exclusivamente o plano TCE-GO e não mostram dados TCDF. Caso o proprietário decida apagar legado posteriormente, isso deve ser objeto de script separado, transacional e parametrizado por conta — não faz parte desta entrega.
 
-- A seleção de concurso é por conta e compartilhada pelo navegador do app. A árvore de navegação é remontada na troca, cancelando leituras antigas; a troca é recusada quando há cronômetro comum ou discursivo ativo no plano atual.
-- O bootstrap persiste somente os SUBJECTs ausentes. Ciclo explícito começa `null`; resolução: item, ancestral, disciplina canônica, `null`.
-- A grade é sugestão, não execução. 19/09–02/10 alterna A/B pela data civil; 25/09 e 02/10 substituem a grade. São 10.245 min disciplinares + 675 min transversais = 182 h. Não há Redação automática.
-- Tempo realizado tem como fonte canônica `study_sessions.actual_duration_seconds`/alocações. Duração de simulado é metadado e não deve ser somada novamente como sessão.
-- Referências de IPE, cotas e desempenho têm proveniência `USER_STRATEGY`; não são exigências oficiais nem domínio.
-- FCC usa acertos e percentual bruto (brancos no denominador); TCDF continua CEBRASPE acerto menos erro. Percentuais só são calculados depois de somar as contagens.
+## Regras verificáveis
 
-## Roteiro manual após aplicação da migration
+- Bootstrap idempotente: apenas 14 SUBJECTs ausentes, 7 A/7 B, `NOT_STARTED`, domínio não avaliado, V/D `USER_STRATEGY`; edições existentes não são sobrescritas.
+- 19/09–02/10 alterna por data civil. 25/09 e 02/10 substituem a grade normal. Total: 10.245 min disciplinares + 675 min transversais = 182h.
+- Blocos transversais têm categoria, orçamento/distribuído/restante e vínculo opcional na realização. Sessões/alocações são a fonte canônica de tempo; duração informativa do simulado não é somada.
+- FCC usa acertos, percentual total e acurácia entre respondidas. Simulados são Gerais/Específicos e guardam escopo declarado independentemente do título.
+- Redação é dissertativo-argumentativa. Na fase até 02/10 a sugestão é zero e qualquer prática é explícita; após 06/10 a modalidade está disponível sem carga ou frequência inventada.
 
-1. Entrar, alternar TCE-GO/TCDF e confirmar que dados e catálogo mudam sem cruzar históricos.
-2. Abrir TCE-GO pela primeira vez e confirmar 14 disciplinas, 7 A e 7 B; editar uma delas e recarregar para confirmar preservação.
-3. Iniciar um cronômetro e tentar trocar: a troca deve ser recusada; finalize e repita.
-4. Conferir 19/09, 25/09, 30/09, 01/10 e 02/10; dias especiais totalizam 780 min sem grade duplicada.
-5. Registrar 15 acertos, 4 erros e 1 branco: TCE-GO deve representar 75% total e 78,95% respondidas, sem “11 líquidos”; TCDF mantém 11 líquidos.
-6. Exportar e verificar os dois `official_notice_id`, políticas de pontuação, estrutura dos simulados e categorias transversais.
+## Roteiro manual após as migrations
 
-## Publicação posterior (fora deste lote)
+1. Entrar com duas contas e confirmar que cada uma abre somente seu plano TCE-GO e mantém configurações próprias.
+2. Confirmar 14 disciplinas, 7 A/7 B; editar V/D e duração, recarregar e confirmar preservação.
+3. Em 25/09, planejar TEST 100 min e depois 65 min; conferir distribuído 165/restante zero.
+4. Registrar 60 min vinculados e depois 105 min: o bloco deve passar de parcial para concluído. Excluir a segunda realização deve voltar a parcial.
+5. Registrar 15 acertos, 4 erros e 1 branco: 75% total e aproximadamente 78,95% entre respondidas.
+6. Criar simulados com título livre e escopos T1/T2/outro; diagnóstico deve usar o escopo declarado, nunca o prefixo do título.
+7. Exercitar Redação planejada e sem bloco, pausa/retomada/finalização e registro pendente.
+8. Exportar e confirmar escopo `TCEGO_A01_2026`, atividades transversais, referências e preferências do plano.
+
+## Distribuição posterior — fora deste lote
 
 ```bash
-# após aplicar/revisar o banco no lote seguinte
 npm ci
-npm run test:tcego
 npm run export:web:production
-npx --yes eas-cli@latest deploy # prévia; validar a URL antes de promover
+npx --yes eas-cli@latest deploy # preview; validar URL e comportamento
 npx --yes eas-cli@latest deploy:alias --prod --id=DEPLOYMENT_VALIDADO
 npx --yes eas-cli@latest build --platform android --profile apk
 ```
 
-Os comandos de deploy/build acima são somente roteiro: não foram executados neste lote. Exports locais validam empacotamento, não equivalem a teste em dispositivo. A aplicação das migrations e a publicação permanecem pendentes para o lote posterior aprovado.
+Exports locais validam empacotamento, não equivalem a teste em dispositivo. Nenhum deploy ou build remoto foi executado nesta entrega.

@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { durationGridStorageKey } from '@/domain/study-schedule';
 import { todayStudyCyclePreferenceKey } from '@/domain/study-cycle';
 import { TCEGO_PLAN_REFERENCES, TCEGO_SUBJECT_STRATEGY, tcegoDurationDefaultsStorageKey } from '@/domain/tcego-plan';
-import { contestSelectionStorageKey } from '@/providers/contest-provider';
 import { supabase } from '@/lib/supabase';
 
 import { readAllPages } from './pagination';
@@ -44,7 +43,7 @@ export const EXPORT_SPECIFICATIONS: Record<string, Specification> = {
   question_batches: { fields: 'id,study_plan_id,study_plan_item_id,study_session_id,study_date,time_zone,source_label,source_kind,total_count,correct_count,wrong_count,blank_count,first_seen_count,repeated_count,origin_kind,status,scoring_policy_code,scoring_policy_version,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', legacyFields: 'id,study_plan_id,study_plan_item_id,study_session_id,study_date,time_zone,source_label,total_count,correct_count,wrong_count,blank_count,first_seen_count,repeated_count,origin_kind,status,scoring_policy_code,scoring_policy_version,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
   question_batch_error_counts: { fields: 'question_batch_id,error_code,error_count,note,updated_at', order: ['question_batch_id', 'error_code'], parent: 'question_batches', foreignKey: 'question_batch_id' },
   reviews: { fields: 'id,study_plan_id,study_plan_item_id,source_study_session_id,source_question_batch_id,rescheduled_from_review_id,scheduled_date,time_zone,status,review_method,result_kind,note,creation_operation_id,created_at,updated_at,completed_at_utc,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
-  mock_exams: { fields: 'id,study_plan_id,exam_date,time_zone,mode,title,source_label,duration_seconds,p1_total,p1_correct,p1_wrong,p1_blank,p2_total,p2_correct,p2_wrong,p2_blank,p3_total,p3_correct,p3_wrong,p3_blank,scoring_policy_code,exam_structure_code,note,status,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', legacyFields: 'id,study_plan_id,exam_date,time_zone,mode,title,source_label,duration_seconds,p1_total,p1_correct,p1_wrong,p1_blank,p2_total,p2_correct,p2_wrong,p2_blank,p3_total,p3_correct,p3_wrong,p3_blank,note,status,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
+  mock_exams: { fields: 'id,study_plan_id,exam_date,time_zone,mode,title,source_label,duration_seconds,p1_total,p1_correct,p1_wrong,p1_blank,p2_total,p2_correct,p2_wrong,p2_blank,p3_total,p3_correct,p3_wrong,p3_blank,scoring_policy_code,exam_structure_code,scope_code,note,status,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', legacyFields: 'id,study_plan_id,exam_date,time_zone,mode,title,source_label,duration_seconds,p1_total,p1_correct,p1_wrong,p1_blank,p2_total,p2_correct,p2_wrong,p2_blank,p3_total,p3_correct,p3_wrong,p3_blank,note,status,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
   essay_practices: { fields: 'id,study_plan_id,study_plan_item_id,practice_date,time_zone,practice_kind,theme,prompt,source_label,duration_seconds,line_count,score_value,score_max,correction_source_label,note,status,creation_operation_id,created_at,updated_at,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
   planned_essay_activities: { fields: 'id,study_plan_id,practice_kind,planned_date,planned_duration_seconds,status,creation_operation_id,observed_date,observed_duration_seconds,practice_id,started_at_utc,ended_at_utc,created_at,updated_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
   planned_essay_timer_segments: { fields: 'id,activity_id,started_at_utc,ended_at_utc,created_at', order: ['id'], parent: 'planned_essay_activities', foreignKey: 'activity_id' },
@@ -57,7 +56,7 @@ export const EXPORT_SPECIFICATIONS: Record<string, Specification> = {
 export type DataExport = {
   format_version: string; app_identifier: string; app_version: string;
   export_started_at: string; export_completed_at: string; time_zone: string;
-  scope: { account_id: string; plans: 'ALL_OWNED_INCLUDING_ARCHIVED' };
+  scope: { account_id: string; contest: 'TCEGO_A01_2026'; plans: 'TCEGO_OWNED_INCLUDING_ARCHIVED' };
   counts_by_type: Record<string, number>; records: ExportRecords;
   catalog_references: { official_notices: Row[]; syllabus_nodes: Row[] };
   limitations: string[];
@@ -70,7 +69,7 @@ export async function exportPersonalData(userId: string, appVersion: string, now
   const started = now().toISOString();
   const records: ExportRecords = {};
   for (const [table, spec] of Object.entries(EXPORT_SPECIFICATIONS)) {
-    if (table === 'study_plans') records[table] = await read(reader, table, spec, ['user_id', userId]);
+    if (table === 'study_plans') records[table] = (await read(reader, table, spec, ['user_id', userId])).filter((plan)=>plan.stable_key==='study-plan:official-notice:tcego:a01:edital-01-2026');
     else {
       const parents = records[spec.parent!];
       const sourceKey = spec.sourceKey ?? 'id';
@@ -88,7 +87,7 @@ export async function exportPersonalData(userId: string, appVersion: string, now
     format_version: EXPORT_FORMAT_VERSION, app_identifier: EXPORT_APP_IDENTIFIER, app_version: appVersion,
     export_started_at: started, export_completed_at: now().toISOString(),
     time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    scope: { account_id: userId, plans: 'ALL_OWNED_INCLUDING_ARCHIVED' },
+    scope: { account_id: userId, contest: 'TCEGO_A01_2026', plans: 'TCEGO_OWNED_INCLUDING_ARCHIVED' },
     counts_by_type: Object.fromEntries(Object.entries(records).map(([key, rows]) => [key, rows.length])), records,
     catalog_references: catalog,
     limitations: [
@@ -190,7 +189,7 @@ async function readCatalog(reader: ExportPageReader, records: ExportRecords) {
 }
 
 async function readAllowedLocalPreferences(userId: string, plans: Row[]) {
-  const keys = [contestSelectionStorageKey(userId), todayStudyCyclePreferenceKey(userId), ...plans.flatMap((plan) => [todayStudyCyclePreferenceKey(userId, String(plan.id)), durationGridStorageKey(userId, String(plan.id)), tcegoDurationDefaultsStorageKey(userId, String(plan.id))])];
+  const keys = plans.flatMap((plan) => [todayStudyCyclePreferenceKey(userId, String(plan.id)), durationGridStorageKey(userId, String(plan.id)), tcegoDurationDefaultsStorageKey(userId, String(plan.id))]);
   const entries: { key: string; value: unknown }[] = [];
   for (const key of keys) { const raw = await AsyncStorage.getItem(key); if (raw !== null) { try { entries.push({ key, value: JSON.parse(raw) }); } catch { entries.push({ key, value: raw }); } } }
   return entries;

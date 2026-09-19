@@ -6,7 +6,7 @@ O formato `1.1.0` é UTF-8, `application/json` e usa a versão real do aplicativ
 
 Datas técnicas terminadas em `_at`/`_utc` são preservadas como ISO UTC retornado pelo banco. Datas civis e `time_zone` são preservados separadamente. Campos persistidos de duração do banco têm unidade **segundos**; valores das grades em `local_preferences` permanecem em **minutos**. Valores `null`, IDs reais, stable keys, estados, proveniência e vínculos não são sintetizados nem normalizados para zero. `declared_mastery_level` preserva o domínio declarado (inclusive `4` e `null`) sem convertê-lo em medição observada.
 
-`counts_by_type` deve ser igual ao tamanho da coleção correspondente em `records`. A coleta inclui todos os planos da conta, inclusive arquivados, e todo o histórico ainda persistido. As consultas são paginadas, têm ordenação pela chave real e filtros `in(...)` particionados.
+`counts_by_type` deve ser igual ao tamanho da coleção correspondente em `records`. A coleta inclui todos os planos TCE-GO da conta, inclusive arquivados, e todo o histórico ainda persistido. As consultas são paginadas, têm ordenação pela chave real e filtros `in(...)` particionados.
 
 ## Entidades e campos
 
@@ -38,7 +38,7 @@ Este arquivo contém seus registros. A restauração automática ainda não est�
   "export_started_at": "2026-09-11T12:00:00.000Z",
   "export_completed_at": "2026-09-11T12:00:01.000Z",
   "time_zone": "America/Fortaleza",
-  "scope": { "account_id": "00000000-0000-4000-8000-000000000001", "plans": "ALL_OWNED_INCLUDING_ARCHIVED" },
+  "scope": { "account_id": "00000000-0000-4000-8000-000000000001", "contest": "TCEGO_A01_2026", "plans": "TCEGO_OWNED_INCLUDING_ARCHIVED" },
   "counts_by_type": { "study_plans": 1 },
   "records": { "study_plans": [{ "id": "00000000-0000-4000-8000-000000000002", "status": "ARCHIVED", "starts_on": null }] },
   "catalog_references": { "official_notices": [], "syllabus_nodes": [] },

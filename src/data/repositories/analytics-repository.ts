@@ -46,7 +46,7 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange, resol
   if (planError) throw new RepositoryError('Não foi possível localizar o plano atual.');
   if (!plan) return null;
   const planId = plan.id as string;
-  const scoringPolicy = scoringPolicyForNotice(resolvedPlan?.notice_stable_key ?? 'official-notice:tcdf:analista:v2');
+  const scoringPolicy = scoringPolicyForNotice(resolvedPlan?.notice_stable_key ?? 'official-notice:tcego:a01:edital-01-2026');
 
   let items:Row[],nodes:Row[],blocks:Row[],batches:Row[],reviewRows:Row[],exams:Row[],essays:Row[],goalData:Row[],essayActivities:Row[];
   try {[items,nodes,blocks,batches,reviewRows,exams,essays,goalData]=await Promise.all([

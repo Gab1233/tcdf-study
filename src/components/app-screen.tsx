@@ -1,7 +1,6 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
   ScrollView,
-  Pressable,
   StyleProp,
   StyleSheet,
   Text,
@@ -11,7 +10,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { demoNotice, palette } from '@/constants/design';
-import { useContest } from '@/providers/contest-provider';
 
 type AppScreenProps = PropsWithChildren<{
   title: string;
@@ -21,7 +19,6 @@ type AppScreenProps = PropsWithChildren<{
 }>;
 
 export function AppScreen({ title, subtitle, action, statusMessage = demoNotice, children }: AppScreenProps) {
-  const { catalogKey, error: contestError, isSwitching, selectCatalog } = useContest();
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <ScrollView
@@ -30,7 +27,7 @@ export function AppScreen({ title, subtitle, action, statusMessage = demoNotice,
         <View style={styles.content}>
           <View style={styles.header}>
             <View style={styles.heading}>
-              <Text style={styles.brand}>TCDF STUDY</Text>
+              <Text style={styles.brand}>TCE-GO STUDY</Text>
               <Text accessibilityRole="header" style={styles.title}>
                 {title}
               </Text>
@@ -38,11 +35,6 @@ export function AppScreen({ title, subtitle, action, statusMessage = demoNotice,
             </View>
             {action}
           </View>
-          <View accessibilityRole="radiogroup" style={styles.contestSelector}>
-            <Pressable accessibilityRole="radio" accessibilityState={{ checked: catalogKey === 'TCEGO_A01_2026' }} disabled={isSwitching} onPress={() => void selectCatalog('TCEGO_A01_2026')} style={[styles.contestOption, catalogKey === 'TCEGO_A01_2026' && styles.contestOptionSelected]}><Text style={styles.contestText}>TCE-GO · A01</Text></Pressable>
-            <Pressable accessibilityRole="radio" accessibilityState={{ checked: catalogKey === 'TCDF_ANALYST_V2' }} disabled={isSwitching} onPress={() => void selectCatalog('TCDF_ANALYST_V2')} style={[styles.contestOption, catalogKey === 'TCDF_ANALYST_V2' && styles.contestOptionSelected]}><Text style={styles.contestText}>TCDF · Analista</Text></Pressable>
-          </View>
-          {contestError && <Text accessibilityRole="alert" style={styles.contestError}>{contestError}</Text>}
           <StatusBadge message={statusMessage} />
           {children}
         </View>

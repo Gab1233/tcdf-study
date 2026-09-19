@@ -15,7 +15,7 @@ const blankErrors=()=>Object.fromEntries(codes.map(code=>[code,''])) as Record<D
 const freshForm=():Form=>({date:today(),itemId:'',source:'',total:'',correct:'',wrong:'',blank:'',first:'',repeated:'',sourceKind:'UNKNOWN',errors:blankErrors()});
 
 export default function QuestionsScreen(){
-  const {user}=useAuth(); const {catalog,isLoading:catalogLoading}=useOfficialCatalog(); const isTcego=catalog.notice.stableKey.startsWith('official-notice:tcego:');
+  const {user}=useAuth(); const {catalog,isLoading:catalogLoading}=useOfficialCatalog(); const isTcego=true;
   const [plan,setPlan]=useState<StudyPlan|null>(null); const [items,setItems]=useState<StudyPlanItem[]>([]); const [batches,setBatches]=useState<BatchWithErrors[]>([]);
   const [form,setForm]=useState<Form>(freshForm); const [editing,setEditing]=useState<BatchWithErrors|null>(null); const [operationId,setOperationId]=useState<UUID>(createUuid);
   const [loading,setLoading]=useState(true); const [saving,setSaving]=useState(false); const [error,setError]=useState<string|null>(null); const [success,setSuccess]=useState<string|null>(null); const [voidCandidate,setVoidCandidate]=useState<BatchWithErrors|null>(null);
@@ -28,7 +28,7 @@ export default function QuestionsScreen(){
   function reset(){setEditing(null);setOperationId(createUuid());setForm({...freshForm(),itemId:items[0]?.id??''});}
   async function confirmVoid(){if(!voidCandidate)return;setSaving(true);setError(null);try{await voidQuestionBatch(voidCandidate);setVoidCandidate(null);setSuccess('Bateria anulada e preservada no histórico.');await load();}catch(e){setError(message(e));}finally{setSaving(false);}}
   const set=(key:keyof Omit<Form,'errors'|'sourceKind'>,value:string)=>setForm(f=>({...f,[key]:value}));
-  return <AppScreen title="Questões" subtitle="Baterias comuns de prática" statusMessage={isTcego?'Dados agregados · FCC sem penalização por erro · America/Fortaleza':'Dados agregados · CEBRASPE certo menos errado · America/Fortaleza'}>
+  return <AppScreen title="Questões" subtitle="Baterias comuns de prática" statusMessage="Dados agregados · FCC sem penalização por erro · America/Fortaleza">
     {(loading||catalogLoading)&&<Card style={styles.loading}><ActivityIndicator color={palette.primary}/><Text style={styles.muted}>Carregando baterias…</Text></Card>}
     {error&&<Feedback text={error}/>}
     {success&&<Feedback success text={success}/>}

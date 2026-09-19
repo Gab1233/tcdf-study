@@ -41,8 +41,8 @@ export async function listRecentStudySessions(studyPlanId: UUID): Promise<StudyS
   });
 }
 
-export async function saveTransverseStudySession(input: { sessionId: UUID; operationId: UUID; studyPlanId: UUID; studyDate: string; actualDurationSeconds: number; category: 'TEST'|'CORRECTION'|'CLOSING'|'REPORT'; note: string }) {
-  const client=requireClient();const{error}=await client.rpc('save_transverse_study_session',{p_session_id:input.sessionId,p_operation_id:input.operationId,p_study_plan_id:input.studyPlanId,p_study_date:input.studyDate,p_actual_duration_seconds:input.actualDurationSeconds,p_category:input.category,p_note:input.note});
+export async function saveTransverseStudySession(input: { sessionId: UUID; operationId: UUID; studyPlanId: UUID; studyDate: string; actualDurationSeconds: number; category: 'TEST'|'CORRECTION'|'CLOSING'|'REPORT'; note: string; plannedStudyBlockId?: UUID|null }) {
+  const client=requireClient();const{error}=await client.rpc('save_transverse_study_session',{p_session_id:input.sessionId,p_operation_id:input.operationId,p_study_plan_id:input.studyPlanId,p_study_date:input.studyDate,p_actual_duration_seconds:input.actualDurationSeconds,p_category:input.category,p_note:input.note,p_planned_study_block_id:input.plannedStudyBlockId??null});
   if(error)throw new RepositoryError(error.message||'Não foi possível salvar a atividade transversal.');
 }
 

@@ -13,9 +13,16 @@ select public.save_question_batch_v2('93000000-0000-4000-8000-000000000004','930
 update public.question_batches set source_kind='AI_GENERATED',origin_kind='AI_GENERATED' where id='93000000-0000-4000-8000-000000000004';
 -- Repetição de uma criação cuja resposta se perdeu não pode desfazer edição posterior.
 select public.save_question_batch_v2('93000000-0000-4000-8000-000000000004','93000000-0000-4000-8000-000000000002','93000000-0000-4000-8000-000000000003','2026-09-19','Referência',20,15,4,1,20,0,'93000000-0000-4000-8000-000000000005','[]',null,'UNKNOWN');
-select public.save_transverse_study_session('93000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000002','2026-09-25',9900,'TEST','T1');
-select public.save_transverse_study_session('93000000-0000-4000-8000-000000000099','93000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000002','2026-09-25',9900,'TEST','retry após resposta perdida');
-select public.save_mock_exam_v2('93000000-0000-4000-8000-000000000007','93000000-0000-4000-8000-000000000002','2026-09-25','FULL','T1','Referência',9900,25,21,3,1,45,35,8,2,0,0,0,0,'dirigido','93000000-0000-4000-8000-000000000008',null,'FCC_CORRECT_COUNT','TCEGO_GERAIS_ESPECIFICOS');
+select public.save_transverse_study_session('93000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000002','2026-09-25',9900,'TEST','T1',null);
+select public.save_transverse_study_session('93000000-0000-4000-8000-000000000099','93000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000002','2026-09-25',9900,'TEST','retry após resposta perdida',null);
+select public.save_mock_exam_v2('93000000-0000-4000-8000-000000000007','93000000-0000-4000-8000-000000000002','2026-09-25','FULL','T1','Referência',9900,25,21,3,1,45,35,8,2,0,0,0,0,'dirigido','93000000-0000-4000-8000-000000000008',null,'FCC_CORRECT_COUNT','TCEGO_GERAIS_ESPECIFICOS','DIRECTED_UNTIL_2026_09_24');
+select public.create_planned_transverse_block('93000000-0000-4000-8000-000000000010','93000000-0000-4000-8000-000000000010','93000000-0000-4000-8000-000000000002','2026-09-25',9900,'TEST');
+select public.save_transverse_study_session('93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000002','2026-09-25',3600,'TEST','parcial','93000000-0000-4000-8000-000000000010');
+do $$ begin if (select status from public.planned_study_blocks where id='93000000-0000-4000-8000-000000000010')<>'PARTIALLY_COMPLETED' then raise exception 'bloco transversal não ficou parcial';end if;end $$;
+select public.save_transverse_study_session('93000000-0000-4000-8000-000000000012','93000000-0000-4000-8000-000000000012','93000000-0000-4000-8000-000000000002','2026-09-25',6300,'TEST','conclusão','93000000-0000-4000-8000-000000000010');
+do $$ begin if (select status from public.planned_study_blocks where id='93000000-0000-4000-8000-000000000010')<>'COMPLETED' then raise exception 'bloco transversal não foi concluído';end if;end $$;
+select public.delete_manual_study_session('93000000-0000-4000-8000-000000000012');
+do $$ begin if (select status from public.planned_study_blocks where id='93000000-0000-4000-8000-000000000010')<>'PARTIALLY_COMPLETED' then raise exception 'exclusão não recalculou bloco transversal';end if;end $$;
 do $$ begin
  if (select scoring_policy_code from public.question_batches where id='93000000-0000-4000-8000-000000000004')<>'FCC_CORRECT_COUNT' then raise exception 'política FCC ausente';end if;
  if (select source_kind from public.question_batches where id='93000000-0000-4000-8000-000000000004')<>'AI_GENERATED' then raise exception 'retry sobrescreveu origem editada';end if;

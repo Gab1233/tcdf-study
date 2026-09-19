@@ -457,6 +457,7 @@ export interface MockExam {
   p3: ExamSection;
   scoringPolicyCode?: 'CEBRASPE_RIGHT_MINUS_WRONG' | 'FCC_CORRECT_COUNT';
   examStructureCode?: 'TCDF_P1_P2_P3' | 'TCEGO_GERAIS_ESPECIFICOS';
+  scopeCode?: 'DIRECTED_UNTIL_2026_09_24' | 'WIDE_WITH_GAPS' | 'CUSTOM' | null;
   note: string | null;
   status: 'ACTIVE' | 'VOIDED';
   creationOperationId: UUID;

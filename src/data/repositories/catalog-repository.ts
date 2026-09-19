@@ -1,8 +1,3 @@
-import {
-  tcdfAnalystNoticeV2,
-  tcdfAnalystNoticeV2Import,
-  tcdfAnalystSyllabusNodes,
-} from '@/data/tcdf-analista-v2';
 import { tcegoA01Notice, tcegoA01NoticeImport, tcegoA01SyllabusNodes } from '@/data/tcego-a01-2026';
 import type { NoticeImport, OfficialNotice, SyllabusNode, UUID } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
@@ -22,18 +17,9 @@ export class RepositoryError extends Error {
   }
 }
 
-export const localOfficialCatalog: OfficialCatalog = {
-  notice: tcdfAnalystNoticeV2,
-  noticeImport: tcdfAnalystNoticeV2Import,
-  nodes: [...tcdfAnalystSyllabusNodes],
-  source: 'LOCAL_FALLBACK',
-};
-
 export const localTcegoCatalog: OfficialCatalog = { notice: tcegoA01Notice, noticeImport: tcegoA01NoticeImport, nodes: [...tcegoA01SyllabusNodes], source: 'LOCAL_FALLBACK' };
-export type CatalogKey = 'TCDF_ANALYST_V2' | 'TCEGO_A01_2026';
-export const localCatalogs: Readonly<Record<CatalogKey, OfficialCatalog>> = { TCDF_ANALYST_V2: localOfficialCatalog, TCEGO_A01_2026: localTcegoCatalog };
 
-export async function getApprovedOfficialCatalog(stableKey: string = tcdfAnalystNoticeV2.stableKey): Promise<OfficialCatalog> {
+export async function getApprovedOfficialCatalog(stableKey: string = tcegoA01Notice.stableKey): Promise<OfficialCatalog> {
   if (!supabase) throw new RepositoryError('Supabase não configurado. Exibindo o catálogo local validado.');
   const client = supabase;
 
@@ -59,7 +45,8 @@ export async function getApprovedOfficialCatalog(stableKey: string = tcdfAnalyst
   let nodeRows: Record<string, unknown>[];
   try { nodeRows = await readAllPages<Record<string, unknown>>((from,to)=>client.from('syllabus_nodes').select('*').eq('official_notice_id', noticeRow.id).order('order_path').range(from,to)); }
   catch { throw new RepositoryError('Não foi possível carregar a estrutura oficial completa do edital.'); }
-  const expected = localCatalogs[stableKey === tcegoA01Notice.stableKey ? 'TCEGO_A01_2026' : 'TCDF_ANALYST_V2'].nodes.length;
+  if (stableKey !== tcegoA01Notice.stableKey) throw new RepositoryError('Este aplicativo aceita somente o catálogo TCE-GO A01.');
+  const expected = localTcegoCatalog.nodes.length;
   if (nodeRows.length !== expected) throw new RepositoryError(`O catálogo remoto retornou ${nodeRows.length} de ${expected} nós esperados para o concurso selecionado.`);
 
   return {

@@ -19,5 +19,9 @@ jobs:
         env:
           LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/tcego_01000_01100.sql
+      - name: Exercise real concurrent retries
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/test-tcego-concurrency.sh
       - if: always()
         run: supabase stop --no-backup

@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthLoadingScreen } from '@/components/auth-loading-screen';
 import { palette } from '@/constants/design';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
-import { ContestProvider, useContest } from '@/providers/contest-provider';
+import { ContestProvider } from '@/providers/contest-provider';
 
 export default function RootLayout() {
   return (
@@ -16,15 +16,14 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { isLoading, session } = useAuth();
-  const { catalogKey, isRestoring } = useContest();
 
-  if (isLoading || isRestoring) return <AuthLoadingScreen />;
+  if (isLoading) return <AuthLoadingScreen />;
 
   return (
     <>
       <StatusBar style="dark" />
       <Stack
-        key={`${session?.user.id ?? 'guest'}:${catalogKey}`}
+        key={`${session?.user.id ?? 'guest'}:TCEGO_A01_2026`}
         screenOptions={{
           contentStyle: { backgroundColor: palette.canvas },
           headerShadowVisible: false,
@@ -38,7 +37,7 @@ function RootNavigator() {
           <Stack.Screen name="questoes" options={{ title: 'Baterias de questões' }} />
           <Stack.Screen name="revisoes" options={{ title: 'Revisões' }} />
           <Stack.Screen name="simulados" options={{ title: 'Simulados' }} />
-          <Stack.Screen name="discursivas" options={{ title: 'Discursivas' }} />
+          <Stack.Screen name="discursivas" options={{ title: 'Redação' }} />
         </Stack.Protected>
       </Stack>
     </>
