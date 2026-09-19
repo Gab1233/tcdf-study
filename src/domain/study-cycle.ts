@@ -28,6 +28,20 @@ export const CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY: Readonly<Record<string
   [`${NOTICE_PREFIX}/section:15.1.3/subject:administracao-geral-e-publica`]: 'B',
   [`${NOTICE_PREFIX}/section:15.1.3/subject:regime-juridico-dos-servidores-publicos-civis-do-distrito-federal`]: 'B',
   [`${NOTICE_PREFIX}/section:15.1.3/subject:gestao-de-contratos`]: 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-direito-constitucional': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-direito-administrativo': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:contabilidade-aplicada-ao-setor-publico': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:gerais/subject:lingua-portuguesa': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:administracao-geral': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:gerais/subject:legislacao-institucional': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:administracao-estrategica': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-administracao-financeira-e-orcamentaria': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:licitacoes-e-contratos-administrativos': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:gerais/subject:matematica-e-raciocinio-logico': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-controle-externo': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-administracao-publica': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:comportamento-organizacional': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:gestao-de-pessoas': 'B',
 };
 
 export function resolveEffectiveStudyCycle(

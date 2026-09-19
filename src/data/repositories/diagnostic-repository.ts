@@ -3,7 +3,7 @@ import { DASHBOARD_TIME_ZONE, getDashboardSnapshot } from './analytics-repositor
 import { aggregateQuestionMetrics, chooseSuggestion } from '@/domain/diagnostic';
 import { isMissingOptionalSchema } from '@/domain/schema-capability';
 import { resolveEffectiveStudyCycle } from '@/domain/study-cycle';
-import type { StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
+import type { OfficialNotice, StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
 import { RepositoryError } from './catalog-repository';
 import { isValidCivilDate } from '@/domain/dashboard-metrics';
@@ -22,13 +22,15 @@ export type DiagnosticSnapshot = {
   limitations: string[];
 };
 
-export async function getDiagnosticSnapshot(userId: UUID, range: DateRange): Promise<DiagnosticSnapshot | null> {
+export async function getDiagnosticSnapshot(userId: UUID, range: DateRange, notice?: OfficialNotice): Promise<DiagnosticSnapshot | null> {
   if(!isValidCivilDate(range.start)||!isValidCivilDate(range.end)||range.start>range.end)throw new RepositoryError('Intervalo civil inválido para o diagnóstico.');
   const client = required();
-  const { data: plan, error: planError } = await client.from('study_plans').select('id,name,official_notice_id').eq('user_id', userId).in('status',['ACTIVE','DRAFT']).order('updated_at',{ascending:false}).limit(1).maybeSingle();
+  let planQuery = client.from('study_plans').select('id,name,official_notice_id').eq('user_id', userId).in('status',['ACTIVE','DRAFT']);
+  if (notice) planQuery = planQuery.eq('official_notice_id', notice.id);
+  const { data: plan, error: planError } = await planQuery.order('updated_at',{ascending:false}).limit(1).maybeSingle();
   if (planError) throw new RepositoryError('Não foi possível localizar o plano do diagnóstico.');
   if(!plan)return null;
-  const dashboard = await getDashboardSnapshot(userId, range, plan);
+  const dashboard = await getDashboardSnapshot(userId, range, { ...plan, notice_stable_key: notice?.stableKey });
   if (!dashboard) return null;
   const planId = plan.id as UUID;
   const results = await Promise.all([
@@ -45,7 +47,7 @@ export async function getDiagnosticSnapshot(userId: UUID, range: DateRange): Pro
   const nodeById=new Map(nodes.map(n=>[n.id,n])); const itemById=new Map(items.map(i=>[i.id,i]));
   const subjectNode=(itemId:string)=>{let n=nodeById.get(itemById.get(itemId)?.syllabus_node_id);const seen=new Set();while(n&&n.kind!=='SUBJECT'&&n.parent_id&&!seen.has(n.id)){seen.add(n.id);n=nodeById.get(n.parent_id);}return n;};
   const grouped=new Map<string,Row[]>(); batches.forEach(b=>{const a=grouped.get(b.study_plan_item_id)??[];a.push(b);grouped.set(b.study_plan_item_id,a);});
-  const questionDetails=[...grouped].map(([itemId,rows])=>{const item=itemById.get(itemId);const node=nodeById.get(item?.syllabus_node_id);const subject=subjectNode(itemId);const path:string[]=[];let cursor=node;while(cursor){path.unshift(cursor.canonical_text);cursor=cursor.parent_id?nodeById.get(cursor.parent_id):undefined;}return{id:itemId,label:node?.canonical_text??'Conteúdo não atribuído',path:path.join(' › '),subjectId:subject?.id??'unattributed',subjectName:subject?.canonical_text??'Conteúdo não atribuído',directToSubject:node?.kind==='SUBJECT',included:item?.included_in_plan===true,metrics:aggregateQuestionMetrics(rows as any)};});
+const questionDetails=[...grouped].map(([itemId,rows])=>{const item=itemById.get(itemId);const node=nodeById.get(item?.syllabus_node_id);const subject=subjectNode(itemId);const path:string[]=[];let cursor=node;while(cursor){path.unshift(cursor.canonical_text);cursor=cursor.parent_id?nodeById.get(cursor.parent_id):undefined;}return{id:itemId,label:node?.canonical_text??'Conteúdo não atribuído',path:path.join(' › '),subjectId:subject?.id??'unattributed',subjectName:subject?.canonical_text??'Conteúdo não atribuído',directToSubject:node?.kind==='SUBJECT',included:item?.included_in_plan===true,metrics:aggregateQuestionMetrics(rows as any,dashboard.questions.scoringPolicyCode)};});
   const counts:Record<string,number>={C:0,CC:0,L:0,I:0,A:0,CAL:0,EX:0,T:0}; batches.flatMap(b=>b.question_batch_error_counts??[]).forEach(e=>{if(e.error_code in counts)counts[e.error_code]+=Number(e.error_count);});
   const classified=Object.values(counts).reduce((a,b)=>a+b,0); const unclassified=Math.max(0,dashboard.questions.wrong-classified);
   const typedItems=items.map(mapItem); const typedNodes=nodes.map(mapNode);
@@ -55,7 +57,7 @@ export async function getDiagnosticSnapshot(userId: UUID, range: DateRange): Pro
   if(noteResult.error&&isMissingOptionalSchema(noteResult.error)) notesAvailable=false; else if(noteResult.error) throw new RepositoryError('Não foi possível consultar as anotações. Verifique a conexão e tente novamente.'); else if(noteResult.data) note={id:noteResult.data.id,difficulties:noteResult.data.difficulties,adjustments:noteResult.data.adjustments,updatedAt:noteResult.data.updated_at};
   const subjectIncluded=new Map<string,boolean>();typedItems.forEach(i=>{const subject=subjectNode(i.id);if(subject&&i.syllabusNodeId===subject.id)subjectIncluded.set(subject.id,i.includedInPlan);});
   const subjects=dashboard.questionsBySubject.map(s=>({id:s.id,name:s.name,included:subjectIncluded.get(s.id)??questionDetails.some(d=>d.subjectId===s.id&&d.included),studiedSeconds:dashboard.subjectTimes.find(t=>t.id===s.id)?.seconds??0,metrics:s.metrics}));
-  dashboard.subjectTimes.filter(t=>t.id!=='essay'&&!subjects.some(s=>s.id===t.id)).forEach(t=>subjects.push({id:t.id,name:t.name,included:planContext.some(c=>c.included&&subjectNode(c.id)?.id===t.id),studiedSeconds:t.seconds,metrics:aggregateQuestionMetrics([])}));
+  dashboard.subjectTimes.filter(t=>t.id!=='essay'&&!subjects.some(s=>s.id===t.id)).forEach(t=>subjects.push({id:t.id,name:t.name,included:planContext.some(c=>c.included&&subjectNode(c.id)?.id===t.id),studiedSeconds:t.seconds,metrics:aggregateQuestionMetrics([],dashboard.questions.scoringPolicyCode)}));
   const limitations:string[]=[]; if(questionDetails.some(d=>d.directToSubject))limitations.push('Há baterias atribuídas somente à disciplina; elas não foram distribuídas artificialmente entre tópicos.');if(unclassified)limitations.push(`${unclassified} erro(s) não possuem classificação.`);if(essayPractices.some(e=>e.duration_seconds==null))limitations.push('Há práticas discursivas com duração desconhecida.');if(essayPractices.some(e=>e.score_value==null))limitations.push('Há práticas discursivas sem correção.');if(!notesAvailable)limitations.push('Anotações indisponíveis até a migration 00900 ser aplicada; rascunhos existem somente nesta sessão.');
   const goalIntervals=[...new Set(goals.map(g=>`${g.starts_on}:${g.ends_on}`))];const actualByInterval=new Map<string,number>();await Promise.all(goalIntervals.map(async key=>{const[start,end]=key.split(':');actualByInterval.set(key,await getActualDurationSeconds(planId,start,end));}));
   const goalComparisons=goals.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map((g,index,array)=>{const key=`${g.starts_on}:${g.ends_on}`,actual=actualByInterval.get(key)??0,target=Number(g.target_value);const active=g.status==='ACTIVE';return{id:g.id,startsOn:g.starts_on,endsOn:g.ends_on,targetSeconds:target,actualSeconds:actual,differenceSeconds:actual-target,percent:target>0?actual/target*100:null,status:g.status,supersedesGoalId:g.supersedes_goal_id??null,createdAt:g.created_at,usedForComparison:active,historyLimitation:!active&&!g.supersedes_goal_id&&!array.some(x=>x.supersedes_goal_id===g.id)};});

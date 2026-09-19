@@ -7,6 +7,7 @@ import {
   deleteStudySession,
   listRecentStudySessions,
   saveManualStudySession,
+  saveTransverseStudySession,
   type StudySessionRecord,
 } from '@/data/repositories/study-session-repository';
 import { getPlannedBlock } from '@/data/repositories/planning-repository';
@@ -53,6 +54,8 @@ export default function RegisterScreen() {
   const [reload, setReload] = useState(0);
   const [linkedBlockId, setLinkedBlockId] = useState<UUID | null>(null);
   const [loadedLinkId, setLoadedLinkId] = useState<string | null>(null);
+  const [transverse, setTransverse] = useState<{date:string;minutes:string;category:'TEST'|'CORRECTION'|'CLOSING'|'REPORT';note:string}>({ date: todayInFortaleza(), minutes: '', category: 'TEST', note: '' });
+  const isTcego = catalog.notice.stableKey.startsWith('official-notice:tcego:');
 
   const nodesById = useMemo(() => new Map(catalog.nodes.map((node) => [node.id, node])), [catalog.nodes]);
   const planNodes = useMemo(() => items.map((item) => nodesById.get(item.syllabusNodeId)).filter((node): node is SyllabusNode => Boolean(node)), [items, nodesById]);
@@ -150,7 +153,13 @@ export default function RegisterScreen() {
     finally { setDeleting(false); }
   }
 
+  async function saveTransverse() {
+    const minutes=parseMinutes(transverse.minutes);if(!plan)return setError('Configure o plano TCE-GO antes de registrar.');if(!validDate(transverse.date)||!minutes)return setError('Informe data válida e duração entre 1 e 1.440 minutos.');
+    const id=createUuid();setSaving(true);setError(null);try{await saveTransverseStudySession({sessionId:id,operationId:id,studyPlanId:plan.id,studyDate:transverse.date,actualDurationSeconds:minutes*60,category:transverse.category,note:transverse.note});setTransverse({date:todayInFortaleza(),minutes:'',category:'TEST',note:''});setConfirmation('Atividade transversal realizada foi salva sem disciplina artificial.');await load()}catch(caught){setError(caught instanceof Error?caught.message:'Não foi possível salvar.')}finally{setSaving(false)}
+  }
+
   return <AppScreen title="Registrar" subtitle="Registre uma sessão de estudo" statusMessage="Sessões pessoais protegidas pela sua conta">
+    {isTcego&&<Card><Text style={styles.recentTitle}>Atividade transversal realizada</Text><Text style={styles.muted}>Registro manual canônico de teste, correção, fechamento ou relatório. Não cria disciplina e não duplica a duração informativa do simulado.</Text><View style={styles.options}>{(['TEST','CORRECTION','CLOSING','REPORT'] as const).map(category=><Choice key={category} label={{TEST:'Teste',CORRECTION:'Correção',CLOSING:'Fechamento',REPORT:'Relatório'}[category]} selected={transverse.category===category} onPress={()=>setTransverse({...transverse,category})}/>)}</View><View style={sharedStyles.grid}><Input label="Data (AAAA-MM-DD)" value={transverse.date} onChangeText={date=>setTransverse({...transverse,date})}/><Input label="Tempo realizado (minutos)" keyboardType="number-pad" value={transverse.minutes} onChangeText={minutes=>setTransverse({...transverse,minutes})}/></View><FieldLabel text="Observação (opcional)"/><TextInput accessibilityLabel="Observação transversal" maxLength={2000} value={transverse.note} onChangeText={note=>setTransverse({...transverse,note})} style={styles.input}/><Pressable disabled={saving} onPress={()=>void saveTransverse()} style={[sharedStyles.button,saving&&styles.disabled]}><Text style={sharedStyles.buttonText}>Salvar atividade transversal</Text></Pressable></Card>}
     <Card><View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>Fez um simulado?</Text><Text style={styles.muted}>Registre P1, P2 e P3 sem misturar o resultado à métrica de questões.</Text></View><Pressable onPress={() => router.push('/simulados')} style={styles.secondary}><Text style={styles.linkText}>Registrar simulado</Text></Pressable></View></Card>
     <Card><View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>Treinou uma discursiva?</Text><Text style={styles.muted}>Registre discursiva ou informação técnica, com correção real opcional.</Text></View><Pressable onPress={() => router.push('/discursivas')} style={styles.secondary}><Text style={styles.linkText}>Registrar discursiva</Text></Pressable></View></Card>
     <Card><View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>Hora de revisar?</Text><Text style={styles.muted}>Crie, conclua, reagende ou cancele revisões sem misturá-las às sessões.</Text></View><Pressable onPress={() => router.push('/revisoes')} style={styles.secondary}><Text style={styles.linkText}>Registrar revisão</Text></Pressable></View></Card>
@@ -174,8 +183,8 @@ export default function RegisterScreen() {
     </Card>}
     <SectionTitle>Registros recentes</SectionTitle>
     {!loading && sessions.length === 0 && <Card><Text style={styles.recentTitle}>Sem registros</Text><Text style={styles.muted}>As sessões realizadas aparecerão aqui.</Text></Card>}
-    {sessions.map((session) => { const item = items.find((candidate) => candidate.id === session.studyPlanItemId); const node = item ? nodesById.get(item.syllabusNodeId) : null; return <Card key={session.id}>
-      <View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>{node?.canonicalText ?? 'Item do plano'}</Text><Text style={styles.muted}>{session.isTimed ? 'Cronometrada' : 'Manual'} · {formatDate(session.studyDate)} · {activityLabels[session.activityKind]} · {formatDuration(session.actualDurationSeconds ?? 0)} realizada{session.plannedDurationSeconds ? ` · ${formatDuration(session.plannedDurationSeconds)} planejada` : ''}</Text>{session.note && <Text style={styles.note}>{session.note}</Text>}</View><View style={styles.actions}>{!session.isTimed && <Pressable onPress={() => edit(session)} style={styles.link}><Text style={styles.linkText}>Editar</Text></Pressable>}<Pressable onPress={() => setDeleteCandidate(session)} style={styles.link}><Text style={styles.deleteText}>Excluir</Text></Pressable></View></View>
+    {sessions.map((session) => { const item = items.find((candidate) => candidate.id === session.studyPlanItemId); const node = item ? nodesById.get(item.syllabusNodeId) : null; const transverseLabel=session.transverseCategory?{TEST:'Teste',CORRECTION:'Correção',CLOSING:'Fechamento',REPORT:'Relatório'}[session.transverseCategory]:null;return <Card key={session.id}>
+      <View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>{transverseLabel??node?.canonicalText??'Item do plano'}</Text><Text style={styles.muted}>{session.isTimed ? 'Cronometrada' : 'Manual'} · {formatDate(session.studyDate)} · {transverseLabel?'Atividade transversal':activityLabels[session.activityKind]} · {formatDuration(session.actualDurationSeconds ?? 0)} realizada{session.plannedDurationSeconds ? ` · ${formatDuration(session.plannedDurationSeconds)} planejada` : ''}</Text>{session.note && <Text style={styles.note}>{session.note}</Text>}</View><View style={styles.actions}>{!session.isTimed&&!session.transverseCategory && <Pressable onPress={() => edit(session)} style={styles.link}><Text style={styles.linkText}>Editar</Text></Pressable>}<Pressable onPress={() => setDeleteCandidate(session)} style={styles.link}><Text style={styles.deleteText}>Excluir</Text></Pressable></View></View>
       {deleteCandidate?.id === session.id && <View accessibilityRole="alert" style={styles.deleteConfirm}><Text style={styles.deleteQuestion}>Excluir definitivamente esta sessão?</Text><View style={styles.options}><Pressable disabled={deleting} onPress={() => setDeleteCandidate(null)} style={styles.secondary}><Text style={styles.linkText}>Cancelar</Text></Pressable><Pressable disabled={deleting} onPress={() => void confirmDelete()} style={styles.danger}>{deleting ? <ActivityIndicator color="#fff"/> : <Text style={sharedStyles.buttonText}>Confirmar exclusão</Text>}</Pressable></View></View>}
     </Card>; })}
   </AppScreen>;

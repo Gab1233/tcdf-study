@@ -2,7 +2,7 @@
 
 ## Contrato
 
-O formato `1.0.0` é UTF-8, `application/json` e usa a versão real do aplicativo (`app.json`). A raiz contém `format_version`, `app_identifier`, `app_version`, `export_started_at`, `export_completed_at`, `time_zone`, `scope`, `counts_by_type`, `records`, `catalog_references`, `limitations`, `local_preferences` e `units`.
+O formato `1.1.0` é UTF-8, `application/json` e usa a versão real do aplicativo (`app.json`). A raiz contém `format_version`, `app_identifier`, `app_version`, `export_started_at`, `export_completed_at`, `time_zone`, `scope`, `counts_by_type`, `records`, `catalog_references`, `limitations`, `local_preferences`, `units` e `planning_references`.
 
 Datas técnicas terminadas em `_at`/`_utc` são preservadas como ISO UTC retornado pelo banco. Datas civis e `time_zone` são preservados separadamente. Campos persistidos de duração do banco têm unidade **segundos**; valores das grades em `local_preferences` permanecem em **minutos**. Valores `null`, IDs reais, stable keys, estados, proveniência e vínculos não são sintetizados nem normalizados para zero. `declared_mastery_level` preserva o domínio declarado (inclusive `4` e `null`) sem convertê-lo em medição observada.
 
@@ -30,7 +30,7 @@ Este arquivo contém seus registros. A restauração automática ainda não est�
 
 ```json
 {
-  "format_version": "1.0.0",
+  "format_version": "1.1.0",
   "app_identifier": "tcdf-study",
   "app_version": "1.0.0",
   "export_started_at": "2026-09-11T12:00:00.000Z",

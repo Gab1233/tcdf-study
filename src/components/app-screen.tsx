@@ -1,6 +1,7 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
   ScrollView,
+  Pressable,
   StyleProp,
   StyleSheet,
   Text,
@@ -10,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { demoNotice, palette } from '@/constants/design';
+import { useContest } from '@/providers/contest-provider';
 
 type AppScreenProps = PropsWithChildren<{
   title: string;
@@ -19,6 +21,7 @@ type AppScreenProps = PropsWithChildren<{
 }>;
 
 export function AppScreen({ title, subtitle, action, statusMessage = demoNotice, children }: AppScreenProps) {
+  const { catalogKey, error: contestError, isSwitching, selectCatalog } = useContest();
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <ScrollView
@@ -35,6 +38,11 @@ export function AppScreen({ title, subtitle, action, statusMessage = demoNotice,
             </View>
             {action}
           </View>
+          <View accessibilityRole="radiogroup" style={styles.contestSelector}>
+            <Pressable accessibilityRole="radio" accessibilityState={{ checked: catalogKey === 'TCEGO_A01_2026' }} disabled={isSwitching} onPress={() => void selectCatalog('TCEGO_A01_2026')} style={[styles.contestOption, catalogKey === 'TCEGO_A01_2026' && styles.contestOptionSelected]}><Text style={styles.contestText}>TCE-GO · A01</Text></Pressable>
+            <Pressable accessibilityRole="radio" accessibilityState={{ checked: catalogKey === 'TCDF_ANALYST_V2' }} disabled={isSwitching} onPress={() => void selectCatalog('TCDF_ANALYST_V2')} style={[styles.contestOption, catalogKey === 'TCDF_ANALYST_V2' && styles.contestOptionSelected]}><Text style={styles.contestText}>TCDF · Analista</Text></Pressable>
+          </View>
+          {contestError && <Text accessibilityRole="alert" style={styles.contestError}>{contestError}</Text>}
           <StatusBadge message={statusMessage} />
           {children}
         </View>
@@ -166,6 +174,11 @@ const styles = StyleSheet.create({
   heading: {
     flex: 1,
   },
+  contestSelector: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12, marginTop: 16 },
+  contestOption: { backgroundColor: palette.surface, borderColor: palette.line, borderRadius: 99, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
+  contestOptionSelected: { backgroundColor: palette.primarySoft, borderColor: palette.primary },
+  contestText: { color: palette.ink, fontSize: 12, fontWeight: '700' },
+  contestError: { color: palette.danger, fontSize: 12, marginBottom: 10 },
   brand: {
     color: palette.primary,
     fontSize: 11,

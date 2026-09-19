@@ -25,10 +25,11 @@ export function shiftWeek(range: DateRange, weeks: number): DateRange {
   return weekContaining(cursor.toISOString().slice(0, 10));
 }
 
-export function aggregateQuestionMetrics(rows: Array<{ total_count: number; correct_count: number; wrong_count: number; blank_count: number; first_seen_count?: number; repeated_count?: number }>): QuestionMetrics & { answeredAccuracyPercent: number | null } {
+export function aggregateQuestionMetrics(rows: Array<{ total_count: number; correct_count: number; wrong_count: number; blank_count: number; first_seen_count?: number; repeated_count?: number }>, scoringPolicyCode: QuestionMetrics['scoringPolicyCode'] = 'CEBRASPE_RIGHT_MINUS_WRONG'): QuestionMetrics & { answeredAccuracyPercent: number | null } {
   const value = rows.reduce((a, row) => ({ total: a.total + Number(row.total_count), correct: a.correct + Number(row.correct_count), wrong: a.wrong + Number(row.wrong_count), blank: a.blank + Number(row.blank_count), firstSeen: a.firstSeen + Number(row.first_seen_count ?? 0), repeated: a.repeated + Number(row.repeated_count ?? 0) }), { total: 0, correct: 0, wrong: 0, blank: 0, firstSeen: 0, repeated: 0 });
   const answered = value.correct + value.wrong;
-  return { ...value, net: value.correct - value.wrong, grossPercent: value.total ? value.correct / value.total * 100 : null, netPercent: value.total ? (value.correct - value.wrong) / value.total * 100 : null, answeredAccuracyPercent: answered ? value.correct / answered * 100 : null, firstSeenPercent: value.total ? value.firstSeen / value.total * 100 : null, repeatedPercent: value.total ? value.repeated / value.total * 100 : null };
+  const score = scoringPolicyCode === 'FCC_CORRECT_COUNT' ? value.correct : value.correct - value.wrong;
+  return { ...value, scoringPolicyCode, net: score, grossPercent: value.total ? value.correct / value.total * 100 : null, netPercent: value.total ? score / value.total * 100 : null, answeredAccuracyPercent: answered ? value.correct / answered * 100 : null, firstSeenPercent: value.total ? value.firstSeen / value.total * 100 : null, repeatedPercent: value.total ? value.repeated / value.total * 100 : null };
 }
 
 export function chooseSuggestion(input: { overdueReviews: number; subjects: Array<{ id: string; name: string; included: boolean; studiedSeconds: number; metrics: QuestionMetrics }> }) {

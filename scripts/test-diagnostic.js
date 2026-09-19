@@ -6,6 +6,7 @@ assert.deepStrictEqual({...d.weekContaining('2026-09-11')},{start:'2026-09-07',e
 assert.deepStrictEqual({...d.shiftWeek({start:'2026-09-07',end:'2026-09-13'},-1)},{start:'2026-08-31',end:'2026-09-06'});
 assert.throws(()=>d.weekContaining('2026-02-31'),/inválida/);assert.throws(()=>d.weekContaining(''),/inválida/);assert.throws(()=>d.shiftWeek({start:'',end:'2026-09-01'},1),/inválido/);
 const m=d.aggregateQuestionMetrics([{total_count:10,correct_count:8,wrong_count:1,blank_count:1},{total_count:30,correct_count:12,wrong_count:12,blank_count:6,first_seen_count:10,repeated_count:20}]);assert.equal(m.netPercent,17.5);assert.equal(m.grossPercent,50);assert.equal(m.answeredAccuracyPercent,20/33*100);assert.equal(m.repeated,20);assert.equal(d.aggregateQuestionMetrics([]).netPercent,null);
+const fcc=d.aggregateQuestionMetrics([{total_count:20,correct_count:15,wrong_count:4,blank_count:1}], 'FCC_CORRECT_COUNT');assert.equal(fcc.net,15);assert.equal(fcc.netPercent,75);assert(Math.abs(fcc.answeredAccuracyPercent-78.947368421)<0.0001);
 assert.match(d.chooseSuggestion({overdueReviews:2,subjects:[]}).text,/2/);
 assert.deepStrictEqual({...d.reviewHistoryInPeriod([{status:'CANCELLED',scheduled_date:'2026-08-31'},{status:'RESCHEDULED',scheduled_date:'2026-09-10'}],{start:'2026-09-07',end:'2026-09-13'})},{cancelled:0,rescheduled:1});
 assert.match(d.chooseSuggestion({overdueReviews:0,subjects:[{id:'b',name:'B',included:true,studiedSeconds:1,metrics:{...m,total:19}},{id:'a',name:'A',included:true,studiedSeconds:1,metrics:{...m,total:20,netPercent:-1}}]}).text,/A/);

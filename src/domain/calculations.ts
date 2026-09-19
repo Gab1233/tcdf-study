@@ -40,3 +40,10 @@ export function calculateCebraspeResult(outcomes: readonly QuestionOutcome[]) {
     cebraspeNetPercent: totalCount === 0 ? null : (cebraspeNetScore / totalCount) * 100,
   };
 }
+
+export type ScoringPolicyCode = 'CEBRASPE_RIGHT_MINUS_WRONG' | 'FCC_CORRECT_COUNT';
+export function scoringPolicyForNotice(stableKey: string): ScoringPolicyCode { return stableKey.startsWith('official-notice:tcego:') ? 'FCC_CORRECT_COUNT' : 'CEBRASPE_RIGHT_MINUS_WRONG'; }
+export function calculateQuestionResult(outcomes: readonly QuestionOutcome[], policy: ScoringPolicyCode) {
+  const base = calculateCebraspeResult(outcomes);
+  return { ...base, scoringPolicyCode: policy, score: policy === 'FCC_CORRECT_COUNT' ? base.correctCount : base.cebraspeNetScore, scorePercent: policy === 'FCC_CORRECT_COUNT' ? base.grossAccuracyPercent : base.cebraspeNetPercent };
+}

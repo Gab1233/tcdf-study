@@ -8,12 +8,15 @@ import { DASHBOARD_TIME_ZONE, getDashboardSnapshot, type DashboardSnapshot, type
 import type { UUID } from '@/domain/models';
 import { isValidCivilDate } from '@/domain/dashboard-metrics';
 import { useAuth } from '@/providers/auth-provider';
+import { useOfficialCatalog } from '@/hooks/use-official-catalog';
+import { getStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
 
 type Period = 'TODAY' | '7D' | '30D' | 'CUSTOM';
 const colors = ['#176B5B', '#C78B2D', '#3D7EA6', '#8A5A9E', '#D16855', '#5B8C5A', '#667085', '#B7791F'];
 
 export default function DashboardScreen() {
   const { user } = useAuth();
+  const { catalog } = useOfficialCatalog();
   const [period, setPeriod] = useState<Period>('7D');
   const [custom, setCustom] = useState<DateRange>(() => rangeFor('7D'));
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
@@ -31,12 +34,13 @@ export default function DashboardScreen() {
     }
     setIsLoading(true); setError(null); setSnapshot(null);
     try {
-      const next = await getDashboardSnapshot(user.id as UUID, range);
+      const selected = await getStudyPlanSnapshot(user.id as UUID, catalog.notice);
+      const next = selected.plan ? await getDashboardSnapshot(user.id as UUID, range, { id: selected.plan.id, official_notice_id: selected.plan.officialNoticeId, notice_stable_key: catalog.notice.stableKey }) : null;
       if (requestId.current === id) setSnapshot(next);
     } catch (reason) {
       if (requestId.current === id) setError(reason instanceof Error ? reason.message : 'Não foi possível carregar o Dashboard.');
     } finally { if (requestId.current === id) setIsLoading(false); }
-  }, [invalidRange, range.start, range.end, user]);
+  }, [catalog.notice, invalidRange, range.start, range.end, user]);
 
   useEffect(() => { void load(); return () => { requestId.current++; }; }, [load]);
 
@@ -105,7 +109,7 @@ function Donut({ data }: { data: DashboardSnapshot }) {
   return <Card style={[styles.donutCard, width >= 720 && styles.donutWide]}><View style={{ width: size, height: size }}><Svg width={size} height={size} viewBox="0 0 220 220"><G rotation="-90" origin="110, 110">{data.subjectTimes.map((subject, index) => { const length = circumference * subject.percent / 100; const dashOffset = -offset; offset += length; return <Circle key={subject.id} cx="110" cy="110" r={radius} fill="none" stroke={colors[index % colors.length]} strokeWidth="30" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={dashOffset} />; })}</G></Svg><View pointerEvents="none" style={styles.donutCenter}><Text style={styles.donutTotal}>{duration(data.actualSeconds)}</Text><Text style={styles.donutCaption}>realizado</Text></View></View><View style={styles.legend}>{data.subjectTimes.map((subject, index) => <View key={subject.id} style={styles.legendRow}><View style={[styles.dot, { backgroundColor: colors[index % colors.length] }]} /><View style={styles.legendCopy}><Text style={styles.legendName}>{subject.name}</Text><Text style={styles.muted}>{duration(subject.seconds)} · {percent(subject.percent)}</Text></View></View>)}</View></Card>;
 }
 function Rhythm({ data }: { data: DashboardSnapshot }) { const max = Math.max(1, ...data.rhythm.map((day) => day.actualSeconds)); return <Card><ScrollView horizontal showsHorizontalScrollIndicator><View style={styles.bars}>{data.rhythm.map((day) => <View key={day.date} style={styles.barColumn}><Text style={styles.barValue}>{durationShort(day.actualSeconds)}</Text><View style={styles.barTrack}><View style={[styles.barFill, { height: day.actualSeconds === 0 ? 0 : Math.max(4, day.actualSeconds / max * 90) }]} /></View><Text style={styles.barDate}>{day.date.slice(5).replace('-', '/')}</Text><Text style={styles.barQuestions}>{day.questions} q.</Text></View>)}</View></ScrollView><Text style={styles.note}>Tempo realizado e volume de questões por dia. Dias sem registros permanecem em zero.</Text></Card>; }
-function QuestionRows({ metrics }: { metrics: QuestionMetrics }) { return <MetricRows rows={[['Tamanho da amostra / total', `${metrics.total} questões`], ['Acertos', String(metrics.correct)], ['Erros', String(metrics.wrong)], ['Brancos', String(metrics.blank)], ['Líquido Cebraspe', String(metrics.net)], ['Bruto', percent(metrics.grossPercent)], ['Líquido', percent(metrics.netPercent)]]} />; }
+function QuestionRows({ metrics }: { metrics: QuestionMetrics }) { const fcc=metrics.scoringPolicyCode==='FCC_CORRECT_COUNT';return <MetricRows rows={[['Tamanho da amostra / total', `${metrics.total} questões`], ['Acertos', String(metrics.correct)], ['Erros', String(metrics.wrong)], ['Brancos', String(metrics.blank)], [fcc?'Pontuação de treino FCC':'Líquido Cebraspe', String(metrics.net)], ['Percentual total', percent(metrics.grossPercent)], [fcc?'Acurácia entre respondidas':'Percentual líquido', percent(fcc?(metrics.correct+metrics.wrong?metrics.correct/(metrics.correct+metrics.wrong)*100:null):metrics.netPercent)]]} />; }
 function MetricRows({ rows }: { rows: [string, string][] }) { return <View>{rows.map(([label, value]) => <View key={label} style={styles.metricRow}><Text style={styles.muted}>{label}</Text><Text style={styles.metricValue}>{value}</Text></View>)}</View>; }
 function DateField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) { return <View style={styles.dateField}><Text style={styles.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} inputMode="numeric" maxLength={10} onChangeText={onChange} placeholder="AAAA-MM-DD" style={styles.input} value={value} /></View>; }
 function Empty({ title, text }: { title: string; text: string }) { return <Card><Text style={styles.cardTitle}>{title}</Text><Text style={styles.muted}>{text}</Text></Card>; }

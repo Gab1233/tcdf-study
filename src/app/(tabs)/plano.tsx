@@ -203,8 +203,8 @@ function OptionField<T extends 'A' | 'B' | 'C' | null>({ label, onChange, option
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><View style={styles.options}>{options.map((option) => <Choice key={option ?? 'null'} label={option ?? 'Não definido'} selected={value === option} onPress={() => onChange(option)} />)}</View></View>;
 }
 
-function NumberField({ label, onChange, value }: { label: string; onChange: (value: 1 | 2 | 3 | 4 | 5 | null) => void; value: number | null }) {
-  const options = [null, 1, 2, 3, 4, 5] as const;
+function NumberField({ label, onChange, value }: { label: string; onChange: (value: number | null) => void; value: number | null }) {
+  const options = [null, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><View style={styles.options}>{options.map((option) => <Choice key={option ?? 'null'} label={option === null ? 'Não definido' : String(option)} selected={value === option} onPress={() => onChange(option)} />)}</View></View>;
 }
 

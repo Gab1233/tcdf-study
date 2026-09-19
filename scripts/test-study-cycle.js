@@ -26,13 +26,16 @@ const { tcdfAnalystNoticeV2, tcdfAnalystSyllabusNodes } = loadTypeScriptModule(p
 
 const canonicalEntries = Object.entries(CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY);
 const canonicalKeys = canonicalEntries.map(([stableKey]) => stableKey);
-assert.equal(canonicalEntries.length, 16, 'the canonical map must contain exactly the 16 catalog subjects');
-assert.equal(canonicalEntries.filter(([, cycle]) => cycle === 'A').length, 8, 'exactly 8 catalog subjects must belong to A');
-assert.equal(canonicalEntries.filter(([, cycle]) => cycle === 'B').length, 8, 'exactly 8 catalog subjects must belong to B');
+const tcdfEntries = canonicalEntries.filter(([key]) => key.startsWith(tcdfAnalystNoticeV2.stableKey));
+const tcdfKeys = tcdfEntries.map(([key]) => key);
+assert.equal(canonicalEntries.length, 30, 'the canonical map must contain both catalogs');
+assert.equal(tcdfEntries.length, 16, 'TCDF must keep exactly 16 catalog subjects');
+assert.equal(tcdfEntries.filter(([, cycle]) => cycle === 'A').length, 8, 'exactly 8 TCDF subjects must belong to A');
+assert.equal(tcdfEntries.filter(([, cycle]) => cycle === 'B').length, 8, 'exactly 8 TCDF subjects must belong to B');
 assert.equal(new Set(canonicalKeys).size, canonicalKeys.length, 'canonical subject stableKeys must not be duplicated');
 const officialNodesByStableKey = new Map(tcdfAnalystSyllabusNodes.map((node) => [node.stableKey, node]));
 const officialNodesById = new Map(tcdfAnalystSyllabusNodes.map((node) => [node.id, node]));
-for (const stableKey of canonicalKeys) {
+for (const stableKey of tcdfKeys) {
   assert.equal(officialNodesByStableKey.get(stableKey)?.kind, 'SUBJECT', `${stableKey} must be an exact official SUBJECT stableKey`);
 }
 

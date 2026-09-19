@@ -40,7 +40,7 @@ export async function getStudyPlanSnapshot(userId: UUID, notice: OfficialNotice)
   if (itemsError) throw new RepositoryError('Não foi possível carregar os estados do seu plano.');
   const plan = mapPlan(planRow);
   const items = itemRows.map(mapPlanItem);
-  const inserted = await bootstrapCanonicalSubjects(plan, items);
+  const inserted = await bootstrapCanonicalSubjects(plan, items, notice.stableKey);
   if (!inserted) return { plan, items };
 
   const { data: refreshedRows, error: refreshError } = await client
@@ -112,7 +112,7 @@ async function getOrCreatePlan(userId: UUID, notice: OfficialNotice): Promise<St
 
   if (!error) {
     const plan = mapPlan(data);
-    await bootstrapCanonicalSubjects(plan, []);
+    await bootstrapCanonicalSubjects(plan, [], notice.stableKey);
     return plan;
   }
   if (error.code === '23505') {
@@ -122,9 +122,9 @@ async function getOrCreatePlan(userId: UUID, notice: OfficialNotice): Promise<St
   throw new RepositoryError('Não foi possível criar seu plano de estudos.');
 }
 
-async function bootstrapCanonicalSubjects(plan: StudyPlan, existingItems: readonly StudyPlanItem[]) {
+async function bootstrapCanonicalSubjects(plan: StudyPlan, existingItems: readonly StudyPlanItem[], noticeStableKey: string) {
   const client = requireClient();
-  const canonicalKeys = Object.keys(CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY);
+  const canonicalKeys = Object.keys(CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY).filter((key) => key.startsWith(`${noticeStableKey}/`));
   const { data: subjectRows, error: subjectsError } = await client
     .from('syllabus_nodes')
     .select('*')

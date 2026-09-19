@@ -4,17 +4,19 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthLoadingScreen } from '@/components/auth-loading-screen';
 import { palette } from '@/constants/design';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
+import { ContestProvider, useContest } from '@/providers/contest-provider';
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <RootNavigator />
+      <ContestProvider><RootNavigator /></ContestProvider>
     </AuthProvider>
   );
 }
 
 function RootNavigator() {
   const { isLoading, session } = useAuth();
+  const { catalogKey } = useContest();
 
   if (isLoading) return <AuthLoadingScreen />;
 
@@ -22,6 +24,7 @@ function RootNavigator() {
     <>
       <StatusBar style="dark" />
       <Stack
+        key={`${session?.user.id ?? 'guest'}:${catalogKey}`}
         screenOptions={{
           contentStyle: { backgroundColor: palette.canvas },
           headerShadowVisible: false,

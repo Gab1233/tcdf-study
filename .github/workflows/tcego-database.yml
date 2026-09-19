@@ -1,0 +1,23 @@
+name: Validate TCE-GO database migrations
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tcego-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase start && supabase db reset --local
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Exercise catalog, decimals, RLS-facing RPCs, FCC scoring, mock exams and transverse time
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/tcego_01000_01100.sql
+      - if: always()
+        run: supabase stop --no-backup

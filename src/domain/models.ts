@@ -104,8 +104,8 @@ export interface StudyPlanItem {
   studyPlanId: UUID;
   officialNoticeId: UUID;
   syllabusNodeId: UUID;
-  difficulty: 1 | 2 | 3 | 4 | 5 | null;
-  volume: 1 | 2 | 3 | 4 | 5 | null;
+  difficulty: number | null;
+  volume: number | null;
   topicPriority: TopicPriority | null;
   studyCycle: StudyCycle | null;
   currentStudyState: StudyState;
@@ -302,7 +302,7 @@ export interface QuestionBatch {
   studyPlanId: UUID;
   studyPlanItemId: UUID;
   studySessionId: UUID | null;
-  scoringPolicyCode: 'CEBRASPE_RIGHT_MINUS_WRONG';
+  scoringPolicyCode: 'CEBRASPE_RIGHT_MINUS_WRONG' | 'FCC_CORRECT_COUNT';
   scoringPolicyVersion: string;
   studyDate: LocalDate;
   timeZone: typeof STUDY_TIME_ZONE;
@@ -313,7 +313,8 @@ export interface QuestionBatch {
   blankCount: number;
   firstSeenCount: number;
   repeatedCount: number;
-  originKind: 'PRACTICE';
+  originKind: 'PRACTICE' | 'AI_GENERATED';
+  sourceKind?: 'REFERENCE_MATERIAL' | 'AI_GENERATED' | 'UNKNOWN';
   status: 'ACTIVE' | 'VOIDED';
   creationOperationId: UUID;
   createdAt: ISOInstant;
@@ -454,6 +455,8 @@ export interface MockExam {
   p1: ExamSection;
   p2: ExamSection;
   p3: ExamSection;
+  scoringPolicyCode?: 'CEBRASPE_RIGHT_MINUS_WRONG' | 'FCC_CORRECT_COUNT';
+  examStructureCode?: 'TCDF_P1_P2_P3' | 'TCEGO_GERAIS_ESPECIFICOS';
   note: string | null;
   status: 'ACTIVE' | 'VOIDED';
   creationOperationId: UUID;
@@ -478,7 +481,7 @@ export interface EssayPractice {
   studyPlanItemId: UUID | null;
   practiceDate: LocalDate;
   timeZone: typeof STUDY_TIME_ZONE;
-  practiceKind: 'DISCURSIVE_QUESTION' | 'TECHNICAL_INFORMATION';
+  practiceKind: 'DISCURSIVE_QUESTION' | 'TECHNICAL_INFORMATION' | 'ARGUMENTATIVE_ESSAY';
   theme: string;
   prompt: string | null;
   sourceLabel: string | null;

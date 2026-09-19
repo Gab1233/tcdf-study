@@ -5,6 +5,7 @@ import { isMissingOptionalSchema } from '@/domain/schema-capability';
 import { supabase } from '@/lib/supabase';
 import { RepositoryError } from './catalog-repository';
 import { readAllPages } from './pagination';
+import { scoringPolicyForNotice, type ScoringPolicyCode } from '@/domain/calculations';
 
 export const DASHBOARD_TIME_ZONE = 'America/Fortaleza';
 
@@ -13,6 +14,7 @@ export type QuestionMetrics = {
   total: number; correct: number; wrong: number; blank: number; net: number;
   grossPercent: number | null; netPercent: number | null;
   firstSeen: number; repeated: number; firstSeenPercent: number | null; repeatedPercent: number | null;
+  scoringPolicyCode: ScoringPolicyCode;
 };
 export type SubjectTime = { id: string; name: string; seconds: number; percent: number };
 export type SubjectQuestions = { id: string; name: string; historical: boolean; metrics: QuestionMetrics };
@@ -37,13 +39,14 @@ export type DashboardSnapshot = {
 
 type Row = Record<string, any>;
 
-export async function getDashboardSnapshot(userId: UUID, range: DateRange, resolvedPlan?: {id:string;official_notice_id:string}): Promise<DashboardSnapshot | null> {
+export async function getDashboardSnapshot(userId: UUID, range: DateRange, resolvedPlan?: {id:string;official_notice_id:string;notice_stable_key?:string}): Promise<DashboardSnapshot | null> {
   const client = requireClient();
   const planResult = resolvedPlan ? {data:resolvedPlan,error:null} : await client.from('study_plans').select('id, official_notice_id').eq('user_id', userId).in('status', ['ACTIVE', 'DRAFT']).order('updated_at', { ascending: false }).limit(1).maybeSingle();
   const { data: plan, error: planError }=planResult;
   if (planError) throw new RepositoryError('Não foi possível localizar o plano atual.');
   if (!plan) return null;
   const planId = plan.id as string;
+  const scoringPolicy = scoringPolicyForNotice(resolvedPlan?.notice_stable_key ?? 'official-notice:tcdf:analista:v2');
 
   let items:Row[],nodes:Row[],blocks:Row[],batches:Row[],reviewRows:Row[],exams:Row[],essays:Row[],goalData:Row[],essayActivities:Row[];
   try {[items,nodes,blocks,batches,reviewRows,exams,essays,goalData]=await Promise.all([
@@ -114,14 +117,14 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange, resol
   if (essayActualInRange > 0) subjectSeconds.set('essay', { name: 'Discursiva', seconds: essayActualInRange });
   const subjectTimes = [...subjectSeconds].map(([id, value]) => ({ id, name: value.name, seconds: value.seconds, percent: actualSeconds > 0 ? value.seconds / actualSeconds * 100 : 0 })).sort((a, b) => b.seconds - a.seconds);
 
-  const questions = questionMetrics(batches);
+  const questions = questionMetrics(batches, scoringPolicy);
   const batchesBySubject = new Map<string, { name: string; historical: boolean; rows: Row[] }>();
   for (const batch of batches) {
     const subject = subjectForItem(batch.study_plan_item_id);
     const entry = batchesBySubject.get(subject.id) ?? { name: subject.name, historical: subject.historical, rows: [] };
     entry.rows.push(batch); entry.historical ||= subject.historical; batchesBySubject.set(subject.id, entry);
   }
-  const questionsBySubject = [...batchesBySubject].map(([id, entry]) => ({ id, name: entry.name, historical: entry.historical, metrics: questionMetrics(entry.rows) })).sort((a, b) => b.metrics.total - a.metrics.total);
+  const questionsBySubject = [...batchesBySubject].map(([id, entry]) => ({ id, name: entry.name, historical: entry.historical, metrics: questionMetrics(entry.rows, scoringPolicy) })).sort((a, b) => b.metrics.total - a.metrics.total);
 
   const rhythmMap = new Map(eachDate(range).map((date) => [date, { date, actualSeconds: 0, questions: 0 }]));
   allocations.forEach((row) => { const day = rhythmMap.get(row.study_date); if (day) day.actualSeconds += Number(row.actual_duration_seconds); });
@@ -155,14 +158,15 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange, resol
     subjectTimes, rhythm: [...rhythmMap.values()], questions, questionsBySubject,
     coverage, mastery, masteryAvailable, goals,
     reviews: { scheduled: reviewRows.filter((row) => row.status !== 'CANCELLED' && row.status !== 'RESCHEDULED' && row.scheduled_date >= range.start && row.scheduled_date <= range.end).length, completed: completed.length, overdueNow: reviewRows.filter((row) => row.status === 'SCHEDULED' && row.scheduled_date < today).length, results: resultCounts },
-    mockExams: { count: exams.length, lastDate: exams.at(-1)?.exam_date ?? null, metrics: questionMetrics(examRows), evolution: exams.map((exam, index) => ({ date: exam.exam_date, net: examRows[index].correct_count - examRows[index].wrong_count })) },
+    mockExams: { count: exams.length, lastDate: exams.at(-1)?.exam_date ?? null, metrics: questionMetrics(examRows, scoringPolicy), evolution: exams.map((exam, index) => ({ date: exam.exam_date, net: scoringPolicy === 'FCC_CORRECT_COUNT' ? examRows[index].correct_count : examRows[index].correct_count - examRows[index].wrong_count })) },
     essays: { count: essays.length, corrected: corrected.length, lastDate: essays.at(-1)?.practice_date ?? null, lastScorePercent: latestCorrected ? score(latestCorrected) : null, averagePercent: corrected.length ? corrected.reduce((sum, row) => sum + score(row), 0) / corrected.length : null },
   };
 }
 
-function questionMetrics(rows: Row[]): QuestionMetrics {
+function questionMetrics(rows: Row[], scoringPolicyCode: ScoringPolicyCode): QuestionMetrics {
   const sums = rows.reduce<Pick<QuestionMetrics, 'total' | 'correct' | 'wrong' | 'blank' | 'firstSeen' | 'repeated'>>((a, row) => ({ total: a.total + Number(row.total_count), correct: a.correct + Number(row.correct_count), wrong: a.wrong + Number(row.wrong_count), blank: a.blank + Number(row.blank_count), firstSeen: a.firstSeen + Number(row.first_seen_count ?? 0), repeated: a.repeated + Number(row.repeated_count ?? 0) }), { total: 0, correct: 0, wrong: 0, blank: 0, firstSeen: 0, repeated: 0 });
-  return { ...sums, net: sums.correct - sums.wrong, grossPercent: sums.total ? sums.correct / sums.total * 100 : null, netPercent: sums.total ? (sums.correct - sums.wrong) / sums.total * 100 : null, firstSeenPercent: sums.total ? sums.firstSeen / sums.total * 100 : null, repeatedPercent: sums.total ? sums.repeated / sums.total * 100 : null };
+  const score = scoringPolicyCode === 'FCC_CORRECT_COUNT' ? sums.correct : sums.correct - sums.wrong;
+  return { ...sums, scoringPolicyCode, net: score, grossPercent: sums.total ? sums.correct / sums.total * 100 : null, netPercent: sums.total ? score / sums.total * 100 : null, firstSeenPercent: sums.total ? sums.firstSeen / sums.total * 100 : null, repeatedPercent: sums.total ? sums.repeated / sums.total * 100 : null };
 }
 function relationOne(value: Row | Row[] | null): Row | null { return Array.isArray(value) ? value[0] ?? null : value; }
 function addTime(map: Map<string, { name: string; seconds: number }>, subject: { id: string; name: string }, seconds: number) { const value = map.get(subject.id) ?? { name: subject.name, seconds: 0 }; value.seconds += seconds; map.set(subject.id, value); }

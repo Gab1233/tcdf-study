@@ -3,8 +3,10 @@ import {
   tcdfAnalystNoticeV2Import,
   tcdfAnalystSyllabusNodes,
 } from '@/data/tcdf-analista-v2';
+import { tcegoA01Notice, tcegoA01NoticeImport, tcegoA01SyllabusNodes } from '@/data/tcego-a01-2026';
 import type { NoticeImport, OfficialNotice, SyllabusNode, UUID } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
+import { readAllPages } from './pagination';
 
 export type OfficialCatalog = {
   notice: OfficialNotice;
@@ -27,13 +29,18 @@ export const localOfficialCatalog: OfficialCatalog = {
   source: 'LOCAL_FALLBACK',
 };
 
-export async function getApprovedOfficialCatalog(): Promise<OfficialCatalog> {
+export const localTcegoCatalog: OfficialCatalog = { notice: tcegoA01Notice, noticeImport: tcegoA01NoticeImport, nodes: [...tcegoA01SyllabusNodes], source: 'LOCAL_FALLBACK' };
+export type CatalogKey = 'TCDF_ANALYST_V2' | 'TCEGO_A01_2026';
+export const localCatalogs: Readonly<Record<CatalogKey, OfficialCatalog>> = { TCDF_ANALYST_V2: localOfficialCatalog, TCEGO_A01_2026: localTcegoCatalog };
+
+export async function getApprovedOfficialCatalog(stableKey: string = tcdfAnalystNoticeV2.stableKey): Promise<OfficialCatalog> {
   if (!supabase) throw new RepositoryError('Supabase não configurado. Exibindo o catálogo local validado.');
+  const client = supabase;
 
   const { data: noticeRow, error: noticeError } = await supabase
     .from('official_notices')
     .select('*')
-    .eq('stable_key', tcdfAnalystNoticeV2.stableKey)
+    .eq('stable_key', stableKey)
     .maybeSingle();
   if (noticeError) throw new RepositoryError('Não foi possível carregar o edital aprovado do Supabase.');
   if (!noticeRow) throw new RepositoryError('O catálogo aprovado ainda não foi carregado no Supabase.');
@@ -49,13 +56,11 @@ export async function getApprovedOfficialCatalog(): Promise<OfficialCatalog> {
     .single();
   if (importError) throw new RepositoryError('Não foi possível confirmar a importação aprovada do edital.');
 
-  const { data: nodeRows, error: nodesError } = await supabase
-    .from('syllabus_nodes')
-    .select('*')
-    .eq('official_notice_id', noticeRow.id)
-    .order('order_path');
-  if (nodesError) throw new RepositoryError('Não foi possível carregar a estrutura oficial do edital.');
-  if (nodeRows.length !== 317) throw new RepositoryError(`O catálogo remoto retornou ${nodeRows.length} de 317 nós esperados.`);
+  let nodeRows: Record<string, unknown>[];
+  try { nodeRows = await readAllPages<Record<string, unknown>>((from,to)=>client.from('syllabus_nodes').select('*').eq('official_notice_id', noticeRow.id).order('order_path').range(from,to)); }
+  catch { throw new RepositoryError('Não foi possível carregar a estrutura oficial completa do edital.'); }
+  const expected = localCatalogs[stableKey === tcegoA01Notice.stableKey ? 'TCEGO_A01_2026' : 'TCDF_ANALYST_V2'].nodes.length;
+  if (nodeRows.length !== expected) throw new RepositoryError(`O catálogo remoto retornou ${nodeRows.length} de ${expected} nós esperados para o concurso selecionado.`);
 
   return {
     notice: mapNotice(noticeRow),
