@@ -20,6 +20,15 @@ update public.mock_exams set scope_code='WIDE_WITH_GAPS' where id='93000000-0000
 -- Retry da criação não pode desfazer a edição posterior do escopo.
 select public.save_mock_exam_v2('93000000-0000-4000-8000-000000000007','93000000-0000-4000-8000-000000000002','2026-09-25','FULL','T1','Referência',9900,25,21,3,1,45,35,8,2,0,0,0,0,'dirigido','93000000-0000-4000-8000-000000000008',null,'FCC_CORRECT_COUNT','TCEGO_GERAIS_ESPECIFICOS','DIRECTED_UNTIL_2026_09_24');
 select public.create_planned_transverse_block('93000000-0000-4000-8000-000000000010','93000000-0000-4000-8000-000000000010','93000000-0000-4000-8000-000000000002','2026-09-25',9900,'TEST');
+select public.create_planned_study_block('93000000-0000-4000-8000-000000000020','93000000-0000-4000-8000-000000000020','93000000-0000-4000-8000-000000000002','93000000-0000-4000-8000-000000000003','2026-09-25',9900,null);
+do $$ begin
+ begin
+  perform public.save_transverse_study_session('93000000-0000-4000-8000-000000000021','93000000-0000-4000-8000-000000000021','93000000-0000-4000-8000-000000000002','2026-09-25',3600,'TEST','não deve salvar','93000000-0000-4000-8000-000000000020');
+  raise exception 'bloco comum aceitou realização transversal';
+ exception when check_violation then null; end;
+ if exists(select 1 from public.study_sessions where id='93000000-0000-4000-8000-000000000021') then raise exception 'sessão inválida foi criada';end if;
+ if exists(select 1 from public.study_session_day_allocations where study_session_id='93000000-0000-4000-8000-000000000021') then raise exception 'alocação inválida foi criada';end if;
+end $$;
 select public.save_transverse_study_session('93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000002','2026-09-25',3600,'TEST','parcial','93000000-0000-4000-8000-000000000010');
 do $$ begin if (select status from public.planned_study_blocks where id='93000000-0000-4000-8000-000000000010')<>'PARTIALLY_COMPLETED' then raise exception 'bloco transversal não ficou parcial';end if;end $$;
 select public.save_transverse_study_session('93000000-0000-4000-8000-000000000012','93000000-0000-4000-8000-000000000012','93000000-0000-4000-8000-000000000002','2026-09-25',6300,'TEST','conclusão','93000000-0000-4000-8000-000000000010');

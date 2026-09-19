@@ -14,7 +14,7 @@ import { getPlannedBlock } from '@/data/repositories/planning-repository';
 import { getStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
 import { palette } from '@/constants/design';
 import type { StudyActivityKind, StudyPlan, StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
-import { linkedTransverseContext, unlinkedTransverseContext } from '@/domain/transverse-registration';
+import { registrationContextForBlock, unlinkedTransverseContext } from '@/domain/transverse-registration';
 import { useOfficialCatalog } from '@/hooks/use-official-catalog';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -86,15 +86,15 @@ export default function RegisterScreen() {
     if (!selectedSubjectId && subjects[0]) setSelectedSubjectId(subjects[0].id);
   }, [selectedSubjectId, subjects]);
   useEffect(() => {
-    if (!form.studyPlanItemId && visibleItems[0]) setForm((current) => ({ ...current, studyPlanItemId: visibleItems[0].id }));
-  }, [form.studyPlanItemId, visibleItems]);
+    if (!linkedTransverseBlockId && !form.studyPlanItemId && visibleItems[0]) setForm((current) => ({ ...current, studyPlanItemId: visibleItems[0].id }));
+  }, [form.studyPlanItemId, linkedTransverseBlockId, visibleItems]);
   useEffect(() => {
     if (!plannedBlockId || (plannedBlockId === loadedLinkId && (linkedBlockId||linkedTransverseBlockId)) || loading) return;
     void getPlannedBlock(plannedBlockId as UUID).then((block) => {
-      if(block.transverseCategory){const context=linkedTransverseContext({...block,transverseCategory:block.transverseCategory});setLinkedTransverseBlockId(context.blockId);setLinkedBlockId(null);setTransverseRemainingSeconds(context.remainingSeconds);setTransverse({date:context.date,category:context.category,minutes:context.minutes,note:context.note});}
-      else {setLinkedBlockId(block.id);setLinkedTransverseBlockId(null);setTransverseRemainingSeconds(null);}
+      const context=registrationContextForBlock(block);
+      if(context.kind==='TRANSVERSE'){setLinkedTransverseBlockId(context.transverse.blockId);setLinkedBlockId(null);setTransverseRemainingSeconds(context.transverse.remainingSeconds);setTransverse({date:context.transverse.date,category:context.transverse.category,minutes:context.transverse.minutes,note:context.transverse.note});setForm(emptyForm());}
+      else {setLinkedBlockId(context.common.blockId);setLinkedTransverseBlockId(null);setTransverseRemainingSeconds(null);setForm(current=>({...current,date:context.common.date,plannedMinutes:context.common.plannedMinutes,studyPlanItemId:context.common.studyPlanItemId}));}
       setLoadedLinkId(plannedBlockId);
-      setForm((current) => ({ ...current, date: block.plannedStudyDate, plannedMinutes: String(Math.round(block.plannedDurationSeconds / 60)), studyPlanItemId: block.studyPlanItemId ?? '' }));
       const item = items.find((candidate) => candidate.id === block.studyPlanItemId);
       const node = item ? nodesById.get(item.syllabusNodeId) : null;
       if (node) setSelectedSubjectId(subjectOf(node, nodesById)?.id ?? '');
@@ -164,7 +164,7 @@ export default function RegisterScreen() {
     setSaving(true);setError(null);try{await saveTransverseStudySession({sessionId:transverseOperationId,operationId:transverseOperationId,studyPlanId:plan.id,studyDate:transverse.date,actualDurationSeconds:minutes*60,category:transverse.category,note:transverse.note,plannedStudyBlockId:linkedTransverseBlockId});setTransverseOperationId(createUuid());setTransverse(current=>({...current,minutes:'',note:''}));if(linkedTransverseBlockId){const refreshed=await getPlannedBlock(linkedTransverseBlockId);setTransverseRemainingSeconds(Math.max(0,refreshed.plannedDurationSeconds-refreshed.actualDurationSeconds));}setConfirmation('Atividade transversal realizada foi salva sem disciplina artificial.');await load()}catch(caught){setError(caught instanceof Error?caught.message:'Não foi possível salvar.')}finally{setSaving(false)}
   }
 
-  function unlinkTransverse(){const context=unlinkedTransverseContext(todayInFortaleza());setLinkedTransverseBlockId(context.blockId);setTransverseRemainingSeconds(context.remainingSeconds);setLoadedLinkId(null);setTransverse({date:context.date,minutes:context.minutes,category:context.category,note:context.note});router.replace('/registrar');}
+  function unlinkTransverse(){const context=unlinkedTransverseContext(todayInFortaleza());setLinkedTransverseBlockId(context.blockId);setTransverseRemainingSeconds(context.remainingSeconds);setLoadedLinkId(null);setTransverseOperationId(createUuid());setTransverse({date:context.date,minutes:context.minutes,category:context.category,note:context.note});router.replace('/registrar');}
 
   return <AppScreen title="Registrar" subtitle="Registre uma sessão de estudo" statusMessage="Sessões pessoais protegidas pela sua conta">
     {isTcego&&<Card><Text style={styles.recentTitle}>Atividade transversal realizada</Text><Text style={styles.muted}>Registro manual canônico de teste, correção, fechamento ou relatório. Não cria disciplina e não duplica a duração informativa do simulado.</Text>{linkedTransverseBlockId&&<View style={styles.editBanner}><Text style={styles.editText}>Vinculado ao bloco · saldo de referência {Math.round((transverseRemainingSeconds??0)/60)} min. Informe somente o tempo efetivamente realizado.</Text><Pressable onPress={unlinkTransverse}><Text style={styles.linkText}>Iniciar registro avulso</Text></Pressable></View>}<View style={styles.options}>{(['TEST','CORRECTION','CLOSING','REPORT'] as const).map(category=><Choice key={category} label={{TEST:'Teste',CORRECTION:'Correção',CLOSING:'Fechamento',REPORT:'Relatório'}[category]} selected={transverse.category===category} onPress={()=>setTransverse({...transverse,category})}/>)}</View><View style={sharedStyles.grid}><Input label="Data (AAAA-MM-DD)" value={transverse.date} onChangeText={date=>setTransverse({...transverse,date})}/><Input label="Tempo realizado (minutos)" keyboardType="number-pad" value={transverse.minutes} onChangeText={minutes=>setTransverse({...transverse,minutes})}/></View><FieldLabel text="Observação (opcional)"/><TextInput accessibilityLabel="Observação transversal" maxLength={2000} value={transverse.note} onChangeText={note=>setTransverse({...transverse,note})} style={styles.input}/><Pressable disabled={saving} onPress={()=>void saveTransverse()} style={[sharedStyles.button,saving&&styles.disabled]}><Text style={sharedStyles.buttonText}>Salvar atividade transversal</Text></Pressable></Card>}

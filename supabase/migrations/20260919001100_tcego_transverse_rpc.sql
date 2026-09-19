@@ -12,7 +12,7 @@ begin
   if p_category not in ('TEST','CORRECTION','CLOSING','REPORT') then raise exception 'Categoria transversal inválida.' using errcode='22023'; end if;
   if p_planned_study_block_id is not null then
     select * into linked_block from public.planned_study_blocks where id=p_planned_study_block_id for update;
-    if not found or linked_block.study_plan_id<>p_study_plan_id or linked_block.planned_study_date<>p_study_date or linked_block.transverse_category<>p_category or linked_block.status in ('CANCELLED','RESCHEDULED') then raise exception 'Bloco transversal indisponível ou incompatível.' using errcode='23514'; end if;
+    if not found or linked_block.study_plan_id<>p_study_plan_id or linked_block.planned_study_date<>p_study_date or linked_block.transverse_category is null or linked_block.transverse_category is distinct from p_category or linked_block.status in ('CANCELLED','RESCHEDULED') then raise exception 'Bloco transversal indisponível ou incompatível.' using errcode='23514'; end if;
   end if;
   insert into public.study_sessions(id,study_plan_id,planned_study_block_id,creation_operation_id,activity_kind,study_date,actual_duration_seconds,note,transverse_category,provenance_kind,provenance_source_field,provenance_methodology_version)
   values(p_session_id,p_study_plan_id,p_planned_study_block_id,p_operation_id,'MIXED',p_study_date,p_actual_duration_seconds,nullif(btrim(p_note),''),p_category,'OBSERVED_ACTIVITY','manual_transverse_activity','tcego-transverse-v2') returning * into result;
@@ -24,6 +24,28 @@ exception when unique_violation then
   raise;
 end $$;
 grant execute on function public.save_transverse_study_session(uuid,uuid,uuid,date,integer,text,text,uuid) to authenticated;
+
+-- Substitui a função legada sem alterar migrations aplicadas: exclusões vinculadas
+-- usam o mesmo lock de linha das inserções para manter o status do bloco coerente.
+create or replace function public.delete_manual_study_session(p_session_id uuid)
+returns boolean language plpgsql security invoker set search_path='' as $$
+declare block_id uuid; deleted_count integer; block_record public.planned_study_blocks;
+begin
+  select planned_study_block_id into block_id from public.study_sessions where id=p_session_id;
+  if not found then return false; end if;
+  if block_id is not null then
+    select * into block_record from public.planned_study_blocks where id=block_id for update;
+  end if;
+  delete from public.study_sessions where id=p_session_id;
+  get diagnostics deleted_count=row_count;
+  if deleted_count<>1 then return false; end if;
+  if block_id is not null and block_record.provenance_source_field='manual_session_form' and not exists(select 1 from public.study_sessions where planned_study_block_id=block_id) then
+    delete from public.planned_study_blocks where id=block_id;
+  end if;
+  return true;
+end $$;
+revoke all on function public.delete_manual_study_session(uuid) from public;
+grant execute on function public.delete_manual_study_session(uuid) to authenticated;
 
 create or replace function public.create_planned_transverse_block(p_block_id uuid,p_operation_id uuid,p_study_plan_id uuid,p_study_date date,p_duration_seconds integer,p_category text)
 returns public.planned_study_blocks language plpgsql security invoker set search_path='' as $$
