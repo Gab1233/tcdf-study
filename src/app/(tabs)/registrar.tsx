@@ -14,7 +14,7 @@ import { getPlannedBlock } from '@/data/repositories/planning-repository';
 import { getStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
 import { palette } from '@/constants/design';
 import type { StudyActivityKind, StudyPlan, StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
-import { registrationContextForBlock, unlinkedTransverseContext } from '@/domain/transverse-registration';
+import { beginBlockRegistration, commonSessionIdentity, registrationContextForBlock, unlinkedTransverseContext } from '@/domain/transverse-registration';
 import { useOfficialCatalog } from '@/hooks/use-official-catalog';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -92,14 +92,17 @@ export default function RegisterScreen() {
     if (!plannedBlockId || (plannedBlockId === loadedLinkId && (linkedBlockId||linkedTransverseBlockId)) || loading) return;
     void getPlannedBlock(plannedBlockId as UUID).then((block) => {
       const context=registrationContextForBlock(block);
-      if(context.kind==='TRANSVERSE'){setLinkedTransverseBlockId(context.transverse.blockId);setLinkedBlockId(null);setTransverseRemainingSeconds(context.transverse.remainingSeconds);setTransverse({date:context.transverse.date,category:context.transverse.category,minutes:context.transverse.minutes,note:context.transverse.note});setForm(emptyForm());}
-      else {setLinkedBlockId(context.common.blockId);setLinkedTransverseBlockId(null);setTransverseRemainingSeconds(null);setForm(current=>({...current,date:context.common.date,plannedMinutes:context.common.plannedMinutes,studyPlanItemId:context.common.studyPlanItemId}));}
+      const nextOperationId=createUuid();
+      const identity=beginBlockRegistration({editing,operationId,linkedBlockId,linkedTransverseBlockId,transverseOperationId},context,nextOperationId);
+      setEditing(null);setOperationId(identity.operationId as UUID);setLinkedBlockId(identity.linkedBlockId as UUID|null);setLinkedTransverseBlockId(identity.linkedTransverseBlockId as UUID|null);setTransverseOperationId(identity.transverseOperationId as UUID);
+      if(context.kind==='TRANSVERSE'){setTransverseRemainingSeconds(context.transverse.remainingSeconds);setTransverse({date:context.transverse.date,category:context.transverse.category,minutes:context.transverse.minutes,note:context.transverse.note});setForm(emptyForm());}
+      else {setTransverseRemainingSeconds(null);setTransverse(current=>({...current,minutes:'',note:''}));setForm({...emptyForm(),date:context.common.date,plannedMinutes:context.common.plannedMinutes,studyPlanItemId:context.common.studyPlanItemId});}
       setLoadedLinkId(plannedBlockId);
       const item = items.find((candidate) => candidate.id === block.studyPlanItemId);
       const node = item ? nodesById.get(item.syllabusNodeId) : null;
       if (node) setSelectedSubjectId(subjectOf(node, nodesById)?.id ?? '');
     }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Não foi possível abrir o bloco planejado.'));
-  }, [items, linkedBlockId, linkedTransverseBlockId, loadedLinkId, loading, nodesById, plannedBlockId]);
+  }, [editing, items, linkedBlockId, linkedTransverseBlockId, loadedLinkId, loading, nodesById, operationId, plannedBlockId, transverseOperationId]);
 
   function chooseSubject(id: string) {
     const first = items.find((item) => {
@@ -120,12 +123,13 @@ export default function RegisterScreen() {
     if (form.note.length > 2000) return setError('A observação deve ter no máximo 2.000 caracteres.');
     setSaving(true); setError(null); setConfirmation(null);
     try {
+      const identity=commonSessionIdentity({editing,operationId,linkedBlockId});
       await saveManualStudySession({
         activityKind: form.activityKind, actualDurationSeconds: actualMinutes * 60,
-        expectedUpdatedAt: editing?.updatedAt ?? null, note: form.note, operationId,
+        expectedUpdatedAt: identity.expectedUpdatedAt, note: form.note, operationId,
         plannedDurationSeconds: plannedMinutes ? plannedMinutes * 60 : null,
-        plannedStudyBlockId: editing?.plannedStudyBlockId ?? linkedBlockId,
-        sessionId: editing?.id ?? operationId, studyDate: form.date,
+        plannedStudyBlockId: identity.plannedStudyBlockId as UUID|null,
+        sessionId: identity.sessionId as UUID, studyDate: form.date,
         studyPlanId: plan.id, studyPlanItemId: form.studyPlanItemId as UUID,
       });
       setConfirmation(editing ? 'Correção salva no Supabase.' : 'Sessão salva no Supabase.');
