@@ -14,10 +14,12 @@ function loadTs(file, exports) {
 const catalog = loadTs('src/data/tcego-a01-2026.ts',['tcegoA01Notice','tcegoA01NoticeImport','tcegoA01SyllabusNodes']);
 const plan = loadTs('src/domain/tcego-plan.ts',['TCEGO_SUBJECT_STRATEGY','TCEGO_INITIAL_DURATION_DEFAULTS','restoreTcegoDurationDefaults','tcegoDaySuggestion','tcegoPlannedTotals','calculateReferenceIpe','tcegoEssayBudgetMinutes']);
 const scoring = loadTs('src/domain/calculations.ts',['calculateQuestionResult']);
+const presentationModule = loadTs('src/domain/catalog-presentation.ts',['buildCatalogPresentation','displayCatalogLabel','displayCatalogPath','ratingCategory','difficultyLabels','volumeLabels']);
 const nodes = catalog.tcegoA01SyllabusNodes;
 const providerSource=fs.readFileSync('src/providers/contest-provider.tsx','utf8');assert(providerSource.includes("catalogKey: 'TCEGO_A01_2026'"));assert(!providerSource.includes('TCDF_ANALYST_V2'));assert(!fs.readFileSync('src/components/app-screen.tsx','utf8').includes('radiogroup'));
 assert.equal(nodes.filter(n=>n.kind==='SECTION').length,2);
 assert.equal(nodes.filter(n=>n.kind==='SUBJECT').length,14);
+assert.equal(nodes.filter(n=>n.kind==='TOPIC').length,156);assert.equal(nodes.filter(n=>n.kind==='SUBTOPIC').length,0);
 assert(!nodes.some(n=>/B02|Tecnologia da Informação|Engenharia de Software/i.test(n.rawSourceText)));
 assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length);
 assert.equal(new Set(nodes.map(n=>n.stableKey)).size,nodes.length);
@@ -37,4 +39,33 @@ const edited=plan.restoreTcegoDurationDefaults(JSON.stringify({[plan.TCEGO_SUBJE
 const sample=['CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','WRONG','WRONG','WRONG','WRONG','BLANK'];
 const fcc=scoring.calculateQuestionResult(sample,'FCC_CORRECT_COUNT'),cebraspe=scoring.calculateQuestionResult(sample,'CEBRASPE_RIGHT_MINUS_WRONG');
 assert.equal(fcc.score,15); assert.equal(fcc.scorePercent,75); assert(Math.abs(fcc.answeredAccuracyPercent-78.947368)<0.0001); assert.equal(cebraspe.score,11); assert(Math.abs(cebraspe.scorePercent-55)<0.0001);
+const presentation = presentationModule.buildCatalogPresentation(nodes);
+const firstSubject = nodes.find(n => n.kind === 'SUBJECT');
+const firstTopic = nodes.find(n => n.parentId === firstSubject.id);
+assert.equal(presentationModule.displayCatalogLabel(firstSubject, presentation), '1');
+assert.equal(presentationModule.displayCatalogLabel(firstTopic, presentation), '1.1');
+const filtered = nodes.filter(n => n.canonicalText.includes(firstTopic.canonicalText));
+assert.equal(presentationModule.displayCatalogLabel(filtered[0], presentation), '1.1');
+assert.strictEqual(filtered[0], firstTopic);
+const reversedPresentation = presentationModule.buildCatalogPresentation([...nodes].reverse());
+assert.deepEqual([...reversedPresentation.labelById], [...presentation.labelById], 'numbering follows catalogue order, not query response order');
+const syntheticSubtopic = {
+  ...firstTopic,
+  id: 'test-only-subtopic',
+  stableKey: `${firstTopic.stableKey}/test-only-subtopic`,
+  parentId: firstTopic.id,
+  kind: 'SUBTOPIC',
+  canonicalText: 'Detalhe sintético para teste de hierarquia',
+  depth: firstTopic.depth + 1,
+  orderPath: `${firstTopic.orderPath}.0001`,
+  originalReference: 'Art. 1',
+};
+const syntheticPresentation = presentationModule.buildCatalogPresentation([...nodes, syntheticSubtopic]);
+assert.equal(presentationModule.displayCatalogLabel(syntheticSubtopic, syntheticPresentation), 'Art. 1', 'official reference takes precedence over editorial numbering');
+assert.equal(presentationModule.displayCatalogPath(syntheticSubtopic, syntheticPresentation), [firstSubject.canonicalText, firstTopic.canonicalText, syntheticSubtopic.canonicalText].join(' › '));
+assert.equal(nodes.length, 172, 'presentation must not create coverage nodes');
+assert.equal(nodes.filter(n => n.kind === 'SUBTOPIC').length, 0, 'synthetic fixture does not modify the production catalogue');
+assert.equal(presentationModule.ratingCategory(null, presentationModule.difficultyLabels), 'Não definido');
+assert.equal(presentationModule.ratingCategory(3.5, presentationModule.difficultyLabels), 'Alta');
+assert.equal(presentationModule.ratingCategory(4.5, presentationModule.volumeLabels), 'Muito grande');
 console.log(`TCE-GO validado: ${nodes.length} nós, 14 disciplinas, ciclos 7+7, fase 182h.`);

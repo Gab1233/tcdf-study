@@ -46,3 +46,7 @@ example
 # generated native folders
 /ios
 /android
+
+# Local UX review captures (not application assets)
+/artifacts/ux/edital-desktop.png
+/artifacts/ux/edital-mobile.png

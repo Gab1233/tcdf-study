@@ -51,3 +51,27 @@ npx --yes eas-cli@latest build --platform android --profile apk
 ```
 
 Exports locais validam empacotamento, não equivalem a teste em dispositivo. Nenhum deploy ou build remoto foi executado nesta entrega.
+
+## Interface e recuperação da UX — PR #15
+
+A atualização textual foi reconciliada com o commit publicado `77a35d438133b8dbfa0c01c9a01b228770a4ca98`. As cinco partes da transferência foram verificadas: GZIP SHA-256 `696f6135621a1259f0c1913a842af291cdbe11a448d38d4ad8c0e9bc58724c5c`; patch original SHA-256 `c13d0ff1bccbf3565cf8bcb1b7cd553f9039db11ed7b7a666062448fbeb44ebf`. O patch original usa uma referência anterior e não deve ser aplicado diretamente sobre o PR atual.
+
+- Edital: 2 grupos, 14 disciplinas e 156 tópicos reais, sem criar subtópicos. Numeração editorial calculada no catálogo completo, ordenada por `orderPath`, antes da busca. Referências oficiais existentes são preservadas; a numeração editorial não altera IDs, texto ou cobertura.
+- Busca e disciplinas expansíveis mantêm contexto, texto selecionável e indicação de estado; é possível recolher os resultados da busca.
+- Meu Plano: navegação por disciplina e conteúdo, filtro A/B/Todos pelo ciclo efetivo, ajustes avançados recolhidos e referências estratégicas separadas. Sobrescritas explícitas de tópicos continuam válidas mesmo quando diferem do ciclo da disciplina.
+- Dificuldade e volume: cinco categorias textuais. Valores fracionados existentes são preservados ao editar outro campo; somente uma escolha explícita grava o inteiro correspondente. Volume representa extensão, não quantidade de tópicos nem dificuldade.
+- Hoje: cronômetros, registros pendentes, resumo e Agenda precedem os formulários. Planejamento, cronômetro sem bloco, sugestão da data e Redação abrem por ações explícitas. Recolher um formulário não desmonta seus controles.
+- Os seletores usam itens persistidos, mantêm caminhos hierárquicos e acompanham uma seleção válida feita externamente. A troca de filtro corrige uma seleção que deixou de estar disponível.
+
+Não há alteração de migrations, autenticação, RLS, catálogo oficial ou dados remotos nesta recuperação. As correções anteriores de transversais, FCC, duração observada e idempotência foram preservadas. As capturas de revisão ficam fora do versionamento; ícones e demais assets do aplicativo permanecem no repositório.
+
+Validação local da versão reconciliada: `npm ci`, `test:tcego`, `test:study-cycle`, `test:study-remodel`, `test:transverse`, `test:diagnostic`, `test:data-export`, `tsc --noEmit`, exports Web/Android e `git diff --check`. Os exports não constituem APK nem teste em dispositivo. O roteiro autenticado abaixo permanece necessário antes do merge e da distribuição.
+
+Interações com Chromium e fixtures locais: formulário recolhido preserva o estado do componente filho; seleção externa do picker A→B permanece; filtros corrigem e limpam seleções inválidas; salvar apenas o estado no Meu Plano envia dificuldade 4,5 e volume 3,5 intactos; escolha explícita de “Muito alta” envia 5 e preserva o outro campo. As gravações foram interceptadas por um repository de teste, sem acessar contas ou dados do Supabase. Isso não substitui login real ou teste Android.
+
+### Conferência manual curta
+
+1. Em Edital, buscar um conteúdo, recolher/expandir resultados e limpar a busca; a numeração deve continuar igual.
+2. Em Meu Plano, testar A/B/Todos, selecionar tópico e salvar apenas o estado de estudo: V/D fracionados devem permanecer intactos. Escolher explicitamente outra categoria deve salvar seu inteiro.
+3. Em Hoje, preencher um planejamento, recolher e reabrir; confirmar valores e seleção. Repetir no cronômetro sem bloco e nos ajustes da grade.
+4. Conferir uma data futura, 25/09 e 02/10; nenhuma realização deve surgir automaticamente. Testar os fluxos autenticados e Android real antes de publicar.

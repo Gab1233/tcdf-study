@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { AppScreen, Card, SectionTitle, sharedStyles } from '@/components/app-screen';
+import { AppScreen, Card, ExpandableSection, SectionTitle, sharedStyles } from '@/components/app-screen';
 import {
   getStudyPlanSnapshot,
   saveStudyPlanItem,
@@ -12,6 +12,8 @@ import { palette } from '@/constants/design';
 import { useOfficialCatalog } from '@/hooks/use-official-catalog';
 import { useAuth } from '@/providers/auth-provider';
 import { TCEGO_PLAN_REFERENCES, TCEGO_SUBJECT_STRATEGY } from '@/domain/tcego-plan';
+import { buildCatalogPresentation, difficultyLabels, displayCatalogLabel, displayCatalogPath, ratingCategory, volumeLabels } from '@/domain/catalog-presentation';
+import { CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY, resolveEffectiveStudyCycle, type TodayStudyCycleFilter } from '@/domain/study-cycle';
 
 const initialValues: StudyPlanItemValues = {
   currentStudyState: 'NOT_STARTED',
@@ -41,6 +43,10 @@ export default function StudyPlanScreen() {
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [cycleFilter, setCycleFilter] = useState<TodayStudyCycleFilter>('ALL');
+  const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
+  const [criteriaOpen, setCriteriaOpen] = useState(false);
+  const presentation = useMemo(() => buildCatalogPresentation(catalog.nodes), [catalog.nodes]);
 
   const selectableNodes = useMemo(
     () => catalog.nodes.filter((node) => node.kind !== 'SECTION'),
@@ -50,12 +56,31 @@ export default function StudyPlanScreen() {
     () => selectableNodes.filter((node) => node.kind === 'SUBJECT'),
     [selectableNodes],
   );
-  const selectedNode = selectableNodes.find((node) => node.id === selectedNodeId) ?? subjects[0] ?? null;
-  const activeSubject = selectedNode
-    ? subjects.find((subject) => selectedNode.stableKey.startsWith(`${subject.stableKey}/`) || selectedNode.id === subject.id) ?? null
-    : null;
+  const matchingNodes = useMemo(() => {
+    if (cycleFilter === 'ALL') return selectableNodes;
+    const nodesById = new Map(catalog.nodes.map((node) => [node.id, node]));
+    const savedItems = [...items.values()];
+    return selectableNodes.filter((node) => {
+      // Browsing the catalogue must not create plan items just to resolve a cycle.
+      // An unsaved node inherits from the nearest saved ancestor, or its subject.
+      let ancestor: SyllabusNode | undefined = node;
+      while (ancestor) {
+        const item = items.get(ancestor.id);
+        if (item) return resolveEffectiveStudyCycle(item, savedItems, catalog.nodes).cycle === cycleFilter;
+        ancestor = ancestor.parentId ? nodesById.get(ancestor.parentId) : undefined;
+      }
+      const subject = presentation.subjectById.get(node.id);
+      return Boolean(subject && CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY[subject.stableKey] === cycleFilter);
+    });
+  }, [catalog.nodes, cycleFilter, items, presentation, selectableNodes]);
+  const visibleSubjects = useMemo(() => {
+    const subjectIds = new Set(matchingNodes.map((node) => presentation.subjectById.get(node.id)?.id));
+    return subjects.filter((subject) => subjectIds.has(subject.id));
+  }, [matchingNodes, presentation, subjects]);
+  const selectedNode = matchingNodes.find((node) => node.id === selectedNodeId) ?? matchingNodes[0] ?? null;
+  const activeSubject = selectedNode ? presentation.subjectById.get(selectedNode.id) ?? null : null;
   const visibleNodes = activeSubject
-    ? selectableNodes.filter((node) => node.id === activeSubject.id || node.stableKey.startsWith(`${activeSubject.stableKey}/`))
+    ? matchingNodes.filter((node) => presentation.subjectById.get(node.id)?.id === activeSubject.id)
     : [];
 
   const loadPlan = useCallback(async () => {
@@ -75,13 +100,17 @@ export default function StudyPlanScreen() {
   useEffect(() => { void loadPlan(); }, [loadPlan, reloadKey]);
 
   useEffect(() => {
-    const nextNode = selectedNode ?? subjects[0];
-    if (!nextNode) return;
-    if (!selectedNodeId) setSelectedNodeId(nextNode.id);
+    const nextNode = selectedNode;
+    if (!nextNode) {
+      setSelectedNodeId(null);
+      return;
+    }
+    if (selectedNodeId !== nextNode.id) setSelectedNodeId(nextNode.id);
     setValues(toEditableValues(items.get(nextNode.id)));
-  }, [items, selectedNode, selectedNodeId, subjects]);
+  }, [items, selectedNode, selectedNodeId]);
 
   function selectNode(node: SyllabusNode) {
+    if (isSaving) return;
     setSelectedNodeId(node.id);
     setValues(toEditableValues(items.get(node.id)));
     setError(null);
@@ -89,7 +118,7 @@ export default function StudyPlanScreen() {
   }
 
   async function save() {
-    if (!user || !selectedNode) return;
+    if (!user || !selectedNode || isSaving) return;
     setIsSaving(true);
     setError(null);
     setConfirmation(null);
@@ -97,7 +126,7 @@ export default function StudyPlanScreen() {
       const saved = await saveStudyPlanItem(user.id as UUID, catalog.notice, selectedNode, values);
       setItems((current) => new Map(current).set(saved.syllabusNodeId, saved));
       setValues(toEditableValues(saved));
-      setConfirmation(`Alterações de “${selectedNode.canonicalText}” salvas no Supabase.`);
+      setConfirmation(`Alterações de “${selectedNode.canonicalText}” salvas.`);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Não foi possível salvar.');
     } finally {
@@ -122,25 +151,22 @@ export default function StudyPlanScreen() {
       {warning && <Feedback text={`${warning} Para salvar, o catálogo deve estar carregado no projeto Supabase.`} warning />}
       {error && <Feedback text={error} />}
 
+      {!loading && <>
+        <SectionTitle>Conteúdo do plano</SectionTitle>
+        <View style={styles.options}>{(['A', 'B', 'ALL'] as const).map((cycle) => <Choice key={cycle} label={cycle === 'ALL' ? 'Todos' : `Ciclo ${cycle}`} selected={cycleFilter === cycle} onPress={() => { if (isSaving) return; setCycleFilter(cycle); setConfirmation(null); }}/>)}</View>
+        <Text style={styles.fieldHelp}>O filtro usa o ciclo efetivo de cada conteúdo e respeita suas sobrescritas.</Text>
+        {!selectedNode && <Card><Text style={styles.fieldHelp}>Nenhum conteúdo neste ciclo. Escolha outro ciclo ou Todos.</Text></Card>}
+      </>}
       {!loading && selectedNode && (
         <>
-          {catalog.notice.stableKey.startsWith('official-notice:tcego:') && <>
-            <SectionTitle>Referências do planejamento</SectionTitle>
-            <Card>
-              <Text style={styles.label}>{TCEGO_PLAN_REFERENCES.version} · 19/09/2026 a 02/10/2026</Text>
-              <Text style={styles.fieldHelp}>USER_STRATEGY: referências pessoais, separadas da configuração editável e dos resultados realizados. IPE não é nota oficial, domínio ou prioridade A/B/C.</Text>
-              {TCEGO_SUBJECT_STRATEGY.map((entry) => <Text key={entry.stableKey} style={styles.strategyRow}>{entry.shortName} · {entry.group === 'GERAIS' ? 'Gerais' : 'Específicos'} · ciclo {entry.cycle} · {entry.normalMinutes} min · {entry.examQuestions} questões · V {entry.volume} · D {entry.difficulty} · IPE {entry.referenceIpe} · inéditas {entry.newQuestionsPeriod1}/{entry.newQuestionsPeriod2}</Text>)}
-              <Text style={styles.masteryNote}>Período 1: 420 inéditas de estudo + T1 separado (70) + 60 repetidas. Período 2: 480 inéditas de estudo + T2 separado (70) + 80 repetidas.</Text>
-            </Card>
-          </>}
           <SectionTitle>Disciplina</SectionTitle>
-          <View style={styles.options}>
-            {subjects.map((subject) => (
-              <Choice key={subject.id} label={subject.canonicalText} selected={activeSubject?.id === subject.id} onPress={() => selectNode(subject)} />
+          <View style={styles.subjectGrid}>
+            {visibleSubjects.map((subject) => (
+              <Choice key={subject.id} label={`${displayCatalogLabel(subject,presentation)} · ${subject.canonicalText}`} selected={activeSubject?.id === subject.id} onPress={() => { const node = matchingNodes.find((candidate) => presentation.subjectById.get(candidate.id)?.id === subject.id); if (node) selectNode(node); }} />
             ))}
           </View>
 
-          <SectionTitle>Disciplina, tópico ou subtópico</SectionTitle>
+          <SectionTitle>Conteúdo escolhido</SectionTitle>
           <Card>
             {visibleNodes.map((node) => (
               <Pressable
@@ -151,41 +177,39 @@ export default function StudyPlanScreen() {
                 style={[styles.nodeRow, selectedNode.id === node.id && styles.nodeRowSelected, { paddingLeft: 12 + Math.max(0, node.depth - 1) * 12 }]}>
                 <View style={[styles.stateDot, items.has(node.id) && styles.stateDotSaved]} />
                 <View style={styles.nodeCopy}>
-                  <Text style={styles.nodeKind}>{node.kind === 'SUBJECT' ? 'DISCIPLINA' : node.kind === 'TOPIC' ? 'TÓPICO' : 'SUBTÓPICO'}</Text>
-                  <Text style={styles.nodeName}>{node.originalReference ? `${node.originalReference} · ` : ''}{node.canonicalText}</Text>
+                  <Text style={styles.nodeKind}>{node.kind === 'SUBJECT' ? 'DISCIPLINA' : node.kind === 'TOPIC' ? 'TÓPICO' : 'SUBTÓPICO'} · {displayCatalogLabel(node,presentation)}</Text>
+                  <Text style={styles.nodeName}>{node.canonicalText}</Text>
                 </View>
                 <Text style={styles.nodeState}>{stateLabels[items.get(node.id)?.currentStudyState ?? 'NOT_STARTED']}</Text>
               </Pressable>
             ))}
           </Card>
 
-          <SectionTitle>Configuração do item</SectionTitle>
+          <SectionTitle>Configurar conteúdo</SectionTitle>
           <Card>
+            <Text style={styles.nodeKind}>{displayCatalogLabel(selectedNode,presentation)} · {selectedNode.kind === 'SUBJECT'?'DISCIPLINA':selectedNode.kind === 'TOPIC'?'TÓPICO':'SUBTÓPICO'}</Text>
             <Text accessibilityRole="header" style={styles.editorTitle}>{selectedNode.canonicalText}</Text>
+            <Text style={styles.path}>{displayCatalogPath(selectedNode,presentation)}</Text>
             <Text style={styles.label}>Estado de estudo</Text>
-            <View style={styles.options}>
-              {(Object.keys(stateLabels) as StudyState[]).map((state) => (
-                <Choice key={state} label={stateLabels[state]} selected={values.currentStudyState === state} onPress={() => setValues({ ...values, currentStudyState: state })} />
-              ))}
-            </View>
-            <Text style={styles.masteryNote}>“Dominado” é sempre uma escolha explícita do usuário; o app não aplica esse estado automaticamente.</Text>
-
-            <OptionField label="Ciclo de estudo" options={[null, 'A', 'B']} value={values.studyCycle} onChange={(studyCycle) => setValues({ ...values, studyCycle })} />
-            <OptionField label="Prioridade do tópico" options={[null, 'A', 'B', 'C']} value={values.topicPriority} onChange={(topicPriority) => setValues({ ...values, topicPriority })} />
-            <MasteryField value={values.declaredMasteryLevel} onChange={(declaredMasteryLevel) => setValues({ ...values, declaredMasteryLevel })} />
-            <NumberField label="Dificuldade" value={values.difficulty} onChange={(difficulty) => setValues({ ...values, difficulty })} />
-            <NumberField label="Volume" value={values.volume} onChange={(volume) => setValues({ ...values, volume })} />
-
-            <View style={sharedStyles.row}>
-              <View style={styles.switchCopy}><Text style={styles.label}>Incluído no plano</Text><Text style={styles.fieldHelp}>Pode ser alterado sem excluir o item.</Text></View>
-              <Switch accessibilityLabel="Incluído no plano" onValueChange={(includedInPlan) => setValues({ ...values, includedInPlan })} value={values.includedInPlan} trackColor={{ true: palette.primarySoft }} thumbColor={values.includedInPlan ? palette.primary : palette.muted} />
-            </View>
-
-            {confirmation && <Feedback success text={confirmation} />}
-            <Pressable accessibilityRole="button" accessibilityState={{ busy: isSaving, disabled: isSaving }} disabled={isSaving} onPress={() => void save()} style={[sharedStyles.button, styles.saveButton, isSaving && styles.disabled]}>
-              {isSaving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={sharedStyles.buttonText}>Salvar no Supabase</Text>}
-            </Pressable>
+            <View style={styles.options}>{(Object.keys(stateLabels) as StudyState[]).map((state)=><Choice key={state} label={stateLabels[state]} selected={values.currentStudyState===state} onPress={()=>setValues({...values,currentStudyState:state})}/>)}</View>
+            <Text style={styles.masteryNote}>“Dominado” é sempre uma escolha explícita; o app não aplica esse estado automaticamente.</Text>
+            <MasteryField value={values.declaredMasteryLevel} onChange={(declaredMasteryLevel)=>setValues({...values,declaredMasteryLevel})}/>
+            <View style={sharedStyles.row}><View style={styles.switchCopy}><Text style={styles.label}>Incluído no plano</Text><Text style={styles.fieldHelp}>Pode ser alterado sem excluir o conteúdo.</Text></View><Switch accessibilityLabel="Incluído no plano" onValueChange={(includedInPlan)=>setValues({...values,includedInPlan})} value={values.includedInPlan} trackColor={{true:palette.primarySoft}} thumbColor={values.includedInPlan?palette.primary:palette.muted}/></View>
+            <ExpandableSection keepMounted expanded={adjustmentsOpen} onToggle={()=>setAdjustmentsOpen(!adjustmentsOpen)} title="Ajustes do conteúdo" subtitle="Dificuldade, volume, prioridade e ciclo">
+              <OptionField label="Sobrescrita de ciclo" options={[null,'A','B']} value={values.studyCycle} onChange={(studyCycle)=>setValues({...values,studyCycle})}/>
+              <OptionField label="Prioridade" options={[null,'A','B','C']} value={values.topicPriority} onChange={(topicPriority)=>setValues({...values,topicPriority})}/>
+              <RatingField help="Esforço para compreender e aplicar. Não representa domínio." label="Dificuldade" labels={difficultyLabels} value={values.difficulty} onChange={(difficulty)=>setValues({...values,difficulty})}/>
+              <RatingField help="Extensão do conteúdo e das normas. Não é quantidade de tópicos." label="Volume" labels={volumeLabels} value={values.volume} onChange={(volume)=>setValues({...values,volume})}/>
+            </ExpandableSection>
+            {confirmation&&<Feedback success text={confirmation}/>}<Pressable accessibilityRole="button" accessibilityState={{busy:isSaving,disabled:isSaving}} disabled={isSaving} onPress={()=>void save()} style={[sharedStyles.button,styles.saveButton,isSaving&&styles.disabled]}>{isSaving?<ActivityIndicator color="#FFFFFF"/>:<Text style={sharedStyles.buttonText}>Salvar alterações</Text>}</Pressable>
           </Card>
+
+          {catalog.notice.stableKey.startsWith('official-notice:tcego:') && <ExpandableSection expanded={criteriaOpen} onToggle={()=>setCriteriaOpen(!criteriaOpen)} title="Critérios do planejamento" subtitle="Referências pessoais, matriz V/D/IPE e cotas">
+              <Text style={styles.label}>{TCEGO_PLAN_REFERENCES.version} · 19/09/2026 a 02/10/2026</Text>
+              <Text style={styles.fieldHelp}>Referência do planejamento: separada da configuração pessoal e dos resultados realizados. IPE não é nota oficial, domínio ou prioridade A/B/C.</Text>
+              {TCEGO_SUBJECT_STRATEGY.map((entry) => <Text key={entry.stableKey} style={styles.strategyRow}>{entry.shortName} · {entry.group === 'GERAIS' ? 'Gerais' : 'Específicos'} · ciclo {entry.cycle} · {entry.normalMinutes} min · {entry.examQuestions} questões · V {entry.volume} · D {entry.difficulty} · IPE {entry.referenceIpe} · inéditas {entry.newQuestionsPeriod1}/{entry.newQuestionsPeriod2}</Text>)}
+              <Text style={styles.masteryNote}>Período 1: 420 inéditas de estudo + T1 separado (70) + 60 repetidas. Período 2: 480 inéditas de estudo + T2 separado (70) + 80 repetidas.</Text>
+          </ExpandableSection>}
         </>
       )}
     </AppScreen>
@@ -213,9 +237,9 @@ function OptionField<T extends 'A' | 'B' | 'C' | null>({ label, onChange, option
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><View style={styles.options}>{options.map((option) => <Choice key={option ?? 'null'} label={option ?? 'Não definido'} selected={value === option} onPress={() => onChange(option)} />)}</View></View>;
 }
 
-function NumberField({ label, onChange, value }: { label: string; onChange: (value: number | null) => void; value: number | null }) {
-  const options = [null, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
-  return <View style={styles.field}><Text style={styles.label}>{label}</Text><View style={styles.options}>{options.map((option) => <Choice key={option ?? 'null'} label={option === null ? 'Não definido' : String(option)} selected={value === option} onPress={() => onChange(option)} />)}</View></View>;
+function RatingField({ help, label, labels, onChange, value }: { help:string; label:string; labels:readonly string[]; onChange:(value:number|null)=>void; value:number|null }) {
+  const displayed=ratingCategory(value,labels);
+  return <View style={styles.field}><Text style={styles.label}>{label}</Text><Text style={styles.fieldHelp}>{help}</Text><View style={styles.options}><Choice label="Não definido" selected={value===null} onPress={()=>onChange(null)}/>{labels.map((name,index)=><Choice key={name} label={name} selected={value!==null&&displayed===name} onPress={()=>onChange(index+1)}/>)}</View>{value!==null&&!Number.isInteger(value)&&<Text style={styles.preserved}>Valor original {value} preservado até uma nova escolha.</Text>}</View>;
 }
 
 function Choice({ label, onPress, selected }: { label: string; onPress: () => void; selected: boolean }) {
@@ -234,7 +258,8 @@ const styles = StyleSheet.create({
   statusCard: { alignItems: 'center', flexDirection: 'row', gap: 10 },
   statusText: { color: palette.muted, fontSize: 14 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choice: { backgroundColor: palette.surface, borderColor: palette.line, borderRadius: 9, borderWidth: 1, maxWidth: 260, minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8 },
+  subjectGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+  choice: { backgroundColor: palette.surface, borderColor: palette.line, borderRadius: 9, borderWidth: 1, maxWidth: 260, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8 },
   choiceSelected: { backgroundColor: palette.primarySoft, borderColor: palette.primary },
   choiceText: { color: palette.ink, fontSize: 13, fontWeight: '600' },
   choiceTextSelected: { color: palette.primary, fontWeight: '800' },
@@ -247,11 +272,13 @@ const styles = StyleSheet.create({
   nodeName: { color: palette.ink, fontSize: 13, lineHeight: 19, marginTop: 2 },
   nodeState: { color: palette.primary, fontSize: 11, fontWeight: '700', maxWidth: 90, textAlign: 'right' },
   editorTitle: { color: palette.ink, fontSize: 19, fontWeight: '700', lineHeight: 26, marginBottom: 20 },
+  path: { color: palette.muted, fontSize: 12, lineHeight: 18, marginBottom: 18, marginTop: -14 },
   label: { color: palette.ink, fontSize: 13, fontWeight: '800', marginBottom: 8 },
   masteryNote: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 9 },
   field: { marginTop: 20 },
   switchCopy: { flex: 1, marginTop: 20 },
   fieldHelp: { color: palette.muted, fontSize: 12 },
+  preserved: { color: palette.primary, fontSize: 11, fontWeight: '700', marginTop: 7 },
   feedback: { backgroundColor: '#FBECEC', borderRadius: 8, marginTop: 18, padding: 12 },
   feedbackSuccess: { backgroundColor: palette.primarySoft },
   feedbackWarning: { backgroundColor: palette.accentSoft },
