@@ -95,7 +95,7 @@ export async function exportPersonalData(userId: string, appVersion: string, now
       'Registros fisicamente excluídos não podem ser recuperados.',
       'Preferências locais podem ser diferentes em outro dispositivo.',
       'Este arquivo contém seus registros. A restauração automática ainda não está implementada.',
-      ...(Object.values(records).some((rows)=>rows.some((row)=>row._schema_compatibility==='PRE_TCEGO_MIGRATION')) ? ['As migrations TCE-GO ainda não estavam disponíveis: campos novos foram marcados como indisponíveis; os registros TCDF legados foram exportados sem ocultar a limitação.'] : []),
+      ...(Object.values(records).some((rows)=>rows.some((row)=>row._schema_compatibility==='PRE_TCEGO_MIGRATION')) ? ['As migrations TCE-GO ainda não estavam disponíveis: campos novos foram marcados como indisponíveis; os registros TCE-GO foram exportados com a indisponibilidade desses campos explicitamente indicada.'] : []),
     ],
     local_preferences: { origin: 'LOCAL_DEVICE', note: 'Somente preferências de domínio explicitamente permitidas; podem diferir em outro dispositivo.', entries: preferences },
     units: { persisted_duration_fields: 'SECONDS', local_duration_grid_values: 'MINUTES' },

@@ -31,6 +31,7 @@ export type TcegoTransverseCategory = 'TEST' | 'CORRECTION' | 'CLOSING' | 'REPOR
 export type TcegoDurationDefaults = Readonly<Record<string, number>>;
 export const TCEGO_INITIAL_DURATION_DEFAULTS: TcegoDurationDefaults = Object.fromEntries(TCEGO_SUBJECT_STRATEGY.map((entry)=>[entry.stableKey,entry.normalMinutes]));
 export function tcegoDurationDefaultsStorageKey(userId:string,planId:string){return`tcdf-study:${userId}:${planId}:tcego-duration-defaults-v1`;}
+export function tcegoEssayBudgetMinutes(date:string):0|null{return date>='2026-09-19'&&date<='2026-10-02'?0:null;}
 export function restoreTcegoDurationDefaults(stored:string|null):TcegoDurationDefaults {const result={...TCEGO_INITIAL_DURATION_DEFAULTS};if(!stored)return result;const parsed=JSON.parse(stored) as Record<string,unknown>;for(const key of Object.keys(result)){const value=parsed[key];if(typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=1440)result[key]=value}return result;}
 export type TcegoDaySuggestion = { date: string; kind: 'REGULAR' | 'SPECIAL'; cycle: StudyCycle; subjectMinutes: Readonly<Record<string, number>>; transverse: readonly { category: TcegoTransverseCategory; minutes: number; label: string }[] };
 const special: Record<string, { subjects: number[]; transverse: TcegoDaySuggestion['transverse'] }> = {

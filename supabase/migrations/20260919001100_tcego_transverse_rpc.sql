@@ -3,15 +3,16 @@ create or replace function public.save_transverse_study_session(
   p_session_id uuid, p_operation_id uuid, p_study_plan_id uuid, p_study_date date,
   p_actual_duration_seconds integer, p_category text, p_note text default null, p_planned_study_block_id uuid default null
 ) returns public.study_sessions language plpgsql security invoker set search_path='' as $$
-declare result public.study_sessions;
+declare result public.study_sessions; linked_block public.planned_study_blocks;
 begin
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_study_plan_id::text||':'||p_operation_id::text,0));
+  select * into result from public.study_sessions where study_plan_id=p_study_plan_id and creation_operation_id=p_operation_id;
+  if found then return result; end if;
   if p_actual_duration_seconds not between 60 and 86400 then raise exception 'Duração transversal inválida.' using errcode='22023'; end if;
   if p_category not in ('TEST','CORRECTION','CLOSING','REPORT') then raise exception 'Categoria transversal inválida.' using errcode='22023'; end if;
-  if p_planned_study_block_id is not null and not exists(select 1 from public.planned_study_blocks where id=p_planned_study_block_id and study_plan_id=p_study_plan_id and planned_study_date=p_study_date and transverse_category=p_category) then raise exception 'Bloco transversal incompatível.' using errcode='23514'; end if;
-  if exists(select 1 from public.study_sessions where study_plan_id=p_study_plan_id and creation_operation_id=p_operation_id) then
-    select * into result from public.study_sessions where study_plan_id=p_study_plan_id and creation_operation_id=p_operation_id;
-    return result;
+  if p_planned_study_block_id is not null then
+    select * into linked_block from public.planned_study_blocks where id=p_planned_study_block_id for update;
+    if not found or linked_block.study_plan_id<>p_study_plan_id or linked_block.planned_study_date<>p_study_date or linked_block.transverse_category<>p_category or linked_block.status in ('CANCELLED','RESCHEDULED') then raise exception 'Bloco transversal indisponível ou incompatível.' using errcode='23514'; end if;
   end if;
   insert into public.study_sessions(id,study_plan_id,planned_study_block_id,creation_operation_id,activity_kind,study_date,actual_duration_seconds,note,transverse_category,provenance_kind,provenance_source_field,provenance_methodology_version)
   values(p_session_id,p_study_plan_id,p_planned_study_block_id,p_operation_id,'MIXED',p_study_date,p_actual_duration_seconds,nullif(btrim(p_note),''),p_category,'OBSERVED_ACTIVITY','manual_transverse_activity','tcego-transverse-v2') returning * into result;
@@ -66,6 +67,11 @@ declare result public.mock_exams;
 begin
   if p_scoring_policy_code<>'FCC_CORRECT_COUNT' or p_exam_structure_code<>'TCEGO_GERAIS_ESPECIFICOS' then raise exception 'Estrutura TCE-GO inválida.' using errcode='22023';end if;
   if p_scope_code not in ('DIRECTED_UNTIL_2026_09_24','WIDE_WITH_GAPS','CUSTOM') then raise exception 'Escopo do simulado inválido.' using errcode='22023';end if;
+  if p_expected_updated_at is null then
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_study_plan_id::text||':'||p_creation_operation_id::text,0));
+    select * into result from public.mock_exams where study_plan_id=p_study_plan_id and creation_operation_id=p_creation_operation_id;
+    if found then return result; end if;
+  end if;
   select * into result from public.save_mock_exam(p_id,p_study_plan_id,p_exam_date,p_mode,p_title,p_source_label,p_duration_seconds,p_p1_total,p_p1_correct,p_p1_wrong,p_p1_blank,p_p2_total,p_p2_correct,p_p2_wrong,p_p2_blank,p_p3_total,p_p3_correct,p_p3_wrong,p_p3_blank,p_note,p_creation_operation_id,p_expected_updated_at);
   update public.mock_exams set scoring_policy_code=p_scoring_policy_code,exam_structure_code=p_exam_structure_code,scope_code=p_scope_code where id=result.id returning * into result;
   return result;

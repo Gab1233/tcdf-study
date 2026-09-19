@@ -33,7 +33,7 @@ export type DashboardSnapshot = {
   masteryAvailable: boolean;
   goals: { startsOn: string; endsOn: string; targetSeconds: number; actualSeconds: number; differenceSeconds: number; percent: number | null }[];
   reviews: { scheduled: number; completed: number; overdueNow: number; results: Record<'POOR' | 'PARTIAL' | 'GOOD' | 'STRONG', number> };
-  mockExams: { count: number; lastDate: string | null; metrics: QuestionMetrics; evolution: { date: string; net: number }[] };
+  mockExams: { count: number; lastDate: string | null; metrics: QuestionMetrics; results: { date: string; title: string | null; mode: string; scopeCode: string | null; correct: number; total: number; percent: number | null }[] };
   essays: { count: number; corrected: number; lastDate: string | null; lastScorePercent: number | null; averagePercent: number | null };
 };
 
@@ -55,7 +55,7 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange, resol
     pages((f,t)=>client.from('planned_study_blocks').select('id,planned_duration_seconds,status,study_sessions(actual_duration_seconds)').eq('study_plan_id',planId).gte('planned_study_date',range.start).lte('planned_study_date',range.end).neq('status','CANCELLED').order('id').range(f,t)),
     pages((f,t)=>client.from('question_batches').select('id,study_date,study_plan_item_id,total_count,correct_count,wrong_count,blank_count,first_seen_count,repeated_count').eq('study_plan_id',planId).eq('status','ACTIVE').eq('origin_kind','PRACTICE').gte('study_date',range.start).lte('study_date',range.end).order('id').range(f,t)),
     pages((f,t)=>client.from('reviews').select('id,scheduled_date,status,result_kind,completed_at_utc').eq('study_plan_id',planId).order('id').range(f,t)),
-    pages((f,t)=>client.from('mock_exams').select('id,exam_date,p1_total,p1_correct,p1_wrong,p1_blank,p2_total,p2_correct,p2_wrong,p2_blank,p3_total,p3_correct,p3_wrong,p3_blank').eq('study_plan_id',planId).eq('status','ACTIVE').gte('exam_date',range.start).lte('exam_date',range.end).order('id').range(f,t)),
+    pages((f,t)=>client.from('mock_exams').select('id,exam_date,title,mode,scope_code,p1_total,p1_correct,p1_wrong,p1_blank,p2_total,p2_correct,p2_wrong,p2_blank,p3_total,p3_correct,p3_wrong,p3_blank').eq('study_plan_id',planId).eq('status','ACTIVE').gte('exam_date',range.start).lte('exam_date',range.end).order('id').range(f,t)),
     pages((f,t)=>client.from('essay_practices').select('id,creation_operation_id,practice_date,duration_seconds,score_value,score_max').eq('study_plan_id',planId).eq('status','ACTIVE').gte('practice_date',range.start).lte('practice_date',range.end).order('id').range(f,t)),
     pages((f,t)=>client.from('goals').select('id,starts_on,ends_on,target_value,created_at,status').eq('study_plan_id',planId).eq('kind','TIME').eq('target_unit','SECONDS').eq('status','ACTIVE').lte('starts_on',range.end).gte('ends_on',range.start).order('id').range(f,t)),
   ]);} catch {throw new RepositoryError('Não foi possível atualizar o Dashboard. Tente novamente.');}
@@ -158,7 +158,7 @@ export async function getDashboardSnapshot(userId: UUID, range: DateRange, resol
     subjectTimes, rhythm: [...rhythmMap.values()], questions, questionsBySubject,
     coverage, mastery, masteryAvailable, goals,
     reviews: { scheduled: reviewRows.filter((row) => row.status !== 'CANCELLED' && row.status !== 'RESCHEDULED' && row.scheduled_date >= range.start && row.scheduled_date <= range.end).length, completed: completed.length, overdueNow: reviewRows.filter((row) => row.status === 'SCHEDULED' && row.scheduled_date < today).length, results: resultCounts },
-    mockExams: { count: exams.length, lastDate: exams.at(-1)?.exam_date ?? null, metrics: questionMetrics(examRows, scoringPolicy), evolution: exams.map((exam, index) => ({ date: exam.exam_date, net: scoringPolicy === 'FCC_CORRECT_COUNT' ? examRows[index].correct_count : examRows[index].correct_count - examRows[index].wrong_count })) },
+    mockExams: { count: exams.length, lastDate: exams.at(-1)?.exam_date ?? null, metrics: questionMetrics(examRows, scoringPolicy), results: exams.map((exam,index)=>({date:exam.exam_date,title:exam.title??null,mode:exam.mode,scopeCode:exam.scope_code??null,correct:examRows[index].correct_count,total:examRows[index].total_count,percent:examRows[index].total_count?examRows[index].correct_count/examRows[index].total_count*100:null})) },
     essays: { count: essays.length, corrected: corrected.length, lastDate: essays.at(-1)?.practice_date ?? null, lastScorePercent: latestCorrected ? score(latestCorrected) : null, averagePercent: corrected.length ? corrected.reduce((sum, row) => sum + score(row), 0) / corrected.length : null },
   };
 }

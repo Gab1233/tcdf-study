@@ -12,7 +12,7 @@ function loadTs(file, exports) {
   const module = { exports: {} }; new Function('require','module','exports',js)(require,module,module.exports); return module.exports;
 }
 const catalog = loadTs('src/data/tcego-a01-2026.ts',['tcegoA01Notice','tcegoA01NoticeImport','tcegoA01SyllabusNodes']);
-const plan = loadTs('src/domain/tcego-plan.ts',['TCEGO_SUBJECT_STRATEGY','TCEGO_INITIAL_DURATION_DEFAULTS','restoreTcegoDurationDefaults','tcegoDaySuggestion','tcegoPlannedTotals','calculateReferenceIpe']);
+const plan = loadTs('src/domain/tcego-plan.ts',['TCEGO_SUBJECT_STRATEGY','TCEGO_INITIAL_DURATION_DEFAULTS','restoreTcegoDurationDefaults','tcegoDaySuggestion','tcegoPlannedTotals','calculateReferenceIpe','tcegoEssayBudgetMinutes']);
 const scoring = loadTs('src/domain/calculations.ts',['calculateQuestionResult']);
 const nodes = catalog.tcegoA01SyllabusNodes;
 const providerSource=fs.readFileSync('src/providers/contest-provider.tsx','utf8');assert(providerSource.includes("catalogKey: 'TCEGO_A01_2026'"));assert(!providerSource.includes('TCDF_ANALYST_V2'));assert(!fs.readFileSync('src/components/app-screen.tsx','utf8').includes('radiogroup'));
@@ -32,6 +32,7 @@ for(const date of ['2026-09-19','2026-09-25','2026-09-30','2026-10-01','2026-10-
 assert.deepEqual(plan.tcegoPlannedTotals(),{subjectMinutes:10245,transverseMinutes:675,totalMinutes:10920});
 let september=0,october=0;for(let d=19;d<=30;d++){const x=plan.tcegoDaySuggestion(`2026-09-${d}`);september+=Object.values(x.subjectMinutes).reduce((a,b)=>a+b,0)+x.transverse.reduce((a,b)=>a+b.minutes,0)}for(let d=1;d<=2;d++){const x=plan.tcegoDaySuggestion(`2026-10-0${d}`);october+=Object.values(x.subjectMinutes).reduce((a,b)=>a+b,0)+x.transverse.reduce((a,b)=>a+b.minutes,0)}assert.equal(september,156*60);assert.equal(october,26*60);
 assert.equal(plan.tcegoDaySuggestion('2026-09-19').cycle,'A'); assert.equal(plan.tcegoDaySuggestion('2026-09-30').cycle,'B'); assert.equal(plan.tcegoDaySuggestion('2026-10-01').cycle,'A'); assert.equal(plan.tcegoDaySuggestion('2026-10-03'),null);
+assert.equal(plan.tcegoEssayBudgetMinutes('2026-10-02'),0);assert.equal(plan.tcegoEssayBudgetMinutes('2026-10-03'),null);assert.equal(plan.tcegoEssayBudgetMinutes('2026-10-06'),null);
 const edited=plan.restoreTcegoDurationDefaults(JSON.stringify({[plan.TCEGO_SUBJECT_STRATEGY[0].stableKey]:100}));assert.equal(plan.tcegoDaySuggestion('2026-09-19',edited).subjectMinutes[plan.TCEGO_SUBJECT_STRATEGY[0].stableKey],100);assert.equal(plan.tcegoDaySuggestion('2026-09-25',edited).subjectMinutes[plan.TCEGO_SUBJECT_STRATEGY[0].stableKey],45);assert.equal(plan.restoreTcegoDurationDefaults(null)[plan.TCEGO_SUBJECT_STRATEGY[0].stableKey],90);
 const sample=['CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','CORRECT','WRONG','WRONG','WRONG','WRONG','BLANK'];
 const fcc=scoring.calculateQuestionResult(sample,'FCC_CORRECT_COUNT'),cebraspe=scoring.calculateQuestionResult(sample,'CEBRASPE_RIGHT_MINUS_WRONG');

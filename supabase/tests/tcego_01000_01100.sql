@@ -16,6 +16,9 @@ select public.save_question_batch_v2('93000000-0000-4000-8000-000000000004','930
 select public.save_transverse_study_session('93000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000002','2026-09-25',9900,'TEST','T1',null);
 select public.save_transverse_study_session('93000000-0000-4000-8000-000000000099','93000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000002','2026-09-25',9900,'TEST','retry após resposta perdida',null);
 select public.save_mock_exam_v2('93000000-0000-4000-8000-000000000007','93000000-0000-4000-8000-000000000002','2026-09-25','FULL','T1','Referência',9900,25,21,3,1,45,35,8,2,0,0,0,0,'dirigido','93000000-0000-4000-8000-000000000008',null,'FCC_CORRECT_COUNT','TCEGO_GERAIS_ESPECIFICOS','DIRECTED_UNTIL_2026_09_24');
+update public.mock_exams set scope_code='WIDE_WITH_GAPS' where id='93000000-0000-4000-8000-000000000007';
+-- Retry da criação não pode desfazer a edição posterior do escopo.
+select public.save_mock_exam_v2('93000000-0000-4000-8000-000000000007','93000000-0000-4000-8000-000000000002','2026-09-25','FULL','T1','Referência',9900,25,21,3,1,45,35,8,2,0,0,0,0,'dirigido','93000000-0000-4000-8000-000000000008',null,'FCC_CORRECT_COUNT','TCEGO_GERAIS_ESPECIFICOS','DIRECTED_UNTIL_2026_09_24');
 select public.create_planned_transverse_block('93000000-0000-4000-8000-000000000010','93000000-0000-4000-8000-000000000010','93000000-0000-4000-8000-000000000002','2026-09-25',9900,'TEST');
 select public.save_transverse_study_session('93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000002','2026-09-25',3600,'TEST','parcial','93000000-0000-4000-8000-000000000010');
 do $$ begin if (select status from public.planned_study_blocks where id='93000000-0000-4000-8000-000000000010')<>'PARTIALLY_COMPLETED' then raise exception 'bloco transversal não ficou parcial';end if;end $$;
@@ -30,5 +33,6 @@ do $$ begin
  if (select count(*) from public.study_session_day_allocations where study_session_id='93000000-0000-4000-8000-000000000006')<>1 then raise exception 'retry transversal duplicou tempo';end if;
  if exists(select 1 from public.study_session_items where study_session_id='93000000-0000-4000-8000-000000000006') then raise exception 'atividade transversal recebeu item artificial';end if;
  if (select exam_structure_code from public.mock_exams where id='93000000-0000-4000-8000-000000000007')<>'TCEGO_GERAIS_ESPECIFICOS' then raise exception 'estrutura TCE-GO ausente';end if;
+ if (select scope_code from public.mock_exams where id='93000000-0000-4000-8000-000000000007')<>'WIDE_WITH_GAPS' then raise exception 'retry sobrescreveu escopo editado';end if;
 end $$;
 rollback;
