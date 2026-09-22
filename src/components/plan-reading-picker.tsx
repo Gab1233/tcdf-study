@@ -101,9 +101,9 @@ export function PlanReadingPicker({ nodes, subject, availableNodes, items, selec
   remember(entries);
   const legacyNodes = availableNodes.filter((node) => node.kind !== 'SUBJECT' && items.has(node.id) && !primaryIds.has(node.id));
 
-  function choose(entry: ReadingEntry, node: SyllabusNode) {
+  function choose(entry: ReadingEntry, node: SyllabusNode, toggleSelected = false) {
     if (disabled) return;
-    if (selectedNodeId === node.id && onClearSelection) { onClearSelection(); return; }
+    if (toggleSelected && selectedNodeId === node.id && onClearSelection) { onClearSelection(); return; }
     onSelect(node, {
       sourceNodeId: node.id,
       label: reading.labels.get(entry.key) ?? '',
@@ -132,28 +132,28 @@ export function PlanReadingPicker({ nodes, subject, availableNodes, items, selec
         <Pressable accessibilityRole="button" accessibilityLabel={`${open ? 'Recolher' : 'Expandir'} ${label} ${entry.displayText ?? entry.text}`}
           accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => toggle(entry.key, open)} style={styles.groupHeading}>
           <Text accessibilityElementsHidden importantForAccessibility="no" aria-hidden style={styles.disclosure}>{open ? '▾' : '▸'}</Text>
+          <Text style={[styles.reference, styles.inlineReference]}>{label}</Text>
           <View style={styles.copy}>
-            <Text style={styles.reference}>{label}</Text>
-            <Text style={[styles.text, styles.title]}>{entry.displayText ?? entry.text}</Text>
+            <Text selectable style={[styles.text, styles.title]}>{entry.displayText ?? entry.text}</Text>
             {entry.description && <Text style={styles.description}>{entry.description}</Text>}
             <Text style={styles.itemState}>{entry.children.length === fullEntry.children.length ? `${entry.children.length} ${entry.children.length === 1 ? 'subtópico' : 'subtópicos'}` : `${entry.children.length} de ${fullEntry.children.length} subtópicos`} · configurações individuais</Text>
           </View>
         </Pressable>
         {open && <View style={styles.children}>{entry.children.map((child) => renderBranch(child, true))}</View>}
       </> : <>
-        <Pressable {...(Platform.OS === 'web' ? {
+        {nested ? <Pressable {...(Platform.OS === 'web' ? {
           // React Native Web handles Enter, but its press responder does not
           // activate role=checkbox on Space. Handle only Space here, once.
           onKeyDown: (event: { key: string; repeat: boolean; preventDefault: () => void; stopPropagation: () => void }) => {
             if (event.key !== ' ' && event.key !== 'Spacebar') return;
             event.preventDefault();
             event.stopPropagation();
-            if (!event.repeat && !disabled && available && node) choose(entry, node);
+            if (!event.repeat && !disabled && available && node) choose(entry, node, true);
           },
         } : {})} accessibilityRole="checkbox" accessibilityLabel={`Selecionar para configurar ${label} ${entry.displayText ?? entry.text}`}
           accessibilityHint="Seleciona somente este conteúdo. Não altera o estado de estudo."
           accessibilityState={{ checked: selected, disabled: disabled || !available }} aria-checked={selected}
-          disabled={disabled || !available} onPress={() => { if (node) choose(entry, node); }}
+          disabled={disabled || !available} onPress={() => { if (node) choose(entry, node, true); }}
           style={[styles.itemRow, selected && styles.selected, (disabled || !available) && styles.disabled]}>
           <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
             <Text accessibilityElementsHidden importantForAccessibility="no" aria-hidden style={styles.checkmark}>{selected ? '✓' : ''}</Text>
@@ -166,26 +166,44 @@ export function PlanReadingPicker({ nodes, subject, availableNodes, items, selec
               : <Text style={styles.itemState}>Configuração individual disponível após atualizar o catálogo.</Text>}
             {selected && <Text style={styles.selectedLabel}>Selecionado para configurar</Text>}
           </View>
-        </Pressable>
+        </Pressable> : <>
+          <View style={styles.heading}>
+            <Text style={[styles.reference, styles.inlineReference]}>{label}</Text>
+            <View style={styles.copy}>
+              <Text selectable style={[styles.text, Boolean(entry.description) && styles.title]}>{entry.displayText ?? entry.text}</Text>
+              {entry.description && <Text selectable style={styles.description}>{entry.description}</Text>}
+            </View>
+          </View>
+          <View style={styles.actionRow}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Configurar item ${label}`}
+              accessibilityState={{ selected, disabled: disabled || !available }} aria-pressed={selected}
+              disabled={disabled || !available} onPress={() => { if (node) choose(entry, node); }}
+              style={[styles.action, selected && styles.selected, (disabled || !available) && styles.disabled]}>
+              <Text style={styles.actionText}>Configurar item</Text>
+            </Pressable>
+            {available ? <Text style={styles.actionState}>Item: {stateLabels[saved?.currentStudyState ?? 'NOT_STARTED']}{saved?.includedInPlan === false ? ' · fora do plano' : ''}</Text>
+              : <Text style={styles.actionState}>Configuração individual disponível após atualizar o catálogo.</Text>}
+          </View>
+        </>}
         {selected && renderEditor && <View style={styles.inlineEditor}>{renderEditor()}</View>}
       </>}
     </View>;
   }
 
   return <View>
-    <Text style={styles.note}>Marque um conteúdo para configurar somente ele. A marca de seleção não significa que o estudo foi concluído.</Text>
+    <Text style={styles.note}>Use Configurar item nos tópicos e a caixa de seleção nos subtópicos. A marca de seleção não significa que o estudo foi concluído.</Text>
     <TextInput accessibilityLabel={`Buscar conteúdos de ${subject.canonicalText}`} value={query} onChangeText={(text) => { setQuery(text); setCollapsedSearchKeys(new Set()); }}
       placeholder="Buscar nesta disciplina" placeholderTextColor={palette.muted} style={styles.search} />
-    {visibleEntries.map((entry) => renderBranch(entry))}
-    {visibleEntries.length === 0 && <Text style={styles.note}>Nenhum tópico encontrado nesta disciplina e neste ciclo. Limpe a busca ou escolha outro ciclo.</Text>}
-    {availableById.has(subject.id) && <View style={styles.secondarySection}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: selectedNodeId === subject.id, disabled }} aria-expanded={selectedNodeId === subject.id}
-        disabled={disabled} onPress={() => { if (selectedNodeId === subject.id && onClearSelection) onClearSelection(); else onSelect(subject); }} style={styles.secondaryButton}>
-        <Text style={styles.actionText}>Ajustes gerais da disciplina</Text>
-        <Text style={styles.note}>Configuração da disciplina; não atribui estado ou domínio aos tópicos.</Text>
+    {availableById.has(subject.id) && <View style={styles.subjectSection}>
+      <Pressable accessibilityRole="button" accessibilityState={{ selected: selectedNodeId === subject.id, disabled }} aria-pressed={selectedNodeId === subject.id}
+        disabled={disabled} onPress={() => onSelect(subject)} style={[styles.sourceChoice, selectedNodeId === subject.id && styles.selected, disabled && styles.disabled]}>
+        <Text style={styles.actionText}>Configurar disciplina inteira</Text>
+        <Text style={styles.itemState}>Disciplina: {stateLabels[items.get(subject.id)?.currentStudyState ?? 'NOT_STARTED']}{items.get(subject.id)?.includedInPlan === false ? ' · fora do plano' : ''}</Text>
       </Pressable>
       {selectedNodeId === subject.id && renderEditor && <View style={styles.inlineEditor}>{renderEditor()}</View>}
     </View>}
+    {visibleEntries.map((entry) => renderBranch(entry))}
+    {visibleEntries.length === 0 && <Text style={styles.note}>Nenhum tópico encontrado nesta disciplina e neste ciclo. Limpe a busca ou escolha outro ciclo.</Text>}
     {legacyNodes.length > 0 && <View style={styles.secondarySection}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: legacyOpen }} aria-expanded={legacyOpen} onPress={() => setLegacyOpen(!legacyOpen)} style={styles.secondaryButton}>
         <Text style={styles.actionText}>{legacyOpen ? '▾' : '▸'} Configurações anteriores ({legacyNodes.length})</Text>
@@ -213,6 +231,13 @@ const styles = StyleSheet.create({
   groupHeading: { flexDirection: 'row', gap: 10, paddingVertical: 10, minHeight: 48 },
   disclosure: { color: palette.primary, fontSize: 22, width: 26, textAlign: 'center' },
   reference: { color: palette.primary, fontSize: 12, fontWeight: '800', marginBottom: 3 },
+  inlineReference: { minWidth: 40, paddingTop: 2 },
+  heading: { flexDirection: 'row', gap: 10, paddingVertical: 7 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 },
+  action: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', borderColor: palette.line, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginTop: 4 },
+  actionState: { color: palette.muted, fontSize: 12, lineHeight: 18, flexShrink: 1 },
+  subjectSection: { marginBottom: 10 },
+  sourceChoice: { borderColor: palette.line, borderWidth: 1, borderRadius: 9, padding: 12, gap: 4, minHeight: 48 },
   copy: { flex: 1, minWidth: 0 },
   text: { color: palette.ink, fontSize: 14, lineHeight: 21 },
   title: { fontWeight: '700' },

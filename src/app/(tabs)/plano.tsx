@@ -228,7 +228,7 @@ export default function StudyPlanScreen() {
       </Card>}
 
       {loading && <Card style={styles.statusCard}><ActivityIndicator color={palette.primary} /><Text style={styles.statusText}>Carregando seu plano…</Text></Card>}
-      {catalog.studyUnitsAvailable === false && <Feedback text="A configuração individual dos novos subtópicos precisa da atualização do catálogo (01200). Os itens já disponíveis continuam preservados." warning />}
+      {!isCatalogLoading && catalog.source === 'SUPABASE' && catalog.studyUnitsAvailable === false && <Feedback text="Seu banco ainda usa a versão anterior do catálogo. Para configurar os novos tópicos e subtópicos, aplique a atualização 01200 no Supabase e depois toque em Atualizar. Seus registros existentes estão preservados." warning />}
       {warning && <Feedback text={`${warning} Para salvar, o catálogo deve estar carregado no projeto Supabase.`} warning />}
       {error && <Feedback text={error} />}
 

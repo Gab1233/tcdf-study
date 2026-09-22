@@ -1,8 +1,8 @@
 # Configuração individual de tópicos e subtópicos
 
-Meu Plano acompanha a mesma divisão editorial do Edital. Cada item selecionável corresponde a um nó real e distinto do catálogo, com StudyPlanItem próprio quando o usuário salva. A marca ✓ seleciona o item para configurar; não marca início, conclusão, domínio ou inclusão no plano.
+Meu Plano acompanha a mesma divisão editorial do Edital. Cada item selecionável corresponde a um nó real e distinto do catálogo, com StudyPlanItem próprio quando o usuário salva. Tópicos sem subdivisão usam o botão “Configurar item”; somente os subtópicos têm a caixa ✓. Essa marca seleciona o subtópico para configurar; não marca início, conclusão, domínio ou inclusão no plano.
 
-Títulos com filhos apenas expandem/recolhem. O formulário abre junto ao item escolhido. As configurações gerais da disciplina são separadas. Conteúdos compactos, como “valores, atitudes e satisfação no trabalho”, continuam sendo um só item. Não há separação automática em toda vírgula.
+Títulos com filhos apenas expandem/recolhem. O formulário abre junto ao item escolhido. O botão “Configurar disciplina inteira” fica antes dos tópicos, separado das configurações individuais. Conteúdos compactos, como “valores, atitudes e satisfação no trabalho”, continuam sendo um só item. Não há separação automática em toda vírgula.
 
 ## Catálogo e atualização do banco
 
@@ -20,7 +20,7 @@ O gerador só escreve arquivos locais. Não conecta ao Supabase:
 node scripts/generate-tcego-study-catalog.js --check
 ```
 
-Antes da 01200, as funções antigas continuam disponíveis. Os novos itens aparecem na hierarquia, mas sua seleção individual fica indisponível com explicação. O app não cria IDs virtuais para salvá-los no registro anterior. Catálogo parcial ou divergente gera erro explícito. O fallback local é referência de leitura, sem salvamento em Meu Plano.
+Antes da 01200, as funções antigas continuam disponíveis. Os novos itens aparecem na hierarquia, mas sua seleção individual fica indisponível com explicação. O aviso específico para aplicar a 01200 aparece somente após carregar do Supabase o catálogo anterior; não é exibido durante a carga nem usado para explicar falhas de conexão. O app não cria IDs virtuais para salvá-los no registro anterior. Catálogo parcial ou divergente gera erro explícito. O fallback local é referência de leitura, sem salvamento em Meu Plano.
 
 Aplicação remota da 01200 deve ocorrer somente após revisão. Esta entrega não executa SQL no banco de produção. Após aplicá-la, atualizar a tela recarrega o catálogo e libera os itens individuais. Atualizar apenas o código não aplica a migration.
 
