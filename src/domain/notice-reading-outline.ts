@@ -1,6 +1,6 @@
 import type { SyllabusNode } from './models';
 
-/** A reading division, never a persisted syllabus node or a selectable plan item. */
+/** Editorial source division. Study configuration resolves its key to a persisted catalogue node. */
 export type ReadingEntry = {
   key: string;
   text: string;
@@ -116,7 +116,9 @@ export function filterReadingEntries(entries: readonly ReadingEntry[], query: st
 }
 
 export function buildNoticeReadingOutline(nodes: readonly SyllabusNode[]): Map<string, ReadingEntry[]> {
-  const ordered = [...nodes].sort((a, b) => a.orderPath.localeCompare(b.orderPath, undefined, { numeric: true }) || a.stableKey.localeCompare(b.stableKey));
+  // Keep the original spans as the reading source. The additive study units have
+  // their own identities, but must not be appended to the source text a second time.
+  const ordered = nodes.filter((node) => !node.stableKey.includes('/reading-unit:')).sort((a, b) => a.orderPath.localeCompare(b.orderPath, undefined, { numeric: true }) || a.stableKey.localeCompare(b.stableKey));
   const childrenByParent = new Map<string, SyllabusNode[]>();
   for (const node of ordered) {
     if (!node.parentId) continue;

@@ -4,7 +4,7 @@ const pagination=load('src/data/repositories/pagination.ts');
 const cycle=load('src/domain/study-cycle.ts');
 const schedule=load('src/domain/study-schedule.ts');
 const storage={requested:[],values:new Map(),async getItem(key){this.requested.push(key);return this.values.get(key)??null;}};
-const helpers={AsyncStorage:storage,readAllPages:pagination.readAllPages,durationGridStorageKey:schedule.durationGridStorageKey,todayStudyCyclePreferenceKey:cycle.todayStudyCyclePreferenceKey,tcegoDurationDefaultsStorageKey:(user,plan)=>`tcdf-study:${user}:${plan}:tcego-duration-defaults-v1`,contestSelectionStorageKey:user=>`tcdf-study:${user??'guest'}:selected-contest`,TCEGO_PLAN_REFERENCES:{version:'test'},TCEGO_SUBJECT_STRATEGY:[],supabase:null};
+const helpers={AsyncStorage:storage,readAllPages:pagination.readAllPages,durationGridStorageKey:schedule.durationGridStorageKey,todayStudyCyclePreferenceKey:cycle.todayStudyCyclePreferenceKey,tcegoDurationDefaultsStorageKey:(user,plan)=>`tcdf-study:${user}:${plan}:tcego-duration-defaults-v1`,contestSelectionStorageKey:user=>`tcdf-study:${user??'guest'}:selected-contest`,TCEGO_PLAN_REFERENCES:{version:'test'},TCEGO_SUBJECT_STRATEGY:[],tcegoStudySourceNodeIds:{'node-unit':['node-aggregate']},supabase:null};
 const repository=load('src/data/repositories/data-export-repository.ts',{helpers});
 const controllerModule=load('src/domain/data-export-controller.ts');
 class DummyFile{constructor(){this.uri='file://dummy';this.exists=false;}create(){}write(){}delete(){}}
@@ -34,6 +34,30 @@ const fixedNow=()=>new Date('2026-09-11T12:00:00Z');
  assert.equal(json.records.study_plan_items[0].declared_mastery_level,4);assert.strictEqual(json.records.study_plan_items[1].declared_mastery_level,null);assert.equal(json.records.study_session_day_allocations.length,1001);assert.equal(json.counts_by_type.study_session_day_allocations,1001);assert.equal(new Set(json.records.study_session_day_allocations.map(row=>`${row.study_session_id}|${row.study_date}`)).size,1001);
  assert.equal(json.scope.contest,'TCEGO_A01_2026');assert.equal(json.scope.plans,'TCEGO_OWNED_INCLUDING_ARCHIVED');assert.equal(json.units.persisted_duration_fields,'SECONDS');assert.equal(json.units.local_duration_grid_values,'MINUTES');assert.equal(json.local_preferences.entries.find(entry=>entry.key.endsWith('duration-grids')).value.A_WITHOUT_ESSAY.PORTUGUESE,45);assert(storage.requested.includes('tcdf-study:user-a:plan-1:today-study-cycle'));assert(!storage.requested.some(key=>/token|auth|session/i.test(key)));
  const baseReader=readerFor(data);const legacy=await repository.exportPersonalData('user-a','1.0.0',fixedNow,request=>request.table==='study_sessions'&&request.fields.includes('transverse_category')?Promise.resolve({data:null,error:{code:'PGRST204',message:'column transverse_category is absent'}}):baseReader(request));assert.equal(legacy.records.study_sessions[0]._schema_compatibility,'PRE_TCEGO_MIGRATION');assert(legacy.limitations.some(value=>value.includes('migrations TCE-GO')));
+
+ const independent=clone(data);
+ independent.study_plan_items.push({...item4,id:'item-unit',syllabus_node_id:'node-unit',declared_mastery_level:null});
+ independent.syllabus_nodes.push({id:'node-aggregate',official_notice_id:'notice-1',parent_id:'node-root',stable_key:'old-aggregate',active_for_study:false},{id:'node-unit',official_notice_id:'notice-1',parent_id:'node-1',stable_key:'independent-unit',active_for_study:true});
+ const independentExport=await repository.exportPersonalData('user-a','1.0.0',fixedNow,readerFor(independent));
+ assert.equal(independentExport.format_version,'1.2.0');
+ assert.equal(independentExport.catalog_references.syllabus_nodes.find(node=>node.id==='node-unit').active_for_study,true);
+ assert.equal(independentExport.catalog_references.syllabus_nodes.find(node=>node.id==='node-aggregate').active_for_study,false,'Source aggregate is preserved even without a saved item');
+ assert(independentExport.catalog_references.syllabus_nodes.some(node=>node.id==='node-root'),'Ancestry stays complete');
+ assert(independentExport.limitations.some(value=>value.includes('registros anteriores agrupados')));
+ assert.equal(independentExport.records.study_plan_items.find(item=>item.id==='item-unit').declared_mastery_level,null,'No source mastery propagates into the child export');
+ const missingFieldReader=readerFor(data);let legacyNodeRequests=0;
+ const before01200=await repository.exportPersonalData('user-a','1.0.0',fixedNow,request=>{
+  if(request.table==='syllabus_nodes'&&request.fields.includes('active_for_study'))return Promise.resolve({data:null,error:{code:'PGRST204',message:"Could not find the 'active_for_study' column of 'syllabus_nodes' in the schema cache"}});
+  if(request.table==='syllabus_nodes')legacyNodeRequests++;
+  return missingFieldReader(request);
+ });
+ assert(legacyNodeRequests>0);assert(before01200.catalog_references.syllabus_nodes.every(node=>node._schema_compatibility==='PRE_STUDY_UNITS_MIGRATION'&&!('active_for_study' in node)));
+ assert(before01200.limitations.some(value=>value.includes('migration 01200')));
+ for(const error of [{code:'42501',message:'permission denied for active_for_study'},{code:'PGRST204',message:"Could not find the 'unknown_column' column in the schema cache"},{message:'network unavailable'}]){
+  let catalogCalls=0;await assert.rejects(()=>repository.exportPersonalData('user-a','1.0.0',fixedNow,request=>{if(request.table==='syllabus_nodes'){catalogCalls++;return Promise.resolve({data:null,error});}return missingFieldReader(request);}));assert.equal(catalogCalls,1,'Non-optional, permission, and network failures must not trigger fallback');
+ }
+ const circular=clone(data);circular.syllabus_nodes.find(node=>node.id==='node-root').parent_id='node-1';
+ await assert.rejects(()=>repository.exportPersonalData('user-a','1.0.0',fixedNow,readerFor(circular)),/Ciclo inesperado/);
  const brokenEssay=clone(data);brokenEssay.planned_essay_activities[0].practice_id='missing';await assert.rejects(()=>repository.exportPersonalData('user-a','1.0.0',fixedNow,readerFor(brokenEssay)),/planned_essay_activities\.practice_id/);
  const brokenSessionItem=clone(data);brokenSessionItem.study_session_items[0].study_plan_item_id='missing';await assert.rejects(()=>repository.exportPersonalData('user-a','1.0.0',fixedNow,readerFor(brokenSessionItem)),/study_session_items\.study_plan_item_id/);
  const brokenBlockItem=clone(data);brokenBlockItem.planned_study_block_items[0].study_plan_item_id='missing';await assert.rejects(()=>repository.exportPersonalData('user-a','1.0.0',fixedNow,readerFor(brokenBlockItem)),/planned_study_block_items\.study_plan_item_id/);

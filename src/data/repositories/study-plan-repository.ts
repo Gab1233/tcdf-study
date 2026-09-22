@@ -88,6 +88,7 @@ export async function saveStudyPlanItem(
   let { data, error } = await client.from('study_plan_items').upsert(row, { onConflict: 'study_plan_id,syllabus_node_id' }).select('*').single();
   if (error && missingMasteryColumn(error) && values.declaredMasteryLevel === null) ({ data, error } = await client.from('study_plan_items').upsert(withoutMastery(row), { onConflict: 'study_plan_id,syllabus_node_id' }).select('*').single());
   if (error && missingMasteryColumn(error) && values.declaredMasteryLevel !== null) throw new RepositoryError('Domínio declarado indisponível até a migration 00800 ser aplicada; nenhuma alteração foi salva.');
+  if (error?.code === '23503' && node.stableKey.includes('/reading-unit:')) throw new RepositoryError('Este subtópico ainda não está disponível no banco. Atualize o catálogo com a migration 01200 e recarregue o plano.');
   if (error) throw new RepositoryError('Não foi possível salvar o item do plano. Tente novamente.');
   return mapPlanItem(data);
 }

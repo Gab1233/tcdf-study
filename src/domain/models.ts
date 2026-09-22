@@ -68,6 +68,8 @@ export type SyllabusNodeKind = 'SECTION' | 'SUBJECT' | 'TOPIC' | 'SUBTOPIC';
 
 export interface SyllabusNode {
   id: UUID;
+  /** False keeps a former aggregate available to history without selecting it as a current unit. */
+  activeForStudy?: boolean;
   officialNoticeId: UUID;
   parentId: UUID | null;
   stableKey: StableKey;

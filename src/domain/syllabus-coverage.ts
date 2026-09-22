@@ -5,7 +5,7 @@ export type LevelCount = Record<CoverageLevel, { started: number; total: number 
 export type MasteryBucket = 'UNASSESSED' | DeclaredMasteryLevel;
 
 export function calculateSyllabusCoverage(nodes: readonly SyllabusNode[], items: readonly StudyPlanItem[]) {
-  const eligible = nodes.filter((node) => node.kind !== 'SECTION');
+  const eligible = nodes.filter((node) => node.kind !== 'SECTION' && node.activeForStudy !== false);
   const itemByNode = new Map(items.map((item) => [item.syllabusNodeId, item]));
   const byLevel: LevelCount = {
     SUBJECT: { started: 0, total: 0 }, TOPIC: { started: 0, total: 0 }, SUBTOPIC: { started: 0, total: 0 },
@@ -20,7 +20,7 @@ export function calculateSyllabusCoverage(nodes: readonly SyllabusNode[], items:
 }
 
 export function calculateDeclaredMastery(nodes: readonly SyllabusNode[], items: readonly StudyPlanItem[]) {
-  const contentNodes = nodes.filter((node) => node.kind !== 'SECTION');
+  const contentNodes = nodes.filter((node) => node.kind !== 'SECTION' && node.activeForStudy !== false);
   const parentIds = new Set(contentNodes.map((node) => node.parentId).filter(Boolean));
   const mostSpecific = contentNodes.filter((node) => !parentIds.has(node.id));
   const itemByNode = new Map(items.map((item) => [item.syllabusNodeId, item]));

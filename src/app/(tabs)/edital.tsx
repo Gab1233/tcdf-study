@@ -62,7 +62,7 @@ export default function NoticeScreen() {
       <TextInput accessibilityLabel="Buscar por disciplina ou conteúdo" value={query} onChangeText={(value) => { setQuery(value); setCollapsedSearchResults(new Set()); }} placeholder="Ex.: licitações, receita ou MCASP" placeholderTextColor={palette.muted} style={styles.search} />
       {normalizedQuery && <Text style={styles.resultCount}>{visibleSubjects.length} disciplina(s) encontrada(s) · numeração preservada</Text>}
     </View>
-    <Text style={styles.editorialNote}>Tópicos e subtópicos organizam a leitura, com numeração própria desta aba. O acompanhamento em Meu Plano mantém os itens cadastrados.</Text>
+    <Text style={styles.editorialNote}>A mesma numeração editorial organiza o Edital e Meu Plano. Cada item pode ser configurado individualmente após a atualização do catálogo.</Text>
     {visibleSubjects.length === 0 && <Card><Text style={styles.helper}>Nenhum conteúdo encontrado. Tente outra palavra ou limpe a busca.</Text></Card>}
     {sections.filter((section) => visibleSubjects.some((subject) => subject.parentId === section.id)).map((section) => <View key={section.id}>
       <SectionTitle>{section.canonicalText}</SectionTitle>
@@ -88,7 +88,7 @@ export default function NoticeScreen() {
     <ExpandableSection expanded={sourceOpen} onToggle={() => setSourceOpen(!sourceOpen)} title="Sobre a fonte" subtitle="Texto original e organização da leitura">
       <Text style={styles.source}>Arquivo: {notice.sourceFileName}</Text><Text style={styles.source}>Versão: {notice.versionLabel}</Text>
       <Text style={styles.source}>Importação: {noticeImport.executionStatus} · revisão: {noticeImport.reviewStatus}</Text>
-      <Text style={styles.source}>A divisão e a numeração são editoriais, não numeração oficial da FCC. Os trechos foram organizados pelo sentido e pela pontuação, preservando o texto integral. As novas subdivisões de leitura não criam registros individuais de estudo nem alteram a cobertura ou o domínio.</Text>
+      <Text style={styles.source}>A divisão e a numeração são editoriais, não numeração oficial da FCC. Os trechos foram organizados pelo sentido e pela pontuação, preservando o texto integral. O acompanhamento individual usa essa mesma divisão. Registros anteriores agrupados são preservados no histórico, sem distribuir estado, domínio, tempo ou questões entre os novos itens.</Text>
     </ExpandableSection>
   </AppScreen>;
 }

@@ -1,0 +1,50 @@
+# Configuração individual de tópicos e subtópicos
+
+Meu Plano acompanha a mesma divisão editorial do Edital. Cada item selecionável corresponde a um nó real e distinto do catálogo, com StudyPlanItem próprio quando o usuário salva. A marca ✓ seleciona o item para configurar; não marca início, conclusão, domínio ou inclusão no plano.
+
+Títulos com filhos apenas expandem/recolhem. O formulário abre junto ao item escolhido. As configurações gerais da disciplina são separadas. Conteúdos compactos, como “valores, atitudes e satisfação no trabalho”, continuam sendo um só item. Não há separação automática em toda vírgula.
+
+## Catálogo e atualização do banco
+
+A migration aditiva `20260922001200_tcego_individual_study_items.sql` prepara 79 novas identidades de catálogo e acrescenta `active_for_study`. Há 251 nós no banco, dos quais 245 integram a divisão atual: 2 grupos, 14 disciplinas, 195 tópicos e 34 subtópicos. Seis agrupamentos substituídos permanecem disponíveis para consulta histórica.
+
+Os 172 registros originais preservam IDs, texto, parentesco e demais dados; somente a nova indicação de disponibilidade para estudo muda nos seis agrupamentos. Nenhum StudyPlanItem pessoal é criado ou atualizado pela migration. As migrations anteriores não foram modificadas.
+
+Novos IDs e chaves são determinísticos. O gerador verifica a reconstrução integral do texto e o escopo antes de reaproveitar um ID. A posição física dos novos nós usa uma faixa livre para não alterar os caminhos antigos; a apresentação usa a numeração editorial compartilhada e estável, calculada antes dos filtros.
+
+Os textos continuam baseados na fonte oficial; divisão, títulos de leitura e numeração são editoriais. Não representam novos assuntos acrescentados pela banca. O gerador preserva o checksum da fonte original e valida os hashes dos trechos importados e sua reconstrução integral.
+
+O gerador só escreve arquivos locais. Não conecta ao Supabase:
+
+```sh
+node scripts/generate-tcego-study-catalog.js --check
+```
+
+Antes da 01200, as funções antigas continuam disponíveis. Os novos itens aparecem na hierarquia, mas sua seleção individual fica indisponível com explicação. O app não cria IDs virtuais para salvá-los no registro anterior. Catálogo parcial ou divergente gera erro explícito. O fallback local é referência de leitura, sem salvamento em Meu Plano.
+
+Aplicação remota da 01200 deve ocorrer somente após revisão. Esta entrega não executa SQL no banco de produção. Após aplicá-la, atualizar a tela recarrega o catálogo e libera os itens individuais. Atualizar apenas o código não aplica a migration.
+
+## Histórico e métricas
+
+- Configurações pessoais anteriores ficam em seção recolhida própria. Alterá-las não distribui estados ou domínio entre os novos itens.
+- O histórico conserva tempo, questões, revisões e vínculos nos IDs em que foram registrados; não há rateio fictício.
+- Novos planejamentos usam os itens ativos incluídos. Edição de registro ou execução de bloco antigo preserva o vínculo original explicitamente.
+- Cobertura considera a divisão ativa, sem contar novamente os seis agrupamentos substituídos. O denominador muda pela nova granularidade, não por aumento do edital.
+- Domínio considera os itens ativos mais específicos. Não é inferido do estado dos pais.
+- O diagnóstico identifica registros anteriores agrupados. A exportação JSON 1.2.0 inclui a indicação ativa/histórica e as referências à origem.
+- Ciclos A/B e orçamento da disciplina permanecem compartilhados; subtópicos não multiplicam a duração prevista.
+
+## Verificação
+
+Testes de domínio/repository: `npm run validate:edital`, `npm run test:study-unit-reporting`, `npm run test:data-export` e as regressões existentes. O workflow `tcego-database.yml` executa a 01200 em Supabase descartável e verifica independência de itens, RLS e planejamento vinculado ao subtópico. A exportação Web/Android apenas valida o bundle.
+
+Roteiro manual:
+
+1. Em CASP, expandir MCASP. A seta não seleciona conteúdo nem abre o formulário.
+2. Marcar a Parte II e salvar estado/domínio; a Parte I permanece igual. Reabrir a tela e conferir o valor salvo.
+3. Em Comportamento Organizacional, configurar Liderança; conferir que os demais oito tópicos não mudaram.
+4. Buscar um subtópico e conferir a numeração idêntica ao Edital. Alternar A/B/Todos preservando as sobrescritas de ciclo.
+5. Planejar/registrar o item incluído; conferir seu nome próprio no fluxo e ausência de duplicação nos totais.
+6. Conferir um registro anterior agrupado e as observações do diagnóstico. Alterar somente o estado de um item com dificuldade 4,5/volume 3,5 preserva esses valores.
+
+As interações automatizadas em Chromium usam catálogo real e respostas controladas. Não equivalem a uma conta autenticada em produção nem a teste em aparelho Android.

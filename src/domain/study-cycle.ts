@@ -75,7 +75,8 @@ export function filterPlanItemsForStudyCycle(
   nodes: readonly SyllabusNode[],
   filter: TodayStudyCycleFilter,
 ) {
-  return items.filter((item) => item.includedInPlan && (
+  const nodesById = new Map(nodes.map((node) => [node.id, node]));
+  return items.filter((item) => item.includedInPlan && nodesById.get(item.syllabusNodeId)?.activeForStudy !== false && (
     filter === 'ALL' || resolveEffectiveStudyCycle(item, items, nodes).cycle === filter
   ));
 }

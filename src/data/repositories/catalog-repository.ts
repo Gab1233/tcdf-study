@@ -1,4 +1,5 @@
-import { tcegoA01Notice, tcegoA01NoticeImport, tcegoA01SyllabusNodes } from '@/data/tcego-a01-2026';
+import { tcegoA01Notice, tcegoA01SyllabusNodes } from '@/data/tcego-a01-2026';
+import { tcegoStudyCatalogImport, tcegoStudyCatalogNodes } from '@/data/tcego-study-catalog';
 import type { NoticeImport, OfficialNotice, SyllabusNode, UUID } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
 import { readAllPages } from './pagination';
@@ -8,6 +9,7 @@ export type OfficialCatalog = {
   noticeImport: NoticeImport;
   nodes: SyllabusNode[];
   source: 'SUPABASE' | 'LOCAL_FALLBACK';
+  studyUnitsAvailable?: boolean;
 };
 
 export class RepositoryError extends Error {
@@ -17,7 +19,25 @@ export class RepositoryError extends Error {
   }
 }
 
-export const localTcegoCatalog: OfficialCatalog = { notice: tcegoA01Notice, noticeImport: tcegoA01NoticeImport, nodes: [...tcegoA01SyllabusNodes], source: 'LOCAL_FALLBACK' };
+export const localTcegoCatalog: OfficialCatalog = { notice: tcegoA01Notice, noticeImport: tcegoStudyCatalogImport, nodes: [...tcegoStudyCatalogNodes], source: 'LOCAL_FALLBACK', studyUnitsAvailable: false };
+
+/** Both supported schema states are explicit; partial or foreign catalogues fail closed. */
+export function validateStudyCatalogRows(rows: readonly Record<string, unknown>[]): boolean {
+  const hasStudyFlag = rows.some((row) => Object.prototype.hasOwnProperty.call(row, 'active_for_study'));
+  const expected: readonly SyllabusNode[] = hasStudyFlag ? tcegoStudyCatalogNodes : tcegoA01SyllabusNodes;
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  if (byId.size !== rows.length || rows.length !== expected.length) throw new RepositoryError('O catálogo remoto está incompleto. Confira a atualização do catálogo antes de configurar os novos itens.');
+  for (const node of expected) {
+    const row = byId.get(node.id);
+    if (!row || row.stable_key !== node.stableKey || row.parent_id !== node.parentId || row.kind !== node.kind
+      || row.raw_source_text !== node.rawSourceText || row.canonical_text !== node.canonicalText || row.raw_source_text_hash !== node.rawSourceTextHash
+      || row.order_path !== node.orderPath || row.position !== node.position || row.depth !== node.depth
+      || (hasStudyFlag && row.active_for_study !== (node.activeForStudy !== false))) {
+      throw new RepositoryError('A versão do catálogo remoto não corresponde à estrutura de estudo validada. Atualize o catálogo e tente novamente.');
+    }
+  }
+  return hasStudyFlag;
+}
 
 export async function getApprovedOfficialCatalog(stableKey: string = tcegoA01Notice.stableKey): Promise<OfficialCatalog> {
   if (!supabase) throw new RepositoryError('Supabase não configurado. Exibindo o catálogo local validado.');
@@ -46,14 +66,14 @@ export async function getApprovedOfficialCatalog(stableKey: string = tcegoA01Not
   try { nodeRows = await readAllPages<Record<string, unknown>>((from,to)=>client.from('syllabus_nodes').select('*').eq('official_notice_id', noticeRow.id).order('order_path').range(from,to)); }
   catch { throw new RepositoryError('Não foi possível carregar a estrutura oficial completa do edital.'); }
   if (stableKey !== tcegoA01Notice.stableKey) throw new RepositoryError('Este aplicativo aceita somente o catálogo TCE-GO A01.');
-  const expected = localTcegoCatalog.nodes.length;
-  if (nodeRows.length !== expected) throw new RepositoryError(`O catálogo remoto retornou ${nodeRows.length} de ${expected} nós esperados para o concurso selecionado.`);
+  const studyUnitsAvailable = validateStudyCatalogRows(nodeRows);
 
   return {
     notice: mapNotice(noticeRow),
     noticeImport: mapNoticeImport(importRow),
     nodes: nodeRows.map(mapNode),
     source: 'SUPABASE',
+    studyUnitsAvailable,
   };
 }
 
@@ -97,6 +117,7 @@ function mapNoticeImport(row: Record<string, unknown>): NoticeImport {
 function mapNode(row: Record<string, unknown>): SyllabusNode {
   return {
     id: row.id as UUID,
+    activeForStudy: row.active_for_study !== false,
     officialNoticeId: row.official_notice_id as UUID,
     parentId: row.parent_id as UUID | null,
     stableKey: row.stable_key as string,

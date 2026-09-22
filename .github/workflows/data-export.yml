@@ -19,6 +19,8 @@ jobs:
       - run: npm run test:data-export
       - run: npm run test:diagnostic
       - run: npm run test:transverse
+      - run: npm run validate:edital
+      - run: npm run test:study-unit-reporting
       - run: npm run test:build-env
       - run: npm run test:web-export
       - run: npx expo export --platform web

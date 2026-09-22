@@ -3,6 +3,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { AppScreen, Card, SectionTitle, sharedStyles } from '@/components/app-screen';
+import { availableStudyPlanItems, StudyPlanItemPicker } from '@/components/study-plan-item-picker';
+import { studyNodeTitle } from '@/domain/catalog-presentation';
 import {
   deleteStudySession,
   listRecentStudySessions,
@@ -13,7 +15,7 @@ import {
 import { getPlannedBlock } from '@/data/repositories/planning-repository';
 import { getStudyPlanSnapshot } from '@/data/repositories/study-plan-repository';
 import { palette } from '@/constants/design';
-import type { StudyActivityKind, StudyPlan, StudyPlanItem, SyllabusNode, UUID } from '@/domain/models';
+import type { StudyActivityKind, StudyPlan, StudyPlanItem, UUID } from '@/domain/models';
 import { beginBlockRegistration, commonSessionIdentity, registrationContextForBlock, unlinkedTransverseContext } from '@/domain/transverse-registration';
 import { useOfficialCatalog } from '@/hooks/use-official-catalog';
 import { useAuth } from '@/providers/auth-provider';
@@ -45,7 +47,6 @@ export default function RegisterScreen() {
   const [form, setForm] = useState<Form>(emptyForm);
   const [operationId, setOperationId] = useState<UUID>(() => createUuid());
   const [editing, setEditing] = useState<StudySessionRecord | null>(null);
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [deleteCandidate, setDeleteCandidate] = useState<StudySessionRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -54,6 +55,7 @@ export default function RegisterScreen() {
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [linkedBlockId, setLinkedBlockId] = useState<UUID | null>(null);
+  const [linkedItemId, setLinkedItemId] = useState<UUID | null>(null);
   const [linkedTransverseBlockId, setLinkedTransverseBlockId] = useState<UUID | null>(null);
   const [transverseRemainingSeconds, setTransverseRemainingSeconds] = useState<number | null>(null);
   const [loadedLinkId, setLoadedLinkId] = useState<string | null>(null);
@@ -62,19 +64,15 @@ export default function RegisterScreen() {
   const isTcego = true;
 
   const nodesById = useMemo(() => new Map(catalog.nodes.map((node) => [node.id, node])), [catalog.nodes]);
-  const planNodes = useMemo(() => items.map((item) => nodesById.get(item.syllabusNodeId)).filter((node): node is SyllabusNode => Boolean(node)), [items, nodesById]);
-  const subjects = useMemo(() => catalog.nodes.filter((node) => node.kind === 'SUBJECT' && planNodes.some((candidate) => subjectOf(candidate, nodesById)?.id === node.id)), [catalog.nodes, nodesById, planNodes]);
-  const visibleItems = items.filter((item) => {
-    const node = nodesById.get(item.syllabusNodeId);
-    return node && subjectOf(node, nodesById)?.id === selectedSubjectId;
-  });
+  const preservedItemId = editing?.studyPlanItemId ?? linkedItemId;
+  const selectableItems = useMemo(() => availableStudyPlanItems(items, catalog.nodes, preservedItemId), [items, catalog.nodes, preservedItemId]);
 
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true); setError(null);
     try {
       const snapshot = await getStudyPlanSnapshot(user.id as UUID, catalog.notice);
-      setPlan(snapshot.plan); setItems(snapshot.items.filter((item) => item.includedInPlan));
+      setPlan(snapshot.plan); setItems(snapshot.items);
       setSessions(snapshot.plan ? await listRecentStudySessions(snapshot.plan.id) : []);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Não foi possível carregar seus registros.');
@@ -82,12 +80,6 @@ export default function RegisterScreen() {
   }, [catalog.notice, user]);
 
   useEffect(() => { void load(); }, [load, reload]);
-  useEffect(() => {
-    if (!selectedSubjectId && subjects[0]) setSelectedSubjectId(subjects[0].id);
-  }, [selectedSubjectId, subjects]);
-  useEffect(() => {
-    if (!linkedTransverseBlockId && !form.studyPlanItemId && visibleItems[0]) setForm((current) => ({ ...current, studyPlanItemId: visibleItems[0].id }));
-  }, [form.studyPlanItemId, linkedTransverseBlockId, visibleItems]);
   useEffect(() => {
     if (!plannedBlockId || (plannedBlockId === loadedLinkId && (linkedBlockId||linkedTransverseBlockId)) || loading) return;
     void getPlannedBlock(plannedBlockId as UUID).then((block) => {
@@ -98,25 +90,14 @@ export default function RegisterScreen() {
       if(context.kind==='TRANSVERSE'){setTransverseRemainingSeconds(context.transverse.remainingSeconds);setTransverse({date:context.transverse.date,category:context.transverse.category,minutes:context.transverse.minutes,note:context.transverse.note});setForm(emptyForm());}
       else {setTransverseRemainingSeconds(null);setTransverse(current=>({...current,minutes:'',note:''}));setForm({...emptyForm(),date:context.common.date,plannedMinutes:context.common.plannedMinutes,studyPlanItemId:context.common.studyPlanItemId});}
       setLoadedLinkId(plannedBlockId);
-      const item = items.find((candidate) => candidate.id === block.studyPlanItemId);
-      const node = item ? nodesById.get(item.syllabusNodeId) : null;
-      if (node) setSelectedSubjectId(subjectOf(node, nodesById)?.id ?? '');
+      setLinkedItemId(block.studyPlanItemId);
     }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Não foi possível abrir o bloco planejado.'));
-  }, [editing, items, linkedBlockId, linkedTransverseBlockId, loadedLinkId, loading, nodesById, operationId, plannedBlockId, transverseOperationId]);
-
-  function chooseSubject(id: string) {
-    const first = items.find((item) => {
-      const node = nodesById.get(item.syllabusNodeId);
-      return node && subjectOf(node, nodesById)?.id === id;
-    });
-    setSelectedSubjectId(id); setForm((current) => ({ ...current, studyPlanItemId: first?.id ?? '' }));
-    setConfirmation(null);
-  }
+  }, [editing, linkedBlockId, linkedTransverseBlockId, loadedLinkId, loading, operationId, plannedBlockId, transverseOperationId]);
 
   async function save() {
     const actualMinutes = parseMinutes(form.actualMinutes);
     const plannedMinutes = form.plannedMinutes.trim() ? parseMinutes(form.plannedMinutes) : null;
-    if (!plan || !form.studyPlanItemId) return setError('Selecione um item incluído no seu plano.');
+    if (!plan || !selectableItems.some((item) => item.id === form.studyPlanItemId)) return setError('Selecione um item disponível no seu plano.');
     if (!validDate(form.date)) return setError('Informe uma data válida no formato AAAA-MM-DD.');
     if (!actualMinutes) return setError('A duração realizada deve ser um número inteiro entre 1 e 1.440 minutos.');
     if (form.plannedMinutes.trim() && !plannedMinutes) return setError('A duração planejada deve ser um número inteiro entre 1 e 1.440 minutos.');
@@ -144,12 +125,11 @@ export default function RegisterScreen() {
     const node = item ? nodesById.get(item.syllabusNodeId) : null;
     if (!item || !node) return setError('O item desta sessão não está mais disponível no plano atual.');
     setEditing(session); setOperationId(session.id);
-    setSelectedSubjectId(subjectOf(node, nodesById)?.id ?? '');
     setForm({ activityKind: session.activityKind, actualMinutes: String(Math.round((session.actualDurationSeconds ?? 0) / 60)), date: session.studyDate, note: session.note ?? '', plannedMinutes: session.plannedDurationSeconds ? String(Math.round(session.plannedDurationSeconds / 60)) : '', studyPlanItemId: item.id });
     setError(null); setConfirmation(null);
   }
 
-  function resetForm() { setEditing(null); setLinkedBlockId(null); setOperationId(createUuid()); setForm(emptyForm()); setDeleteCandidate(null); }
+  function resetForm() { setEditing(null); setLinkedBlockId(null); setLinkedItemId(null); setOperationId(createUuid()); setForm(emptyForm()); setDeleteCandidate(null); }
 
   async function confirmDelete() {
     if (!deleteCandidate) return;
@@ -182,12 +162,11 @@ export default function RegisterScreen() {
     {error && <Feedback text={error}/>}
     {confirmation && <Feedback success text={confirmation}/>}
     {!loading && !plan && <Card><Text style={styles.recentTitle}>Plano ainda não configurado</Text><Text style={styles.muted}>Inclua ao menos uma disciplina ou tópico em Meu plano antes de registrar uma sessão.</Text></Card>}
-    {!loading && plan && items.length === 0 && <Card><Text style={styles.recentTitle}>Nenhum item incluído</Text><Text style={styles.muted}>Marque um item como incluído em Meu plano para registrar estudo.</Text></Card>}
-    {!loading && plan && items.length > 0 && <Card>
+    {!loading && plan && selectableItems.length === 0 && <Card><Text style={styles.recentTitle}>Nenhum item incluído</Text><Text style={styles.muted}>Marque um item como incluído em Meu plano para registrar estudo.</Text></Card>}
+    {!loading && plan && selectableItems.length > 0 && <Card>
       {linkedBlockId && !editing && <View style={styles.editBanner}><Text style={styles.editText}>Registrando a partir de um bloco planejado existente</Text></View>}
       {editing && <View style={styles.editBanner}><Text style={styles.editText}>Editando sessão de {formatDate(editing.studyDate)}</Text><Pressable onPress={resetForm}><Text style={styles.linkText}>Cancelar</Text></Pressable></View>}
-      <FieldLabel text="Disciplina"/><View style={styles.options}>{subjects.map((subject) => <Choice key={subject.id} label={subject.canonicalText} selected={subject.id === selectedSubjectId} onPress={() => chooseSubject(subject.id)}/>)}</View>
-      <FieldLabel text="Tópico ou subtópico (quando aplicável)"/><View style={styles.nodeList}>{visibleItems.map((item) => { const node = nodesById.get(item.syllabusNodeId)!; return <Choice key={item.id} label={`${node.kind === 'SUBJECT' ? 'Disciplina' : node.kind === 'TOPIC' ? 'Tópico' : 'Subtópico'} · ${node.canonicalText}`} selected={item.id === form.studyPlanItemId} onPress={() => setForm({ ...form, studyPlanItemId: item.id })}/>; })}</View>
+      <StudyPlanItemPicker items={items} nodes={catalog.nodes} preservedItemId={preservedItemId} allowEmpty={Boolean(linkedTransverseBlockId)} label="Tópico ou subtópico (quando aplicável)" value={form.studyPlanItemId} onChange={(studyPlanItemId) => { setForm((current) => ({ ...current, studyPlanItemId })); setConfirmation(null); }}/>
       <FieldLabel text="Tipo de atividade"/><View style={styles.options}>{(Object.keys(activityLabels) as StudyActivityKind[]).map((kind) => <Choice key={kind} label={activityLabels[kind]} selected={form.activityKind === kind} onPress={() => setForm({ ...form, activityKind: kind })}/>)}</View>
       <View style={sharedStyles.grid}><Input label="Data (AAAA-MM-DD)" value={form.date} onChangeText={(date) => setForm({ ...form, date })}/><Input label="Tempo realizado (minutos)" keyboardType="number-pad" value={form.actualMinutes} onChangeText={(actualMinutes) => setForm({ ...form, actualMinutes })}/><Input editable={!linkedBlockId} label="Tempo planejado (minutos, opcional)" keyboardType="number-pad" value={form.plannedMinutes} onChangeText={(plannedMinutes) => setForm({ ...form, plannedMinutes })}/></View>
       <FieldLabel text="Observação (opcional)"/><TextInput accessibilityLabel="Observação" multiline maxLength={2000} onChangeText={(note) => setForm({ ...form, note })} placeholder="Anotações sobre a sessão" style={[styles.input, styles.notes]} value={form.note}/>
@@ -196,7 +175,7 @@ export default function RegisterScreen() {
     <SectionTitle>Registros recentes</SectionTitle>
     {!loading && sessions.length === 0 && <Card><Text style={styles.recentTitle}>Sem registros</Text><Text style={styles.muted}>As sessões realizadas aparecerão aqui.</Text></Card>}
     {sessions.map((session) => { const item = items.find((candidate) => candidate.id === session.studyPlanItemId); const node = item ? nodesById.get(item.syllabusNodeId) : null; const transverseLabel=session.transverseCategory?{TEST:'Teste',CORRECTION:'Correção',CLOSING:'Fechamento',REPORT:'Relatório'}[session.transverseCategory]:null;return <Card key={session.id}>
-      <View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>{transverseLabel??node?.canonicalText??'Item do plano'}</Text><Text style={styles.muted}>{session.isTimed ? 'Cronometrada' : 'Manual'} · {formatDate(session.studyDate)} · {transverseLabel?'Atividade transversal':activityLabels[session.activityKind]} · {formatDuration(session.actualDurationSeconds ?? 0)} realizada{session.plannedDurationSeconds ? ` · ${formatDuration(session.plannedDurationSeconds)} planejada` : ''}</Text>{session.note && <Text style={styles.note}>{session.note}</Text>}</View><View style={styles.actions}>{!session.isTimed&&!session.transverseCategory && <Pressable onPress={() => edit(session)} style={styles.link}><Text style={styles.linkText}>Editar</Text></Pressable>}<Pressable onPress={() => setDeleteCandidate(session)} style={styles.link}><Text style={styles.deleteText}>Excluir</Text></Pressable></View></View>
+      <View style={sharedStyles.row}><View style={styles.sessionCopy}><Text style={styles.recentTitle}>{transverseLabel??(node?studyNodeTitle(node):'Item do plano')}{node?.activeForStudy===false?' · vínculo histórico':''}</Text><Text style={styles.muted}>{session.isTimed ? 'Cronometrada' : 'Manual'} · {formatDate(session.studyDate)} · {transverseLabel?'Atividade transversal':activityLabels[session.activityKind]} · {formatDuration(session.actualDurationSeconds ?? 0)} realizada{session.plannedDurationSeconds ? ` · ${formatDuration(session.plannedDurationSeconds)} planejada` : ''}</Text>{session.note && <Text style={styles.note}>{session.note}</Text>}</View><View style={styles.actions}>{!session.isTimed&&!session.transverseCategory && <Pressable onPress={() => edit(session)} style={styles.link}><Text style={styles.linkText}>Editar</Text></Pressable>}<Pressable onPress={() => setDeleteCandidate(session)} style={styles.link}><Text style={styles.deleteText}>Excluir</Text></Pressable></View></View>
       {deleteCandidate?.id === session.id && <View accessibilityRole="alert" style={styles.deleteConfirm}><Text style={styles.deleteQuestion}>Excluir definitivamente esta sessão?</Text><View style={styles.options}><Pressable disabled={deleting} onPress={() => setDeleteCandidate(null)} style={styles.secondary}><Text style={styles.linkText}>Cancelar</Text></Pressable><Pressable disabled={deleting} onPress={() => void confirmDelete()} style={styles.danger}>{deleting ? <ActivityIndicator color="#fff"/> : <Text style={sharedStyles.buttonText}>Confirmar exclusão</Text>}</Pressable></View></View>}
     </Card>; })}
   </AppScreen>;
@@ -206,7 +185,6 @@ function Input({ label, ...props }: { editable?: boolean; label: string; value: 
 function FieldLabel({ text }: { text: string }) { return <Text style={styles.label}>{text}</Text>; }
 function Choice({ label, onPress, selected }: { label: string; onPress: () => void; selected: boolean }) { return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>; }
 function Feedback({ success, text, warning }: { success?: boolean; text: string; warning?: boolean }) { return <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={[styles.feedback, success && styles.feedbackSuccess, warning && styles.feedbackWarning]}><Text style={styles.feedbackText}>{text}</Text></View>; }
-function subjectOf(node: SyllabusNode, nodes: Map<string, SyllabusNode>) { let current: SyllabusNode | undefined = node; while (current && current.kind !== 'SUBJECT') current = current.parentId ? nodes.get(current.parentId) : undefined; return current; }
 function parseMinutes(value: string) { const number = Number(value); return Number.isInteger(number) && number >= 1 && number <= 1440 ? number : null; }
 function validDate(value: string) { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const [year, month, day] = value.split('-').map(Number); const date = new Date(Date.UTC(year, month - 1, day)); return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day; }
 function todayInFortaleza() { const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value; return `${get('year')}-${get('month')}-${get('day')}`; }

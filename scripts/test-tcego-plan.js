@@ -4,12 +4,18 @@ const assert = require('assert');
 const crypto = require('crypto');
 
 function loadTs(file, exports) {
-  let source = fs.readFileSync(file, 'utf8')
-    .replace(/^import[^;]+;$/gm, '')
-    .replace(/export /g, '');
-  source += `\nmodule.exports={${exports.join(',')}};`;
+  const path = require('node:path');
+  const source = fs.readFileSync(file, 'utf8');
   const js = require('typescript').transpile(source, { module: require('typescript').ModuleKind.CommonJS, target: require('typescript').ScriptTarget.ES2022 });
-  const module = { exports: {} }; new Function('require','module','exports',js)(require,module,module.exports); return module.exports;
+  const module = { exports: {} };
+  const localRequire = (name) => {
+    if (name.startsWith('.') || name.startsWith('@/')) {
+      const target = name.startsWith('@/') ? path.resolve('src', name.slice(2)) : path.resolve(path.dirname(file), name);
+      return loadTs(target.endsWith('.ts') ? target : `${target}.ts`);
+    }
+    return require(name);
+  };
+  new Function('require','module','exports',js)(localRequire,module,module.exports); return module.exports;
 }
 const catalog = loadTs('src/data/tcego-a01-2026.ts',['tcegoA01Notice','tcegoA01NoticeImport','tcegoA01SyllabusNodes']);
 const plan = loadTs('src/domain/tcego-plan.ts',['TCEGO_SUBJECT_STRATEGY','TCEGO_INITIAL_DURATION_DEFAULTS','restoreTcegoDurationDefaults','tcegoDaySuggestion','tcegoPlannedTotals','calculateReferenceIpe','tcegoEssayBudgetMinutes']);

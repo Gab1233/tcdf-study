@@ -3,11 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { durationGridStorageKey } from '@/domain/study-schedule';
 import { todayStudyCyclePreferenceKey } from '@/domain/study-cycle';
 import { TCEGO_PLAN_REFERENCES, TCEGO_SUBJECT_STRATEGY, tcegoDurationDefaultsStorageKey } from '@/domain/tcego-plan';
+import { tcegoStudySourceNodeIds } from '@/data/tcego-study-catalog';
 import { supabase } from '@/lib/supabase';
 
 import { readAllPages } from './pagination';
 
-export const EXPORT_FORMAT_VERSION = '1.1.0';
+export const EXPORT_FORMAT_VERSION = '1.2.0';
 export const EXPORT_APP_IDENTIFIER = 'tcdf-study';
 const ID_CHUNK_SIZE = 200;
 
@@ -16,9 +17,9 @@ type Order = readonly string[];
 export type ExportRecords = Record<string, Row[]>;
 export type ExportPageReader = (request: { table: string; fields: string; filter?: [string, unknown[] | string]; order: Order; from: number; to: number }) => PromiseLike<{ data: Row[] | null; error: unknown }>;
 
-type Specification = { fields: string; legacyFields?: string; order: Order; parent?: string; foreignKey?: string; sourceKey?: string };
+type Specification = { fields: string; legacyFields?: string; compatibilityLabel?: string; order: Order; parent?: string; foreignKey?: string; sourceKey?: string };
 
-/** Allow-list audited against migrations 00100–00900. No auth/session fields are selected. */
+/** Allow-list audited against migrations 00100–01200. No auth/session fields are selected. */
 export const EXPORT_SPECIFICATIONS: Record<string, Specification> = {
   study_plans: { fields: 'id,user_id,stable_key,official_notice_id,name,status,starts_on,target_date,created_at,updated_at', order: ['id'] },
   study_plan_items: { fields: 'id,study_plan_id,official_notice_id,syllabus_node_id,difficulty,volume,topic_priority,study_cycle,current_study_state,declared_mastery_level,included_in_plan,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'], parent: 'study_plans', foreignKey: 'study_plan_id' },
@@ -96,6 +97,8 @@ export async function exportPersonalData(userId: string, appVersion: string, now
       'Preferências locais podem ser diferentes em outro dispositivo.',
       'Este arquivo contém seus registros. A restauração automática ainda não está implementada.',
       ...(Object.values(records).some((rows)=>rows.some((row)=>row._schema_compatibility==='PRE_TCEGO_MIGRATION')) ? ['As migrations TCE-GO ainda não estavam disponíveis: campos novos foram marcados como indisponíveis; os registros TCE-GO foram exportados com a indisponibilidade desses campos explicitamente indicada.'] : []),
+      ...(catalog.syllabus_nodes.some((node) => node._schema_compatibility === 'PRE_STUDY_UNITS_MIGRATION') ? ['A migration 01200 ainda não estava disponível: o campo active_for_study está ausente nas referências do catálogo; não foi inferido um estado de atividade.'] : []),
+      ...(catalog.syllabus_nodes.some((node) => node.active_for_study === false) ? ['Referências com active_for_study=false preservam registros anteriores agrupados; seus dados não foram distribuídos entre os novos subtópicos.'] : []),
     ],
     local_preferences: { origin: 'LOCAL_DEVICE', note: 'Somente preferências de domínio explicitamente permitidas; podem diferir em outro dispositivo.', entries: preferences },
     units: { persisted_duration_fields: 'SECONDS', local_duration_grid_values: 'MINUTES' },
@@ -106,12 +109,19 @@ export async function exportPersonalData(userId: string, appVersion: string, now
 async function read(reader: ExportPageReader, table: string, spec: Specification, filter?: [string, unknown[] | string]) {
   try { return await readAllPages<Row>((from, to) => reader({ table, fields: spec.fields, filter, order: spec.order, from, to })); }
   catch (error) {
-    if (!spec.legacyFields || !isMissingSchemaField(error)) throw error;
+    if (!spec.legacyFields || !isMissingSchemaField(error, spec)) throw error;
     const rows = await readAllPages<Row>((from, to) => reader({ table, fields: spec.legacyFields!, filter, order: spec.order, from, to }));
-    return rows.map((row)=>({...row,_schema_compatibility:'PRE_TCEGO_MIGRATION'}));
+    return rows.map((row)=>({...row,_schema_compatibility:spec.compatibilityLabel ?? 'PRE_TCEGO_MIGRATION'}));
   }
 }
-function isMissingSchemaField(error: unknown) { const value=error as {code?:string;message?:string}; return value?.code==='42703'||value?.code==='PGRST204'||/column .* does not exist|schema cache/i.test(value?.message??''); }
+function isMissingSchemaField(error: unknown, spec: Specification) {
+  const value = error as { code?: string; message?: string; details?: string };
+  if (value?.code !== '42703' && value?.code !== 'PGRST204') return false;
+  const legacyFields = new Set(spec.legacyFields?.split(',') ?? []);
+  const optionalFields = spec.fields.split(',').filter((field) => !legacyFields.has(field));
+  const message = `${value.message ?? ''} ${value.details ?? ''}`;
+  return optionalFields.some((field) => new RegExp(`\\b${field}\\b`).test(message));
+}
 async function readInChunks(reader: ExportPageReader, table: string, spec: Specification, ids: string[]) {
   const rows: Row[] = [];
   for (let at = 0; at < ids.length; at += ID_CHUNK_SIZE) rows.push(...await read(reader, table, spec, [spec.foreignKey!, ids.slice(at, at + ID_CHUNK_SIZE)]));
@@ -177,12 +187,25 @@ async function readCatalog(reader: ExportPageReader, records: ExportRecords) {
   const noticeIds = [...new Set(records.study_plans.map((row) => row.official_notice_id).filter((id): id is string => typeof id === 'string'))];
   if (!noticeIds.length) return { official_notices: [], syllabus_nodes: [] };
   const noticeSpec = { fields: 'id,stable_key,authority,exam,role,version_label,source_file_name,source_checksum_sha256,supersedes_notice_id,created_at', order: ['id'] };
-  const nodeSpec = { fields: 'id,official_notice_id,parent_id,stable_key,kind,canonical_text,position,depth,order_path,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at', order: ['id'] };
+  const legacyNodeFields = 'id,official_notice_id,parent_id,stable_key,kind,canonical_text,position,depth,order_path,provenance_kind,provenance_source_entity_id,provenance_source_field,provenance_methodology_version,provenance_recorded_at';
+  const nodeSpec = { fields: `${legacyNodeFields},active_for_study`, legacyFields: legacyNodeFields, compatibilityLabel: 'PRE_STUDY_UNITS_MIGRATION', order: ['id'] };
   const official_notices = await readInChunks(reader, 'official_notices', { ...noticeSpec, foreignKey: 'id' }, noticeIds);
   const allNodes = await readInChunks(reader, 'syllabus_nodes', { ...nodeSpec, foreignKey: 'official_notice_id' }, noticeIds);
   const needed = new Set(records.study_plan_items.map((row) => row.syllabus_node_id));
   const byId = new Map(allNodes.map((row) => [row.id, row]));
-  for (const id of [...needed]) { let node = byId.get(id); while (node?.parent_id) { needed.add(node.parent_id); node = byId.get(node.parent_id); } }
+  // A referenced subdivision retains its original source aggregate as evidence,
+  // even when no personal StudyPlanItem was ever saved for that aggregate.
+  for (const id of needed) {
+    for (const sourceId of tcegoStudySourceNodeIds[String(id)] ?? []) needed.add(sourceId);
+    let node = byId.get(id);
+    const visited = new Set();
+    while (node?.parent_id) {
+      if (visited.has(node.id)) throw new Error('Ciclo inesperado na hierarquia do catálogo. Gere a exportação novamente.');
+      visited.add(node.id);
+      needed.add(node.parent_id);
+      node = byId.get(node.parent_id);
+    }
+  }
   const syllabus_nodes = allNodes.filter((node) => needed.has(node.id));
   if (needed.size !== syllabus_nodes.length) throw new Error('Referência do edital indisponível ou inconsistente. Tente novamente.');
   return { official_notices, syllabus_nodes };
