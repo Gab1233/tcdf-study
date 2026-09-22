@@ -8,6 +8,8 @@ import { supabase } from '@/lib/supabase';
 import { RepositoryError } from './catalog-repository';
 import { isValidCivilDate } from '@/domain/dashboard-metrics';
 import { getActualDurationSeconds } from './actual-time-repository';
+import { getDailyJournalEntries } from './daily-journal-repository';
+import type { DailyJournalNote } from '@/domain/daily-journal';
 
 type Row = Record<string, any>;
 export type DiagnosticNote = { id: UUID; difficulties: string; adjustments: string; updatedAt: string };
@@ -20,6 +22,8 @@ export type DiagnosticSnapshot = {
   suggestion: { text: string; rule: string }; note: DiagnosticNote | null; notesAvailable: boolean;
   goalComparisons: Array<{id:string;startsOn:string;endsOn:string;targetSeconds:number;actualSeconds:number;differenceSeconds:number;percent:number|null;status:string;supersedesGoalId:string|null;createdAt:string;usedForComparison:boolean;historyLimitation:boolean}>;
   questionPracticeTransparency: { aiGenerated: Row[]; unknownOriginCount: number };
+  dailyJournal?: DailyJournalNote[];
+  dailyJournalError?: string | null;
   limitations: string[];
 };
 
@@ -65,7 +69,16 @@ const questionDetails=[...grouped].map(([itemId,rows])=>{const item=itemById.get
   const limitations:string[]=[]; if(questionDetails.some(d=>d.directToSubject))limitations.push('Há baterias atribuídas somente à disciplina; elas não foram distribuídas artificialmente entre tópicos.');if(unclassified)limitations.push(`${unclassified} erro(s) não possuem classificação.`);if(essayPractices.some(e=>e.duration_seconds==null))limitations.push('Há práticas discursivas com duração desconhecida.');if(essayPractices.some(e=>e.score_value==null))limitations.push('Há práticas discursivas sem correção.');if(!notesAvailable)limitations.push('Anotações indisponíveis até a migration 00900 ser aplicada; rascunhos existem somente nesta sessão.');
   const goalIntervals=[...new Set(goals.map(g=>`${g.starts_on}:${g.ends_on}`))];const actualByInterval=new Map<string,number>();await Promise.all(goalIntervals.map(async key=>{const[start,end]=key.split(':');actualByInterval.set(key,await getActualDurationSeconds(planId,start,end));}));
   const goalComparisons=goals.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map((g,index,array)=>{const key=`${g.starts_on}:${g.ends_on}`,actual=actualByInterval.get(key)??0,target=Number(g.target_value);const active=g.status==='ACTIVE';return{id:g.id,startsOn:g.starts_on,endsOn:g.ends_on,targetSeconds:target,actualSeconds:actual,differenceSeconds:actual-target,percent:target>0?actual/target*100:null,status:g.status,supersedesGoalId:g.supersedes_goal_id??null,createdAt:g.created_at,usedForComparison:active,historyLimitation:!active&&!g.supersedes_goal_id&&!array.some(x=>x.supersedes_goal_id===g.id)};});
-  return {plan:{id:planId,name:plan.name},range,collectedAt:new Date().toISOString(),dashboard,questionDetails,questionPracticeTransparency:{aiGenerated,unknownOriginCount},errors:{counts,classified,unclassified},reviews,mockExams,essayPractices,pendingEssays,planContext,suggestion:chooseSuggestion({overdueReviews:dashboard.reviews.overdueNow,subjects}),note,notesAvailable,limitations,goalComparisons};
+  let dailyJournal: DailyJournalNote[] = [];
+  let dailyJournalError: string | null = null;
+  if (range.start !== range.end) {
+    try { dailyJournal = await getDailyJournalEntries(planId, range.start, range.end); }
+    catch (error) {
+      dailyJournalError = error instanceof Error ? error.message : 'Não foi possível carregar o diário geral deste período.';
+      limitations.push(dailyJournalError);
+    }
+  }
+  return {plan:{id:planId,name:plan.name},range,collectedAt:new Date().toISOString(),dashboard,questionDetails,questionPracticeTransparency:{aiGenerated,unknownOriginCount},errors:{counts,classified,unclassified},reviews,mockExams,essayPractices,pendingEssays,planContext,suggestion:chooseSuggestion({overdueReviews:dashboard.reviews.overdueNow,subjects}),note,notesAvailable,limitations,goalComparisons,dailyJournal,dailyJournalError};
 }
 
 export async function saveDiagnosticNote(input:{id:UUID;operationId:UUID;planId:UUID;range:DateRange;difficulties:string;adjustments:string;expectedUpdatedAt:string|null}){

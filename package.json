@@ -49,7 +49,7 @@
     "test:notice-reading": "node ./scripts/test-notice-reading.js",
     "test:study-cycle": "node ./scripts/test-study-cycle.js",
     "test:study-remodel": "node ./scripts/test-study-remodel.js",
-    "test:diagnostic": "node ./scripts/test-diagnostic.js",
+    "test:diagnostic": "node ./scripts/test-diagnostic.js && node ./scripts/test-daily-journal.js",
     "test:data-export": "node ./scripts/test-data-export.js",
     "test:build-env": "node ./scripts/test-build-env.js",
     "test:web-export": "node ./scripts/test-web-export.js",
@@ -61,7 +61,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:transverse": "node ./scripts/test-transverse-registration.js"
+    "test:transverse": "node ./scripts/test-transverse-registration.js",
+    "test:daily-journal": "node ./scripts/test-daily-journal.js"
   },
   "private": true
 }
