@@ -101,9 +101,9 @@ export function PlanReadingPicker({ nodes, subject, availableNodes, items, selec
   remember(entries);
   const legacyNodes = availableNodes.filter((node) => node.kind !== 'SUBJECT' && items.has(node.id) && !primaryIds.has(node.id));
 
-  function choose(entry: ReadingEntry, node: SyllabusNode, toggleSelected = false) {
+  function choose(entry: ReadingEntry, node: SyllabusNode) {
     if (disabled) return;
-    if (toggleSelected && selectedNodeId === node.id && onClearSelection) { onClearSelection(); return; }
+    if (selectedNodeId === node.id && onClearSelection) { onClearSelection(); return; }
     onSelect(node, {
       sourceNodeId: node.id,
       label: reading.labels.get(entry.key) ?? '',
@@ -148,12 +148,12 @@ export function PlanReadingPicker({ nodes, subject, availableNodes, items, selec
             if (event.key !== ' ' && event.key !== 'Spacebar') return;
             event.preventDefault();
             event.stopPropagation();
-            if (!event.repeat && !disabled && available && node) choose(entry, node, true);
+            if (!event.repeat && !disabled && available && node) choose(entry, node);
           },
         } : {})} accessibilityRole="checkbox" accessibilityLabel={`Selecionar para configurar ${label} ${entry.displayText ?? entry.text}`}
           accessibilityHint="Seleciona somente este conteúdo. Não altera o estado de estudo."
           accessibilityState={{ checked: selected, disabled: disabled || !available }} aria-checked={selected}
-          disabled={disabled || !available} onPress={() => { if (node) choose(entry, node, true); }}
+          disabled={disabled || !available} onPress={() => { if (node) choose(entry, node); }}
           style={[styles.itemRow, selected && styles.selected, (disabled || !available) && styles.disabled]}>
           <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
             <Text accessibilityElementsHidden importantForAccessibility="no" aria-hidden style={styles.checkmark}>{selected ? '✓' : ''}</Text>
@@ -196,7 +196,7 @@ export function PlanReadingPicker({ nodes, subject, availableNodes, items, selec
       placeholder="Buscar nesta disciplina" placeholderTextColor={palette.muted} style={styles.search} />
     {availableById.has(subject.id) && <View style={styles.subjectSection}>
       <Pressable accessibilityRole="button" accessibilityState={{ selected: selectedNodeId === subject.id, disabled }} aria-pressed={selectedNodeId === subject.id}
-        disabled={disabled} onPress={() => onSelect(subject)} style={[styles.sourceChoice, selectedNodeId === subject.id && styles.selected, disabled && styles.disabled]}>
+        disabled={disabled} onPress={() => { if (selectedNodeId === subject.id && onClearSelection) onClearSelection(); else onSelect(subject); }} style={[styles.sourceChoice, selectedNodeId === subject.id && styles.selected, disabled && styles.disabled]}>
         <Text style={styles.actionText}>Configurar disciplina inteira</Text>
         <Text style={styles.itemState}>Disciplina: {stateLabels[items.get(subject.id)?.currentStudyState ?? 'NOT_STARTED']}{items.get(subject.id)?.includedInPlan === false ? ' · fora do plano' : ''}</Text>
       </Pressable>

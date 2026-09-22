@@ -228,7 +228,8 @@ export default function StudyPlanScreen() {
       </Card>}
 
       {loading && <Card style={styles.statusCard}><ActivityIndicator color={palette.primary} /><Text style={styles.statusText}>Carregando seu plano…</Text></Card>}
-      {!isCatalogLoading && catalog.source === 'SUPABASE' && catalog.studyUnitsAvailable === false && <Feedback text="Seu banco ainda usa a versão anterior do catálogo. Para configurar os novos tópicos e subtópicos, aplique a atualização 01200 no Supabase e depois toque em Atualizar. Seus registros existentes estão preservados." warning />}
+      {!isCatalogLoading && catalog.source === 'SUPABASE' && (catalog.pendingStudyCatalogUpdate === '01200' || catalog.studyUnitsAvailable === false) && <Feedback text="Seu banco ainda usa a versão anterior do catálogo. Aplique a atualização 01200 e depois a 01300 no Supabase; então toque em Atualizar. Elas liberam os novos tópicos e subtópicos, incluindo Legislação Institucional. Seus registros existentes estão preservados." warning />}
+      {!isCatalogLoading && catalog.source === 'SUPABASE' && catalog.pendingStudyCatalogUpdate === '01300' && <Feedback text="Falta a atualização 01300 para configurar os novos subtópicos de Legislação Institucional. Os demais itens continuam disponíveis. Após aplicá-la no Supabase, toque em Atualizar." warning />}
       {warning && <Feedback text={`${warning} Para salvar, o catálogo deve estar carregado no projeto Supabase.`} warning />}
       {error && <Feedback text={error} />}
 

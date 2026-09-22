@@ -1,5 +1,5 @@
 import { tcegoA01Notice, tcegoA01SyllabusNodes } from '@/data/tcego-a01-2026';
-import { tcegoStudyCatalogImport, tcegoStudyCatalogNodes } from '@/data/tcego-study-catalog';
+import { tcegoStudyCatalogImport, tcegoStudyCatalogNodes, tcegoStudyCatalogV12Nodes } from '@/data/tcego-study-catalog';
 import type { NoticeImport, OfficialNotice, SyllabusNode, UUID } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
 import { readAllPages } from './pagination';
@@ -10,6 +10,7 @@ export type OfficialCatalog = {
   nodes: SyllabusNode[];
   source: 'SUPABASE' | 'LOCAL_FALLBACK';
   studyUnitsAvailable?: boolean;
+  pendingStudyCatalogUpdate?: '01200' | '01300' | null;
 };
 
 export class RepositoryError extends Error {
@@ -21,10 +22,11 @@ export class RepositoryError extends Error {
 
 export const localTcegoCatalog: OfficialCatalog = { notice: tcegoA01Notice, noticeImport: tcegoStudyCatalogImport, nodes: [...tcegoStudyCatalogNodes], source: 'LOCAL_FALLBACK', studyUnitsAvailable: false };
 
-/** Both supported schema states are explicit; partial or foreign catalogues fail closed. */
-export function validateStudyCatalogRows(rows: readonly Record<string, unknown>[]): boolean {
+/** Accept only complete, known catalogue versions; a partial update is not an older version. */
+export function validateStudyCatalogVersion(rows: readonly Record<string, unknown>[]): 'ORIGINAL' | '01200' | '01300' {
   const hasStudyFlag = rows.some((row) => Object.prototype.hasOwnProperty.call(row, 'active_for_study'));
-  const expected: readonly SyllabusNode[] = hasStudyFlag ? tcegoStudyCatalogNodes : tcegoA01SyllabusNodes;
+  const version = !hasStudyFlag ? 'ORIGINAL' : rows.length === tcegoStudyCatalogV12Nodes.length ? '01200' : '01300';
+  const expected: readonly SyllabusNode[] = version === 'ORIGINAL' ? tcegoA01SyllabusNodes : version === '01200' ? tcegoStudyCatalogV12Nodes : tcegoStudyCatalogNodes;
   const byId = new Map(rows.map((row) => [row.id, row]));
   if (byId.size !== rows.length || rows.length !== expected.length) throw new RepositoryError('O catálogo remoto está incompleto. Confira a atualização do catálogo antes de configurar os novos itens.');
   for (const node of expected) {
@@ -36,7 +38,11 @@ export function validateStudyCatalogRows(rows: readonly Record<string, unknown>[
       throw new RepositoryError('A versão do catálogo remoto não corresponde à estrutura de estudo validada. Atualize o catálogo e tente novamente.');
     }
   }
-  return hasStudyFlag;
+  return version;
+}
+
+export function validateStudyCatalogRows(rows: readonly Record<string, unknown>[]): boolean {
+  return validateStudyCatalogVersion(rows) !== 'ORIGINAL';
 }
 
 export async function getApprovedOfficialCatalog(stableKey: string = tcegoA01Notice.stableKey): Promise<OfficialCatalog> {
@@ -66,14 +72,15 @@ export async function getApprovedOfficialCatalog(stableKey: string = tcegoA01Not
   try { nodeRows = await readAllPages<Record<string, unknown>>((from,to)=>client.from('syllabus_nodes').select('*').eq('official_notice_id', noticeRow.id).order('order_path').range(from,to)); }
   catch { throw new RepositoryError('Não foi possível carregar a estrutura oficial completa do edital.'); }
   if (stableKey !== tcegoA01Notice.stableKey) throw new RepositoryError('Este aplicativo aceita somente o catálogo TCE-GO A01.');
-  const studyUnitsAvailable = validateStudyCatalogRows(nodeRows);
+  const version = validateStudyCatalogVersion(nodeRows);
 
   return {
     notice: mapNotice(noticeRow),
     noticeImport: mapNoticeImport(importRow),
     nodes: nodeRows.map(mapNode),
     source: 'SUPABASE',
-    studyUnitsAvailable,
+    studyUnitsAvailable: version !== 'ORIGINAL',
+    pendingStudyCatalogUpdate: version === 'ORIGINAL' ? '01200' : version === '01200' ? '01300' : null,
   };
 }
 

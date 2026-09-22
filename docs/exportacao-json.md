@@ -67,3 +67,5 @@ Commit-base: `322ee9dc5bf9f777dd6f4ae25b12b585dfa8574a` (merge do PR #11). Todas
 ## Compatibilidade da divisão individual
 
 A versão 1.2.0 acrescenta `active_for_study` às referências, sem mudar as unidades nem o vínculo dos registros existentes. O exportador não aplica a migration 01200; o detalhamento individual completo depende de sua aplicação separada. As migrations 00100–01100 permanecem inalteradas nesta integração.
+
+A migration 01300 acrescenta dez subtópicos de Legislação Institucional, mantendo os oito tópicos anteriores, seus IDs e textos. Esses pais continuam ativos; estado, domínio, tempo e questões já registrados permanecem neles e não são copiados para os filhos. A exportação mantém o contrato 1.2.0 e inclui as referências dos subtópicos efetivamente vinculados a itens pessoais, seus pais e fontes. O domínio consolidado passa a considerar as novas folhas sem atribuir a elas a avaliação anterior do pai.

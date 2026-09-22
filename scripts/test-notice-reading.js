@@ -22,7 +22,7 @@ const flatten = (entries) => entries.flatMap((entry) => [entry, ...flatten(entry
 const reconstruct = (entries) => entries.map((entry) => [entry.text, entry.description || '', reconstruct(entry.children)].filter(Boolean).join(' ')).join(' ');
 const subject = (suffix) => subjects.find((node) => node.stableKey.endsWith(`/subject:${suffix}`));
 const outline = (suffix) => outlines.get(subject(suffix).id);
-const revised = new Set(['nocoes-de-administracao-publica', 'contabilidade-aplicada-ao-setor-publico', 'administracao-geral', 'administracao-estrategica', 'comportamento-organizacional', 'gestao-de-pessoas']);
+const revised = new Set(['nocoes-de-administracao-publica', 'contabilidade-aplicada-ao-setor-publico', 'administracao-geral', 'administracao-estrategica', 'comportamento-organizacional', 'gestao-de-pessoas', 'legislacao-institucional']);
 
 assert.equal(outlines.size, 14);
 for (const node of subjects) {
@@ -41,6 +41,39 @@ for (const node of subjects) {
     assert(entries.every((entry) => entry.children.length === 0));
   }
 }
+
+const legislation = outline('legislacao-institucional');
+const legislationSource = nodes.filter((node) => node.parentId === subject('legislacao-institucional').id);
+assert.equal(legislation.length, 8, 'Institutional legislation retains its eight original top-level topics');
+assert.deepEqual(legislation.map((entry) => entry.sourceNodeIds), legislationSource.map((node) => [node.id]), 'Every topic retains the same original source node');
+assert.equal(legislation[0].text, 'Constituição da República Federativa do Brasil de 1988:');
+assert.deepEqual(legislation[0].children.map((entry) => entry.text), [
+  'Administração Pública;',
+  'fiscalização contábil, financeira, orçamentária, operacional e patrimonial;',
+  'controle interno e controle externo.',
+], 'The comma-separated scope of fiscal oversight remains one compact subtopic');
+assert.equal(legislation[1].text, 'Constituição do Estado de Goiás:');
+assert.equal(legislation[1].description, 'disposições relativas ao Tribunal de Contas do Estado de Goiás.');
+assert(legislation.slice(1, 7).every((entry) => entry.children.length === 0), 'The six remaining topics do not gain artificial children');
+assert.deepEqual(legislation.slice(2, 7).map((entry) => entry.text), legislationSource.slice(2, 7).map((node) => node.canonicalText));
+assert.equal(legislation[7].children.length, 7);
+assert.deepEqual(legislation[7].children.map((entry) => entry.text), [
+  '(Resolução Administrativa nº 14/2025, que define a estrutura organizacional com as respectivas competências.',
+  'Resolução Administrativa nº 17/2024, que dispõe sobre a Política de Segurança da Informação.',
+  'Resolução Normativa nº 5/2024 que regulamenta o tratamento e a proteção de dados pessoais.',
+  'Resolução Administrativa nº 24/2024, que dispõe sobre o uso de ferramentas de Inteligência Artificial.',
+  'Resolução Administrativa nº 5/2024, que dispõe sobre a Política de Gestão de Pessoas.',
+  'Resolução Administrativa nº 19/2024, que dispõe sobre a Política de Comunicação.',
+  'Resolução Administrativa nº 15/2024, que dispõe sobre o Sistema de Planejamento e Gestão).',
+], 'Each resolution keeps its complete scope and punctuation, including the closing parenthesis');
+assert(legislation[7].children[0].text.startsWith('('), 'The opening parenthesis remains adjacent to its original resolution in the reconstructible source');
+assert(legislation[7].children[0].displayText.startsWith('Resolução Administrativa'), 'The presentation omits only the opening parenthesis, without losing the scope of the resolution');
+const byResolution = filterReadingEntries(legislation, '17/2024');
+assert.equal(byResolution.length, 1);
+assert.equal(byResolution[0].key, legislation[7].key);
+assert.deepEqual(byResolution[0].children, [legislation[7].children[1]], 'Resolution search retains the parent and its original subtopic key');
+const oversight = filterReadingEntries(legislation, 'fiscalizacao contabil');
+assert.deepEqual(oversight[0].children, [legislation[0].children[1]]);
 
 const publicAdmin = outline('nocoes-de-administracao-publica');
 assert.equal(publicAdmin.length, 6);
@@ -113,4 +146,4 @@ assert.equal(normalized(reconstruct(fallback)), normalized(changedSubject.rawSou
 assert.equal(JSON.stringify(nodes), before, 'Reading and filtering never mutate the official catalogue, node IDs or coverage inputs');
 assert.equal(nodes.length, 172);
 assert.equal(nodes.filter((node) => node.kind === 'SUBTOPIC').length, 0);
-console.log('Edital: seis hierarquias editoriais validadas, fonte integral preservada, busca contextual e oito disciplinas intactas; nenhum nó persistido criado.');
+console.log('Edital: sete hierarquias editoriais validadas, Legislação com oito tópicos e dez subtópicos, fonte integral preservada, busca contextual e sete disciplinas intactas; nenhum nó persistido criado.');

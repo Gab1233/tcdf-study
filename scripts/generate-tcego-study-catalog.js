@@ -31,6 +31,10 @@ const normalized = (value) => value.replace(/\s+/g, ' ').trim();
 const fullText = (entry) => [entry.text, entry.description || '', ...entry.children.map(fullText)].filter(Boolean).join(' ');
 const originalById = new Map(originalNodes.map((node) => [node.id, node]));
 const outlines = buildNoticeReadingOutline(originalNodes);
+// Freeze the already released 01200 hierarchy. Later editorial refinements are
+// separate additive versions and must never rewrite its data or migration.
+const legislation = originalNodes.find((node) => node.kind === 'SUBJECT' && node.stableKey.endsWith('/subject:legislacao-institucional'));
+outlines.set(legislation.id, originalNodes.filter((node) => node.parentId === legislation.id).map((node) => ({ key: `reading:node:${node.id}`, text: node.canonicalText, children: [], sourceNodeIds: [node.id] })));
 const activeIds = new Set(originalNodes.filter((node) => ['SECTION', 'SUBJECT'].includes(node.kind)).map((node) => node.id));
 const newNodes = [];
 const readingIds = {};
@@ -139,11 +143,11 @@ commit;
 `;
 
 const outputs = [
-  ['src/data/tcego-study-catalog.ts', generated],
+  ['src/data/tcego-study-catalog-v12.ts', generated],
   ['supabase/migrations/20260922001200_tcego_individual_study_items.sql', sql],
 ];
 for (const [file, contents] of outputs) {
-  if (process.argv.includes('--check')) assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), contents, `Regenerate ${file}`);
+  if (process.argv.includes('--check') || file.startsWith('supabase/migrations/')) assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), contents, `Historical artifact differs: ${file}`);
   else fs.writeFileSync(path.join(root, file), contents);
 }
 console.log(`Individual TCE-GO catalog: ${activeNodes.length} active nodes (195 topics, 34 subtopics), ${newNodes.length} additions, ${legacyNodes.length} preserved historical aggregates. Original files untouched.`);

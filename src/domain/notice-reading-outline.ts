@@ -15,9 +15,42 @@ type SourceRange = { start: number; end: number; id: string };
 const starts = (...values: string[]): ReadingSpec[] => values.map((start) => ({ start }));
 const prefix = 'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:';
 
-// Deliberately curated boundaries for these six subjects, not a punctuation parser.
+// Deliberately curated boundaries for these seven subjects, not a punctuation parser.
 // Every title, description and child remains an unchanged span of the source.
 const curated: Record<string, ReadingSpec[]> = {
+  'official-notice:tcego:a01:edital-01-2026/section:gerais/subject:legislacao-institucional': [
+    {
+      start: 'Constituição da República Federativa do Brasil de 1988:',
+      children: starts(
+        'Administração Pública;',
+        'fiscalização contábil, financeira, orçamentária, operacional e patrimonial;',
+        'controle interno e controle externo.',
+      ),
+    },
+    { start: 'Constituição do Estado de Goiás:', descriptionAfterTitle: true },
+    ...starts(
+      'Lei Orgânica do Tribunal de Contas do Estado de Goiás',
+      'Regimento Interno do Tribunal de Contas do Estado de Goiás',
+      'Plano de Cargos, Carreiras e Remuneração dos Servidores do Tribunal de Contas do Estado de Goiás',
+      'Regime Jurídico dos Servidores Públicos Civis do Estado de Goiás',
+      'Código de Ética dos Servidores do Tribunal de Contas do Estado de Goiás.',
+    ),
+    {
+      start: 'Políticas institucionais do Tribunal de Contas do Estado de Goiás e resoluções normativas relacionadas à organização, ao funcionamento e à gestão institucional do Tribunal',
+      displayText: 'Políticas institucionais do Tribunal de Contas do Estado de Goiás e resoluções normativas relacionadas à organização, ao funcionamento e à gestão institucional do Tribunal',
+      children: [
+        { start: '(Resolução Administrativa nº 14/2025,', displayText: 'Resolução Administrativa nº 14/2025, que define a estrutura organizacional com as respectivas competências.' },
+        ...starts(
+          'Resolução Administrativa nº 17/2024,',
+          'Resolução Normativa nº 5/2024',
+          'Resolução Administrativa nº 24/2024,',
+          'Resolução Administrativa nº 5/2024,',
+          'Resolução Administrativa nº 19/2024,',
+          'Resolução Administrativa nº 15/2024,',
+        ),
+      ],
+    },
+  ],
   [`${prefix}nocoes-de-administracao-publica`]: [
     { start: 'Características básicas das organizações formais modernas:', descriptionAfterTitle: true },
     { start: 'Processo organizacional:', descriptionAfterTitle: true },
