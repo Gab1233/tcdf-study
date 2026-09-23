@@ -10,6 +10,7 @@ import type {
 } from '@/domain/models';
 import { supabase } from '@/lib/supabase';
 import { buildCanonicalSubjectBootstrapItems, CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY } from '@/domain/study-cycle';
+import { TCEGO_SUBJECT_STRATEGY } from '@/domain/tcego-plan';
 import { RepositoryError } from './catalog-repository';
 
 export type StudyPlanItemValues = Pick<
@@ -40,7 +41,7 @@ export async function getStudyPlanSnapshot(userId: UUID, notice: OfficialNotice)
   if (itemsError) throw new RepositoryError('Não foi possível carregar os estados do seu plano.');
   const plan = mapPlan(planRow);
   const items = itemRows.map(mapPlanItem);
-  const inserted = await bootstrapCanonicalSubjects(plan, items);
+  const inserted = await bootstrapCanonicalSubjects(plan, items, notice.stableKey);
   if (!inserted) return { plan, items };
 
   const { data: refreshedRows, error: refreshError } = await client
@@ -87,6 +88,7 @@ export async function saveStudyPlanItem(
   let { data, error } = await client.from('study_plan_items').upsert(row, { onConflict: 'study_plan_id,syllabus_node_id' }).select('*').single();
   if (error && missingMasteryColumn(error) && values.declaredMasteryLevel === null) ({ data, error } = await client.from('study_plan_items').upsert(withoutMastery(row), { onConflict: 'study_plan_id,syllabus_node_id' }).select('*').single());
   if (error && missingMasteryColumn(error) && values.declaredMasteryLevel !== null) throw new RepositoryError('Domínio declarado indisponível até a migration 00800 ser aplicada; nenhuma alteração foi salva.');
+  if (error?.code === '23503' && node.stableKey.includes('/reading-unit:')) throw new RepositoryError('Este conteúdo ainda não está disponível no banco. Aplique as atualizações de catálogo pendentes indicadas em Meu Plano e toque em Atualizar.');
   if (error) throw new RepositoryError('Não foi possível salvar o item do plano. Tente novamente.');
   return mapPlanItem(data);
 }
@@ -112,7 +114,7 @@ async function getOrCreatePlan(userId: UUID, notice: OfficialNotice): Promise<St
 
   if (!error) {
     const plan = mapPlan(data);
-    await bootstrapCanonicalSubjects(plan, []);
+    await bootstrapCanonicalSubjects(plan, [], notice.stableKey);
     return plan;
   }
   if (error.code === '23505') {
@@ -122,9 +124,9 @@ async function getOrCreatePlan(userId: UUID, notice: OfficialNotice): Promise<St
   throw new RepositoryError('Não foi possível criar seu plano de estudos.');
 }
 
-async function bootstrapCanonicalSubjects(plan: StudyPlan, existingItems: readonly StudyPlanItem[]) {
+async function bootstrapCanonicalSubjects(plan: StudyPlan, existingItems: readonly StudyPlanItem[], noticeStableKey: string) {
   const client = requireClient();
-  const canonicalKeys = Object.keys(CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY);
+  const canonicalKeys = Object.keys(CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY).filter((key) => key.startsWith(`${noticeStableKey}/`));
   const { data: subjectRows, error: subjectsError } = await client
     .from('syllabus_nodes')
     .select('*')
@@ -139,6 +141,7 @@ async function bootstrapCanonicalSubjects(plan: StudyPlan, existingItems: readon
     existingItems,
     subjectRows.map((row) => ({ id: row.id as UUID, kind: row.kind as SyllabusNode['kind'], stableKey: row.stable_key as string })),
     new Date().toISOString(),
+    Object.fromEntries(TCEGO_SUBJECT_STRATEGY.map((subject) => [subject.stableKey, { difficulty: subject.difficulty, volume: subject.volume }])),
   );
   if (missing.length === 0) return false;
   const rows = missing.map((item) => ({

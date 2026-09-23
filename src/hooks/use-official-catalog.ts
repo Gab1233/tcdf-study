@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import {
-  getApprovedOfficialCatalog,
-  localOfficialCatalog,
-  type OfficialCatalog,
-} from '@/data/repositories/catalog-repository';
+import { getApprovedOfficialCatalog, type OfficialCatalog } from '@/data/repositories/catalog-repository';
+import { useContest } from '@/providers/contest-provider';
 
 export function useOfficialCatalog() {
-  const [catalog, setCatalog] = useState<OfficialCatalog>(localOfficialCatalog);
+  const { catalog: selectedCatalog } = useContest();
+  const [catalog, setCatalog] = useState<OfficialCatalog>(selectedCatalog);
   const [isLoading, setIsLoading] = useState(true);
   const [warning, setWarning] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -17,7 +15,8 @@ export function useOfficialCatalog() {
   useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
-    void getApprovedOfficialCatalog()
+    setCatalog(selectedCatalog);
+    void getApprovedOfficialCatalog(selectedCatalog.notice.stableKey)
       .then((remoteCatalog) => {
         if (!isMounted) return;
         setCatalog(remoteCatalog);
@@ -25,14 +24,14 @@ export function useOfficialCatalog() {
       })
       .catch((error: unknown) => {
         if (!isMounted) return;
-        setCatalog(localOfficialCatalog);
+        setCatalog(selectedCatalog);
         setWarning(error instanceof Error ? error.message : 'Não foi possível consultar o catálogo remoto.');
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);
       });
     return () => { isMounted = false; };
-  }, [attempt]);
+  }, [attempt, selectedCatalog]);
 
   return { catalog, isLoading, retry, warning };
 }

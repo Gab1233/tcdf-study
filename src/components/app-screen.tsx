@@ -1,5 +1,6 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleProp,
   StyleSheet,
@@ -27,7 +28,7 @@ export function AppScreen({ title, subtitle, action, statusMessage = demoNotice,
         <View style={styles.content}>
           <View style={styles.header}>
             <View style={styles.heading}>
-              <Text style={styles.brand}>TCDF STUDY</Text>
+              <Text style={styles.brand}>TCE-GO STUDY</Text>
               <Text accessibilityRole="header" style={styles.title}>
                 {title}
               </Text>
@@ -54,6 +55,32 @@ export function StatusBadge({ message }: { message: string }) {
 
 export function SectionTitle({ children }: PropsWithChildren) {
   return <Text style={styles.sectionTitle}>{children}</Text>;
+}
+
+export function ExpandableSection({ children, expanded, keepMounted = false, onToggle, subtitle, title }: PropsWithChildren<{
+  expanded: boolean;
+  keepMounted?: boolean;
+  onToggle: () => void;
+  subtitle?: string;
+  title: string;
+}>) {
+  return <Card>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} aria-expanded={expanded} onPress={onToggle} style={({ pressed }) => [styles.expandButton, pressed && styles.pressed]}>
+      <View style={styles.expandCopy}>
+        <Text style={styles.expandTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.expandSubtitle}>{subtitle}</Text> : null}
+      </View>
+      <Text accessibilityElementsHidden importantForAccessibility="no" aria-hidden style={styles.expandIcon}>{expanded ? '−' : '+'}</Text>
+    </Pressable>
+    {(expanded || keepMounted) && <View
+      style={[styles.expandBody, !expanded && styles.collapsedBody]}
+      accessibilityElementsHidden={!expanded}
+      importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
+      aria-hidden={!expanded}
+      pointerEvents={expanded ? 'auto' : 'none'}>
+      {children}
+    </View>}
+  </Card>;
 }
 
 export function Card({
@@ -166,6 +193,11 @@ const styles = StyleSheet.create({
   heading: {
     flex: 1,
   },
+  contestSelector: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12, marginTop: 16 },
+  contestOption: { backgroundColor: palette.surface, borderColor: palette.line, borderRadius: 99, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
+  contestOptionSelected: { backgroundColor: palette.primarySoft, borderColor: palette.primary },
+  contestText: { color: palette.ink, fontSize: 12, fontWeight: '700' },
+  contestError: { color: palette.danger, fontSize: 12, marginBottom: 10 },
   brand: {
     color: palette.primary,
     fontSize: 11,
@@ -204,6 +236,7 @@ const styles = StyleSheet.create({
     marginRight: 7,
   },
   noticeText: {
+    flexShrink: 1,
     color: '#77551F',
     fontSize: 12,
     fontWeight: '600',
@@ -223,4 +256,12 @@ const styles = StyleSheet.create({
     padding: 18,
     marginBottom: 12,
   },
+  expandButton: { alignItems: 'center', flexDirection: 'row', gap: 14, minHeight: 48 },
+  expandCopy: { flex: 1, minWidth: 0 },
+  expandTitle: { color: palette.ink, fontSize: 16, fontWeight: '700' },
+  expandSubtitle: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 3 },
+  expandIcon: { color: palette.primary, fontSize: 24, fontWeight: '600' },
+  expandBody: { borderTopColor: palette.line, borderTopWidth: 1, marginTop: 14, paddingTop: 14 },
+  collapsedBody: { display: 'none' },
+  pressed: { opacity: .7 },
 });

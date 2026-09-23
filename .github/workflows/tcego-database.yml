@@ -1,0 +1,48 @@
+name: Validate TCE-GO database migrations
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tcego-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable database at the 01200 catalogue version
+        run: supabase start && supabase db reset --local --version 20260922001200
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Exercise catalog, decimals, RLS-facing RPCs, FCC scoring, mock exams and transverse time
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/tcego_01000_01100.sql
+      - name: Exercise real concurrent retries
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/test-tcego-concurrency.sh
+      - name: Exercise independent study items and preservation of historical records
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/tcego_individual_study_items_01200.sql
+      - name: Verify additive catalogue migration can be reapplied
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20260922001200_tcego_individual_study_items.sql
+      - name: Add the institutional legislation subtopics
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20260922001300_tcego_legislation_items.sql
+      - name: Exercise individual legislation items and preserve earlier records
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/tcego_legislation_items_01300.sql
+      - name: Verify legislation migration can be reapplied
+        env:
+          LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20260922001300_tcego_legislation_items.sql
+      - if: always()
+        run: supabase stop --no-backup

@@ -6,7 +6,8 @@ export type StudySessionRecord = StudySession & {
   createdAt: string;
   updatedAt: string;
   plannedDurationSeconds: number | null;
-  studyPlanItemId: UUID;
+  studyPlanItemId: UUID | null;
+  transverseCategory: 'TEST' | 'CORRECTION' | 'CLOSING' | 'REPORT' | null;
   isTimed: boolean;
 };
 
@@ -34,10 +35,15 @@ export async function listRecentStudySessions(studyPlanId: UUID): Promise<StudyS
     .order('created_at', { ascending: false })
     .limit(20);
   if (error) throw new RepositoryError('Não foi possível carregar as sessões recentes.');
-  return (data as Record<string, unknown>[]).flatMap((row) => {
+  return (data as Record<string, unknown>[]).map((row) => {
     const item = firstRelation(row.study_session_items);
-    return item ? [mapSession(row, item.study_plan_item_id as UUID)] : [];
+    return mapSession(row, item?.study_plan_item_id as UUID | undefined);
   });
+}
+
+export async function saveTransverseStudySession(input: { sessionId: UUID; operationId: UUID; studyPlanId: UUID; studyDate: string; actualDurationSeconds: number; category: 'TEST'|'CORRECTION'|'CLOSING'|'REPORT'; note: string; plannedStudyBlockId?: UUID|null }) {
+  const client=requireClient();const{error}=await client.rpc('save_transverse_study_session',{p_session_id:input.sessionId,p_operation_id:input.operationId,p_study_plan_id:input.studyPlanId,p_study_date:input.studyDate,p_actual_duration_seconds:input.actualDurationSeconds,p_category:input.category,p_note:input.note,p_planned_study_block_id:input.plannedStudyBlockId??null});
+  if(error)throw new RepositoryError(error.message||'Não foi possível salvar a atividade transversal.');
 }
 
 export async function saveManualStudySession(input: SaveManualSessionInput): Promise<StudySessionRecord> {
@@ -71,7 +77,7 @@ export async function deleteStudySession(id: UUID) {
   if (error || data !== true) throw new RepositoryError('Não foi possível excluir a sessão. Atualize e tente novamente.');
 }
 
-function mapSession(row: Record<string, unknown>, studyPlanItemId: UUID): StudySessionRecord {
+function mapSession(row: Record<string, unknown>, studyPlanItemId?: UUID): StudySessionRecord {
   const block = firstRelation(row.planned_study_blocks);
   return {
     id: row.id as UUID,
@@ -94,7 +100,8 @@ function mapSession(row: Record<string, unknown>, studyPlanItemId: UUID): StudyS
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
     plannedDurationSeconds: block ? block.planned_duration_seconds as number : null,
-    studyPlanItemId,
+    studyPlanItemId: studyPlanItemId ?? null,
+    transverseCategory: (row.transverse_category as StudySessionRecord['transverseCategory']) ?? null,
     isTimed: row.provenance_source_field === 'study_timer',
   };
 }

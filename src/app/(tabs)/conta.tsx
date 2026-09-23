@@ -116,7 +116,7 @@ export default function AccountScreen() {
 
   if (session) {
     return (
-      <AppScreen title="Sua conta" subtitle="Sessão protegida do TCDF Study" statusMessage="Sessão restaurada com segurança">
+      <AppScreen title="Sua conta" subtitle="Sessão protegida do TCE-GO Study" statusMessage="Sessão restaurada com segurança">
         <Card>
           <Text style={styles.eyebrow}>CONTA CONECTADA</Text>
           <Text style={styles.accountEmail}>{session.user.email ?? 'Email não informado'}</Text>
@@ -128,11 +128,11 @@ export default function AccountScreen() {
         <Card style={styles.exportCard}>
           <Text style={styles.eyebrow}>EXPORTAÇÃO JSON</Text>
           <Text style={styles.exportTitle}>Exportar meus dados</Text>
-          <Text style={styles.helper}>Inclui todos os seus planos, inclusive arquivados, seus registros históricos, referências necessárias do edital e preferências locais de domínio permitidas.</Text>
+          <Text style={styles.helper}>Inclui exclusivamente seus planos TCE-GO, inclusive arquivados, com registros, referências do edital e preferências locais permitidas.</Text>
           <View style={styles.warning}><Text style={styles.feedbackText}>O arquivo é JSON legível e versionado, contém informações pessoais e preserva IDs, relações, estados, valores nulos, datas e durações em segundos.</Text></View>
           <Text style={styles.helper}>A coleta usa leituras sucessivas, não é uma fotografia atômica. Evite editar dados durante a geração. Nada é enviado automaticamente.</Text>
           <Text style={styles.restoreWarning}>Este arquivo contém seus registros. A restauração automática ainda não está implementada.</Text>
-          {isExporting && <View style={styles.progress}><ActivityIndicator color={palette.primary} /><Text style={styles.feedbackText}>Lendo todas as páginas dos seus registros…</Text></View>}
+          {isExporting && <View style={styles.progress}><ActivityIndicator color={palette.primary} /><Text style={styles.feedbackText}>Lendo todas as páginas dos seus registros TCE-GO…</Text></View>}
           {exportResult && <View style={styles.summary}>
             <Text style={styles.summaryTitle}>Resumo da exportação</Text>
             <Text style={styles.feedbackText}>{Object.values(exportResult.data.counts_by_type).reduce((sum, count) => sum + count, 0)} registros pessoais em {exportResult.data.records.study_plans.length} plano(s).</Text>

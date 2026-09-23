@@ -42,10 +42,16 @@
     "reset-project": "node ./scripts/reset-project.js",
     "import:edital": "node ./scripts/import-tcdf-edital.js",
     "generate:catalog-seed": "node ./scripts/generate-supabase-catalog-seed.js",
-    "validate:edital": "node ./scripts/validate-tcdf-edital.js",
+    "validate:edital": "npm run test:tcego",
+    "validate:tcdf-legacy": "node ./scripts/validate-tcdf-edital.js",
+    "import:tcego": "node ./scripts/import-tcego-edital.js",
+    "test:tcego": "node ./scripts/test-tcego-plan.js && node ./scripts/test-notice-reading.js && node ./scripts/generate-tcego-study-catalog.js --check && node ./scripts/generate-tcego-legislation-items.js --check && node ./scripts/test-individual-study-items.js",
+    "test:individual-study-items": "node ./scripts/test-individual-study-items.js",
+    "test:study-unit-reporting": "node ./scripts/test-study-unit-reporting.js",
+    "test:notice-reading": "node ./scripts/test-notice-reading.js",
     "test:study-cycle": "node ./scripts/test-study-cycle.js",
     "test:study-remodel": "node ./scripts/test-study-remodel.js",
-    "test:diagnostic": "node ./scripts/test-diagnostic.js",
+    "test:diagnostic": "node ./scripts/test-diagnostic.js && node ./scripts/test-daily-journal.js",
     "test:data-export": "node ./scripts/test-data-export.js",
     "test:build-env": "node ./scripts/test-build-env.js",
     "test:web-export": "node ./scripts/test-web-export.js",
@@ -56,7 +62,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test:transverse": "node ./scripts/test-transverse-registration.js",
+    "test:daily-journal": "node ./scripts/test-daily-journal.js"
   },
   "private": true
 }

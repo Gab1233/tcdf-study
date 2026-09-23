@@ -28,6 +28,20 @@ export const CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY: Readonly<Record<string
   [`${NOTICE_PREFIX}/section:15.1.3/subject:administracao-geral-e-publica`]: 'B',
   [`${NOTICE_PREFIX}/section:15.1.3/subject:regime-juridico-dos-servidores-publicos-civis-do-distrito-federal`]: 'B',
   [`${NOTICE_PREFIX}/section:15.1.3/subject:gestao-de-contratos`]: 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-direito-constitucional': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-direito-administrativo': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:contabilidade-aplicada-ao-setor-publico': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:gerais/subject:lingua-portuguesa': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:administracao-geral': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:gerais/subject:legislacao-institucional': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:administracao-estrategica': 'A',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-administracao-financeira-e-orcamentaria': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:licitacoes-e-contratos-administrativos': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:gerais/subject:matematica-e-raciocinio-logico': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-controle-externo': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:nocoes-de-administracao-publica': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:comportamento-organizacional': 'B',
+  'official-notice:tcego:a01:edital-01-2026/section:especificos-a01/subject:gestao-de-pessoas': 'B',
 };
 
 export function resolveEffectiveStudyCycle(
@@ -61,7 +75,8 @@ export function filterPlanItemsForStudyCycle(
   nodes: readonly SyllabusNode[],
   filter: TodayStudyCycleFilter,
 ) {
-  return items.filter((item) => item.includedInPlan && (
+  const nodesById = new Map(nodes.map((node) => [node.id, node]));
+  return items.filter((item) => item.includedInPlan && nodesById.get(item.syllabusNodeId)?.activeForStudy !== false && (
     filter === 'ALL' || resolveEffectiveStudyCycle(item, items, nodes).cycle === filter
   ));
 }
@@ -77,8 +92,8 @@ export function countStudyFronts(items: readonly StudyPlanItem[], nodes: readonl
   return subjectIds.size;
 }
 
-export function todayStudyCyclePreferenceKey(userId: string) {
-  return `tcdf-study:${userId}:today-study-cycle`;
+export function todayStudyCyclePreferenceKey(userId: string, planId?: string) {
+  return planId ? `tcdf-study:${userId}:${planId}:today-study-cycle` : `tcdf-study:${userId}:today-study-cycle`;
 }
 
 export function isTodayStudyCycleFilter(value: string | null): value is TodayStudyCycleFilter {
@@ -94,6 +109,7 @@ export function buildCanonicalSubjectBootstrapItems(
   existingItems: readonly Pick<StudyPlanItem, 'syllabusNodeId'>[],
   nodes: readonly Pick<SyllabusNode, 'id' | 'kind' | 'stableKey'>[],
   recordedAt: ISOInstant,
+  initialStrategy: Readonly<Record<string, { difficulty: number; volume: number }>> = {},
 ): CanonicalSubjectBootstrapItem[] {
   const existingNodeIds = new Set(existingItems.map((item) => item.syllabusNodeId));
   const canonicalKeys = new Set(Object.keys(CANONICAL_STUDY_CYCLE_BY_SUBJECT_STABLE_KEY));
@@ -103,8 +119,8 @@ export function buildCanonicalSubjectBootstrapItems(
       studyPlanId,
       officialNoticeId,
       syllabusNodeId: node.id,
-      difficulty: null,
-      volume: null,
+      difficulty: initialStrategy[node.stableKey]?.difficulty ?? null,
+      volume: initialStrategy[node.stableKey]?.volume ?? null,
       topicPriority: null,
       studyCycle: null,
       currentStudyState: 'NOT_STARTED',
