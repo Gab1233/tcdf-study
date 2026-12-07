@@ -93,7 +93,11 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
 
 1. ✅ Branch `confef`.
 2. ✅ Pacote CONFEF: edital (75 itens), 12 frentes, ciclo, fases, avaliações + verificador.
-3. ⏳ Esboço visual das 5 abas para aprovação.
+3. ⏳ Esboço visual das 5 abas para aprovação:
+   [canvas do esboço](https://claude.ai/artifact/LvtdHubDjLjsbfZ7MZCsX1) (privado; abre na
+   conta do Claude).
+   Visual: fundo cinza-claro, tinta quase preta, verde-petróleo para a Folga A e ações,
+   laranja-queimado para a Folga B e alertas; Space Grotesk nos números, Inter no texto.
 4. Exportar e arquivar os dados do TCE-GO.
 5. Limpeza + ferramentas (lint, Prettier, Vitest, `npm run check`).
 6. Banco enxuto (migração única) + camada de dados.
