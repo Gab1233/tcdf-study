@@ -39,6 +39,8 @@
   },
   "scripts": {
     "start": "expo start",
+    "contest:build": "node ./scripts/edital-to-json.mjs src/contests/confef-412-2026",
+    "contest:check": "node ./scripts/check-contest.mjs src/contests/confef-412-2026",
     "reset-project": "node ./scripts/reset-project.js",
     "import:edital": "node ./scripts/import-tcdf-edital.js",
     "generate:catalog-seed": "node ./scripts/generate-supabase-catalog-seed.js",
