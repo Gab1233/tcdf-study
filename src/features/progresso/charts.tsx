@@ -33,42 +33,75 @@ export function Meter({
   label: string;
   color?: string;
   height?: number;
-  marks?: { at: number; color: string }[];
+  /** Linha vertical (padrão) ou ponto; `label` vai pequeno embaixo da barra, na mesma posição. */
+  marks?: { at: number; color: string; kind?: 'line' | 'dot'; label?: string }[];
 }) {
   const pct = total > 0 ? Math.max(0, Math.min(100, (100 * value) / total)) : 0;
+  const pos = (at: number) => (total > 0 ? Math.max(0, Math.min(100, (100 * at) / total)) : 0);
+  const labeled = marks.filter((m) => m.label);
   return (
-    <View
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(pct)}
-      style={{ height, justifyContent: 'center' }}
-    >
-      <View style={[s.track, { height }]}>
-        <View
-          style={{
-            width: `${value > 0 ? Math.max(2, pct) : 0}%`,
-            height: '100%',
-            backgroundColor: color,
-            borderRadius: 99,
-          }}
-        />
+    <View style={{ gap: 3 }}>
+      <View
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct)}
+        style={{ height, justifyContent: 'center' }}
+      >
+        <View style={[s.track, { height }]}>
+          <View
+            style={{
+              width: `${value > 0 ? Math.max(2, pct) : 0}%`,
+              height: '100%',
+              backgroundColor: color,
+              borderRadius: 99,
+            }}
+          />
+        </View>
+        {marks.map((m) =>
+          m.kind === 'dot' ? (
+            <View
+              key={`${m.at}-${m.color}-dot`}
+              style={[
+                s.dot,
+                { left: `${pos(m.at)}%`, top: (height - 5) / 2, backgroundColor: m.color },
+              ]}
+            />
+          ) : (
+            <View
+              key={`${m.at}-${m.color}`}
+              style={[
+                s.mark,
+                { left: `${pos(m.at)}%`, top: -3, height: height + 6, backgroundColor: m.color },
+              ]}
+            />
+          ),
+        )}
       </View>
-      {marks.map((m) => (
-        <View
-          key={`${m.at}-${m.color}`}
-          style={[
-            s.mark,
-            {
-              left: `${Math.min(100, (100 * m.at) / total)}%`,
-              top: -3,
-              height: height + 6,
-              backgroundColor: m.color,
-            },
-          ]}
-        />
-      ))}
+      {labeled.length ? (
+        <View style={s.markLabels}>
+          {labeled.map((m) => {
+            const p = pos(m.at);
+            const place =
+              p > 88
+                ? { right: 0, textAlign: 'right' as const }
+                : p < 12
+                  ? { left: 0, textAlign: 'left' as const }
+                  : {
+                      left: `${p}%` as const,
+                      marginLeft: -30,
+                      width: 60,
+                      textAlign: 'center' as const,
+                    };
+            return (
+              <Text key={`${m.at}-${m.label}`} style={[s.markLabel, { color: m.color }, place]}>
+                {m.label}
+              </Text>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -138,6 +171,13 @@ const TRAJ = {
   meta: colors.faint,
 };
 
+/** Cores das linhas de referência nas barras: as mesmas da trajetória. */
+export const MARK_COLORS = {
+  competitivo: TRAJ.marco,
+  excelencia: TRAJ.excelencia,
+  alvo: colors.ink,
+} as const;
+
 /** Trajetória aspiracional: o plano inteiro, de 0 a 120 pontos líquidos. */
 export function Trajectory({
   c,
@@ -152,7 +192,7 @@ export function Trajectory({
 }) {
   const [width, setWidth] = useState(0);
   const height = 190;
-  const pad = { l: 28, r: 10, t: 10, b: 22 };
+  const pad = { l: 28, r: 10, t: 18, b: 22 };
   const span = daysBetween(c.datas.inicioPlano, c.datas.prova);
   const max = c.objetiva.itens;
   const x = (d: string) =>
@@ -244,6 +284,35 @@ export function Trajectory({
             strokeWidth={2}
             fill="none"
           />
+          {(
+            [
+              [c.trajetoria.excelencia, TRAJ.excelencia, -7],
+              [c.trajetoria.marcoCompetitivo, TRAJ.marco, 13],
+            ] as const
+          ).flatMap(([list, color, dy]) =>
+            list.map(([d, v]) => [
+              <Circle
+                key={`${color}${d}`}
+                cx={x(d)}
+                cy={y(v)}
+                r={3}
+                fill={color}
+                stroke={colors.surface}
+                strokeWidth={1.5}
+              />,
+              <SvgText
+                key={`${color}${d}t`}
+                x={x(d)}
+                y={y(v) + dy}
+                fontSize={9}
+                fontFamily={fonts.medium}
+                fill={colors.muted}
+                textAnchor="middle"
+              >
+                {v}
+              </SvgText>,
+            ]),
+          )}
           {minePts.length > 1 ? (
             <Polyline points={pts(minePts)} stroke={TRAJ.mine} strokeWidth={2} fill="none" />
           ) : null}
@@ -370,7 +439,18 @@ export function StackBar({ parts }: { parts: { key: string; n: number; color: st
 
 const s = StyleSheet.create({
   track: { backgroundColor: colors.track, borderRadius: 99, overflow: 'hidden' },
-  mark: { position: 'absolute', width: 2, borderRadius: 1 },
+  // Linha de 2px com 1px de folga clara de cada lado, para aparecer também sobre o preenchimento.
+  mark: {
+    position: 'absolute',
+    width: 4,
+    marginLeft: -2,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: colors.surface,
+  },
+  dot: { position: 'absolute', width: 5, height: 5, marginLeft: -2.5, borderRadius: 3 },
+  markLabels: { height: 13 },
+  markLabel: { position: 'absolute', top: 0, fontFamily: fonts.medium, fontSize: 10 },
   center: { alignItems: 'center', justifyContent: 'center' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -241,7 +241,7 @@ function ExamBody({
                 : `Faltam ${alvo - totals.net} para a meta de ${alvo}. Superação: ${top}.`}
         </T>
         <T v="small" style={{ color: colors.faint }}>
-          Mínimo do edital, só como referência: {minimoLiquido}.
+          Mín. do edital: {minimoLiquido}.
         </T>
       </Card>
 

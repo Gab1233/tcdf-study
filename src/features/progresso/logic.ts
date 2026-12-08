@@ -303,23 +303,51 @@ export interface PaceDay {
 }
 
 /**
- * Meta, superação e o próximo marco da trajetória (ou o último, depois de todos). Os mínimos do
- * edital vão só numa nota discreta (`floor`).
+ * Referências da nota total: o próximo marco da trajetória (ou o último, depois de todos), a meta
+ * e a superação. Os mínimos do edital vão só numa nota discreta.
+ *
+ * O guia só dá os marcos para a nota total. Por bloco, o marco é dividido pelo peso do alvo de cada
+ * bloco na soma dos alvos (38, 29 e 48 de 115): quando a excelência chega a 115, cada bloco chega
+ * ao seu alvo. É uma referência derivada, não um número do guia.
  */
 export function totalTargets(
   c: Contest,
   today: string,
-): { goal: string; mark: string; floor: string } {
+): {
+  competitivo: number;
+  excelencia: number;
+  meta: number;
+  superacao: string;
+  mark: string;
+  floor: string;
+  blocos: { id: string; competitivo: number; excelencia: number; text: string }[];
+} {
   const o = c.objetiva;
   const t = c.trajetoria;
   const i = t.marcoCompetitivo.findIndex(([d]) => d >= today);
   const k = i < 0 ? t.marcoCompetitivo.length - 1 : i;
   const [date, comp] = t.marcoCompetitivo[k];
   const exc = t.excelencia.find(([d]) => d === date)?.[1] ?? 0;
+  const alvos = c.blocos.reduce((n, b) => n + b.alvo, 0) || 1;
   return {
-    goal: `Meta ${o.alvo}` + (o.superacao.length ? ` · superação ${o.superacao.join('–')}` : ''),
+    competitivo: comp,
+    excelencia: exc,
+    meta: o.alvo,
+    superacao: o.superacao.join('–'),
     mark: `${i < 0 ? 'Último marco' : 'Próximo marco'}, ${dayMonth(date)}: competitivo ${comp} · excelência ${exc}`,
-    floor: `Mínimos do edital, só como referência: ${c.blocos.map((b) => `${b.curto} ${b.minimoLiquido}`).join(' · ')} · total ${o.minimoLiquido}.`,
+    floor: `Mín. do edital: ${c.blocos.map((b) => `${b.curto} ${b.minimoLiquido}`).join(' · ')} · total ${o.minimoLiquido}.`,
+    blocos: c.blocos.map((b) => {
+      const share = (v: number) => Math.round((10 * v * b.alvo) / alvos) / 10;
+      const one = (v: number) => v.toFixed(1).replace('.', ',');
+      const bc = share(comp);
+      const be = share(exc);
+      return {
+        id: b.id,
+        competitivo: bc,
+        excelencia: be,
+        text: `competitivo ${one(bc)} · excelência ${one(be)} · alvo ${b.alvo}`,
+      };
+    }),
   };
 }
 

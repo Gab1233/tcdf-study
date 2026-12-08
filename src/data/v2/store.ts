@@ -217,6 +217,19 @@ export interface StudyOptions {
   statuses?: Record<string, EditalStatus>;
 }
 
+/** Tabelas da v2 e a coluna que ordena cada uma na exportação. */
+const EXPORT_ORDER = [
+  ['day_log', 'day'],
+  ['study_logs', 'id'],
+  ['question_logs', 'id'],
+  ['spaced_reviews', 'id'],
+  ['practice_exams', 'id'],
+  ['essays', 'id'],
+  ['journal', 'entry_date'],
+  ['edital_progress', 'subtopic_ref'],
+  ['user_settings', 'key'],
+] as const;
+
 export function createStore(db: SupabaseClient, ctx: StoreContext) {
   const owner = { user_id: ctx.userId, contest_id: ctx.contestId };
   const mine = (table: string, columns = '*') =>
@@ -659,6 +672,19 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
           ),
         'salvar a situação',
       );
+    },
+
+    // Exportação: todas as suas linhas deste concurso, tabela por tabela, como estão no banco.
+    async exportAll(): Promise<Record<string, Row[]>> {
+      const out: Record<string, Row[]> = {};
+      for (const [table, order] of EXPORT_ORDER) {
+        try {
+          out[table] = await readAllPages<Row>((a, b) => mine(table).order(order).range(a, b));
+        } catch (error) {
+          fail(error, 'exportar os dados');
+        }
+      }
+      return out;
     },
 
     // Ajustes seus (ex.: metas editadas). null = usar o valor do pacote do concurso.

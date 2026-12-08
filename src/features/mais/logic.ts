@@ -1,12 +1,13 @@
 // Regras de texto da aba Mais: concurso, Plano A/B, metas e faixas, diário.
 // Tudo vem do pacote do concurso (contest.json). Testado em tests/v2-mais.test.ts.
 import type { Contest } from '@/contests';
+import { checkGoals, type Goals } from '@/contests/goals';
 import type { JournalEntry } from '@/data/v2/types';
 import { dayMonth, hoursMinutes } from '@/domain/v2/dates';
 import { formatPercent, formatSigned, thousands } from '@/features/progresso/logic';
 import { dayName, dayPlan } from '@/features/hoje/logic';
 
-export type SectionId = 'plano' | 'metas' | 'diario' | 'conta';
+export type SectionId = 'plano' | 'metas' | 'diario' | 'exportar' | 'conta';
 
 export function links(c: Contest): { id: SectionId; badge: string; title: string; sub: string }[] {
   return [
@@ -23,6 +24,7 @@ export function links(c: Contest): { id: SectionId; badge: string; title: string
       sub: 'Questões por fase, acerto, metas e trajetória',
     },
     { id: 'diario', badge: 'DIA', title: 'Diário', sub: 'Onde parei, dificuldades, ajustes' },
+    { id: 'exportar', badge: 'JSON', title: 'Exportar dados', sub: 'Backup completo em arquivo' },
     { id: 'conta', badge: 'EU', title: 'Conta', sub: 'Login e sincronização' },
   ];
 }
@@ -78,8 +80,10 @@ export function planoAB(c: Contest): PlanDayView[] {
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
-export function metas(c: Contest) {
-  const t = c.questoesTotais;
+/** Metas e faixas. `g` são as metas em vigor (as do plano ou as editadas). */
+export function metas(c: Contest, g: Goals) {
+  const sum = (k: 'ineditas' | 'repetidas' | 'liquidos') => g.fases.reduce((n, f) => n + f[k], 0);
+  const t = { ineditas: sum('ineditas'), repetidas: sum('repetidas'), liquidos: sum('liquidos') };
   const prev = (i: number) => (i ? c.faixasAcuracia[i - 1].ate + 1 : 0);
   const d = c.discursiva;
   const o = c.objetiva;
@@ -89,15 +93,15 @@ export function metas(c: Contest) {
       dates: `${dayMonth(f.inicio)} a ${dayMonth(f.fim)}`,
       entrega: f.entrega,
       cells: [
-        { label: 'Inéditas', value: thousands(f.questoes.ineditas) },
-        { label: 'Repetidas', value: thousands(f.questoes.repetidas) },
-        { label: 'Líquidos', value: formatSigned(f.questoes.liquidos) },
-        { label: 'Acerto', value: formatPercent(f.questoes.acerto) },
-        { label: 'Aproveit.', value: formatPercent(f.questoes.aproveitamento) },
+        { label: 'Inéditas', value: thousands(g.fases[i].ineditas) },
+        { label: 'Repetidas', value: thousands(g.fases[i].repetidas) },
+        { label: 'Líquidos', value: formatSigned(g.fases[i].liquidos) },
+        { label: 'Acerto', value: formatPercent(g.fases[i].acerto) },
+        { label: 'Aproveit.', value: formatPercent(g.fases[i].aproveitamento) },
       ],
     })),
     total: `Plano inteiro: ${thousands(t.ineditas)} inéditas, ${thousands(t.repetidas)} repetidas e ${formatSigned(t.liquidos)} líquidos nas inéditas.`,
-    daily: `Meta do dia: ${c.metaDiaria.folga} inéditas por folga e ${c.metaDiaria.plantao} por plantão.`,
+    daily: `Meta do dia: ${g.metaDiaria.folga} inéditas por folga e ${g.metaDiaria.plantao} por plantão.`,
     faixas: c.faixasAcuracia.map((f, i) => ({
       range: i ? `${prev(i)}–${f.ate}%` : `até ${f.ate}%`,
       acao: f.acao,
@@ -120,7 +124,7 @@ export function metas(c: Contest) {
           (d.liberada ? '' : ' · escrita ainda não liberada no plano'),
       },
     ],
-    floor: `Mínimos do edital, só como referência: ${c.blocos.map((b) => `${b.curto} ${formatSigned(b.minimoLiquido)}`).join(' · ')} · objetiva ${formatSigned(o.minimoLiquido)} · discursiva ${d.minimo}.`,
+    floor: `Mín. do edital: ${c.blocos.map((b) => `${b.curto} ${formatSigned(b.minimoLiquido)}`).join(' · ')} · objetiva ${formatSigned(o.minimoLiquido)} · discursiva ${d.minimo}.`,
     trajetoria: c.trajetoria.marcoCompetitivo.map(([date, comp]) => ({
       date: dayMonth(date),
       competitivo: formatSigned(comp),
@@ -128,6 +132,57 @@ export function metas(c: Contest) {
     })),
     fontes: [c.fontes.metas, c.fontes.plano, c.fontes.trajetoria].filter(Boolean),
   };
+}
+
+// Editar as metas ---------------------------------------------------------------------------------
+
+export const GOAL_FIELDS = [
+  { key: 'ineditas', label: 'Inéditas' },
+  { key: 'repetidas', label: 'Repetidas' },
+  { key: 'liquidos', label: 'Líquidos' },
+  { key: 'acerto', label: 'Acerto %' },
+  { key: 'aproveitamento', label: 'Aproveit. %' },
+] as const;
+
+export type GoalsDraft = Record<string, string>;
+
+const decimal = (n: number) => String(n).replace('.', ',');
+
+/** Campos do formulário: "f0.ineditas", …, "folga" e "plantao". */
+export function goalsDraft(g: Goals): GoalsDraft {
+  const out: GoalsDraft = {
+    folga: String(g.metaDiaria.folga),
+    plantao: String(g.metaDiaria.plantao),
+  };
+  g.fases.forEach((f, i) => {
+    for (const { key } of GOAL_FIELDS) out[`f${i}.${key}`] = decimal(f[key]);
+  });
+  return out;
+}
+
+/** Lê o formulário. Quantidades são inteiras; acerto e aproveitamento vão de 0 a 100 (aceita vírgula). */
+export function parseGoalsDraft(
+  draft: GoalsDraft,
+  phases: number,
+): { goals: Goals; error: null } | { goals: null; error: string } {
+  const num = (k: string) => {
+    const t = (draft[k] ?? '').trim().replace(',', '.');
+    return t === '' ? NaN : Number(t);
+  };
+  const value = {
+    fases: Array.from({ length: phases }, (_, i) =>
+      Object.fromEntries(GOAL_FIELDS.map(({ key }) => [key, num(`f${i}.${key}`)])),
+    ),
+    metaDiaria: { folga: num('folga'), plantao: num('plantao') },
+  };
+  const goals = checkGoals(value, phases);
+  return goals
+    ? { goals, error: null }
+    : {
+        goals: null,
+        error:
+          'Confira os números: quantidades inteiras, sem sinal; acerto e aproveitamento de 0 a 100.',
+      };
 }
 
 // Diário -----------------------------------------------------------------------------------------

@@ -10,7 +10,7 @@ import type { DayKind } from '@/data/v2/types';
 import { hoursMinutes, todayISO } from '@/domain/v2/dates';
 import { clock, elapsedMs, timerMinutes, type TimerTarget } from '@/domain/v2/timer';
 import { presetParams, type PresetParams } from '@/features/registrar/logic';
-import { messageOf, useAsync } from '@/features/registrar/use-store';
+import { messageOf, useAsync, useGoals } from '@/features/registrar/use-store';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Card, Chips, Screen, Segmented, Select, T } from '@/ui/kit';
 import { colors, fonts } from '@/ui/theme';
@@ -46,6 +46,7 @@ export function HojeView({
   onRegister: (params: PresetParams) => void;
 }) {
   const today = todayISO();
+  const goals = useGoals();
   const from = contest.datas.inicioPlano < today ? contest.datas.inicioPlano : today;
   const data = useAsync(store ? `hoje:${today}` : null, async () => {
     const s = store!;
@@ -198,7 +199,7 @@ export function HojeView({
           <View style={s.facts}>
             <Text style={s.fact}>
               Questões: <Text style={s.factNum}>{summary.ineditas}</Text> · meta{' '}
-              {todayLog.kind === 'FOLGA' ? contest.metaDiaria.folga : contest.metaDiaria.plantao}{' '}
+              {todayLog.kind === 'FOLGA' ? goals.metaDiaria.folga : goals.metaDiaria.plantao}{' '}
               inéditas
             </Text>
             <Text style={s.fact}>

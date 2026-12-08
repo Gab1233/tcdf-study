@@ -159,13 +159,37 @@ describe('Progresso › períodos', () => {
     ).toMatch(/2 plantões · 1 dia sem marcar$/);
   });
 
-  it('nota total: meta, superação e o próximo marco; mínimos só numa nota', () => {
+  it('nota total: próximo marco, meta e superação; mínimos só numa nota', () => {
     expect(totalTargets(c, '2026-12-08')).toEqual({
-      goal: 'Meta 115 · superação 117–119',
+      competitivo: 60,
+      excelencia: 75,
+      meta: 115,
+      superacao: '117–119',
       mark: 'Próximo marco, 17/01: competitivo 60 · excelência 75',
-      floor:
-        'Mínimos do edital, só como referência: Básicos 10 · Complementares 8 · Específicos 12 · total 34.',
+      floor: 'Mín. do edital: Básicos 10 · Complementares 8 · Específicos 12 · total 34.',
+      blocos: [
+        {
+          id: c.blocos[0].id,
+          competitivo: 19.8,
+          excelencia: 24.8,
+          text: 'competitivo 19,8 · excelência 24,8 · alvo 38',
+        },
+        {
+          id: c.blocos[1].id,
+          competitivo: 15.1,
+          excelencia: 18.9,
+          text: 'competitivo 15,1 · excelência 18,9 · alvo 29',
+        },
+        {
+          id: c.blocos[2].id,
+          competitivo: 25,
+          excelencia: 31.3,
+          text: 'competitivo 25,0 · excelência 31,3 · alvo 48',
+        },
+      ],
     });
+    // Na janela de 21/02 a excelência (115) chega exatamente ao alvo de cada bloco.
+    expect(totalTargets(c, '2027-02-20').blocos.map((b) => b.excelencia)).toEqual([38, 29, 48]);
     expect(totalTargets(c, '2027-03-01').mark).toBe(
       'Último marco, 28/02: competitivo 105 · excelência 118',
     );

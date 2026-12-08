@@ -1,7 +1,23 @@
 // Acesso aos registros da v2 a partir das telas.
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { activeContest } from '@/contests';
+import {
+  checkGoals,
+  currentGoals,
+  GOALS_KEY,
+  goalsVersion,
+  setGoals,
+  subscribeGoals,
+  type Goals,
+} from '@/contests/goals';
 import { openStore } from '@/data/v2/open-store';
 import type { Store } from '@/data/v2/store';
 import { useAuth } from '@/providers/auth-provider';
@@ -13,7 +29,7 @@ export const messageOf = (error: unknown) =>
 export function useStore(): { store: Store | null; error: string | null } {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  return useMemo(() => {
+  const value = useMemo(() => {
     if (!userId) return { store: null, error: 'Entre na sua conta para registrar.' };
     try {
       return { store: openStore(userId, activeContest.id), error: null };
@@ -21,6 +37,34 @@ export function useStore(): { store: Store | null; error: string | null } {
       return { store: null, error: messageOf(error) };
     }
   }, [userId]);
+  const store = value.store;
+  useEffect(() => {
+    if (!store || !userId || goalsLoadedFor === userId) return;
+    goalsLoadedFor = userId;
+    store.getSetting<unknown>(GOALS_KEY).then(
+      (saved) => {
+        const goals = checkGoals(saved, activeContest.fases.length);
+        if (goals) setGoals(goals);
+      },
+      () => {
+        goalsLoadedFor = null;
+      },
+    );
+  }, [store, userId]);
+  return value;
+}
+
+/** Conta cujas metas editadas já foram carregadas (uma vez por sessão do app). */
+let goalsLoadedFor: string | null = null;
+
+/** Muda quando as metas mudam (carregadas da conta ou editadas): serve de key para refazer a tela. */
+export function useGoalsVersion(): number {
+  return useSyncExternalStore(subscribeGoals, goalsVersion, goalsVersion);
+}
+
+/** Metas em vigor (as do plano ou as editadas em Mais › Metas e faixas). */
+export function useGoals(): Goals {
+  return useSyncExternalStore(subscribeGoals, currentGoals, currentGoals);
 }
 
 interface AsyncState<T> {

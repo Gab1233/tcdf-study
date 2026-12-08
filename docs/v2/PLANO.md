@@ -213,7 +213,9 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    As 7 avaliações saíram do `contest.json` na etapa 7 (os simulados agora têm título livre).
    Na etapa 7 o `contest.json` passou a usar os nomes de fase e as metas do PDF de metas
    (por fase, totais e 70/20 inéditas por folga/plantão). Falta: deixar as metas editáveis
-   (Mais › Metas), junto com a aba Mais.
+   (Mais › Metas), junto com a aba Mais. Feito em 08/12/2026: Mais › Metas e faixas › Editar
+   metas (questões por fase e meta do dia), salvas em `user_settings`; "Voltar aos números do
+   plano" apaga o ajuste.
 3. ✅ Esboço visual das 5 abas e das telas internas, fechado em 08/12/2026:
    [canvas do esboço](https://claude.ai/artifact/LvtdHubDjLjsbfZ7MZCsX1) (privado; abre na
    conta do Claude).
@@ -278,6 +280,14 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
      (os 4 dias do ciclo, com os minutos), Metas e faixas (fases, faixas de acerto, mínimos e
      metas, trajetória, com as fontes), Diário (um texto por dia) e Conta (e-mail e sair). Fica
      em `src/features/mais/`.
-   - Próximas: Mais, 2ª entrega (exportar os dados da v2 e editar as metas); depois a barra de
-     abas nova, com o cronômetro visível em todas as abas.
+   - Mais, 2ª entrega (08/12/2026, aguardando sua aprovação): Exportar dados (todas as tabelas
+     da v2 num JSON `tcdf-study-export-v2-AAAA-MM-DD.json`, sem user_id) e Editar metas. As
+     metas editadas valem no Progresso, no Diagnóstico e na meta do dia da aba Hoje.
+   - Nota projetada: em cada barra de bloco, linhas do próximo marco competitivo, da excelência e
+     do alvo, com os valores pequenos embaixo; pontinho claro no mínimo; mínimos numa nota
+     discreta. O guia dá os marcos só para a nota total: por bloco, o marco é dividido pelo peso
+     do alvo de cada bloco (38, 29 e 48 de 115), referência derivada e dita assim na tela.
+   - Trajetória aspiracional: o valor de cada marco aparece junto do ponto, em cada data.
+     O Simulado também põe a meta 115 e a superação no lugar do mínimo.
+   - Próxima: a barra de abas nova, com o cronômetro visível em todas as abas.
 8. Publicar Web e gerar APK.

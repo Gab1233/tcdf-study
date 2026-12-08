@@ -1,9 +1,11 @@
-// Aba Mais: concurso ativo e as seções Plano A/B, Metas e faixas, Diário e Conta.
+// Aba Mais: concurso ativo e as seções Plano A/B, Metas e faixas, Diário, Exportar e Conta.
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
+import { PLAN_GOALS, sameGoals } from '@/contests/goals';
 import type { Store } from '@/data/v2/store';
+import { useGoals } from '@/features/registrar/use-store';
 import { useAuth } from '@/providers/auth-provider';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Card, CardHeader, Screen, T } from '@/ui/kit';
@@ -11,15 +13,18 @@ import { colors, fonts } from '@/ui/theme';
 
 import { BackLink } from './back-link';
 import { DiarioView } from './diario-view';
+import { ExportarView } from './exportar-view';
 import { contestCard, links, metas, planoAB, type SectionId } from './logic';
+import { GoalsEditor } from './metas-edit';
 
 export function MaisView({ store, error }: { store: Store | null; error: string | null }) {
   const [section, setSection] = useState<SectionId | null>(null);
   const back = () => setSection(null);
 
   if (section === 'plano') return <PlanoView onBack={back} />;
-  if (section === 'metas') return <MetasView onBack={back} />;
+  if (section === 'metas') return <MetasView store={store} onBack={back} />;
   if (section === 'diario') return <DiarioView store={store} error={error} onBack={back} />;
+  if (section === 'exportar') return <ExportarView store={store} error={error} onBack={back} />;
   if (section === 'conta') return <ContaView onBack={back} />;
 
   const card = contestCard(contest);
@@ -97,14 +102,25 @@ function PlanoView({ onBack }: { onBack: () => void }) {
   );
 }
 
-function MetasView({ onBack }: { onBack: () => void }) {
-  const m = metas(contest);
+function MetasView({ store, onBack }: { store: Store | null; onBack: () => void }) {
+  const goals = useGoals();
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return <GoalsEditor store={store} goals={goals} onDone={() => setEditing(false)} />;
+  }
+  const m = metas(contest, goals);
+  const edited = !sameGoals(goals, PLAN_GOALS);
   return (
     <Screen>
       <BackLink onBack={onBack} />
       <View style={{ gap: 4 }}>
         <T v="h1">Metas e faixas</T>
         <T v="small">{m.daily}</T>
+        {edited ? (
+          <T v="small" style={{ color: colors.primary }}>
+            Metas de questões editadas por você. Os números do plano ficam guardados.
+          </T>
+        ) : null}
       </View>
 
       <Card style={{ gap: 14 }}>
@@ -127,6 +143,12 @@ function MetasView({ onBack }: { onBack: () => void }) {
           </View>
         ))}
         <T v="small">{m.total}</T>
+        <Button
+          kind="quiet"
+          title="Editar metas"
+          disabled={!store}
+          onPress={() => setEditing(true)}
+        />
       </Card>
 
       <Card style={{ gap: 10 }}>

@@ -23,6 +23,7 @@ import {
   StackBar,
   Trajectory,
   TrajectoryLegend,
+  MARK_COLORS as MARK,
 } from './charts';
 import {
   budget,
@@ -302,7 +303,6 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
         </Text>
       </View>
       <View style={{ gap: 2 }}>
-        <T v="strong">{targets.goal}</T>
         <T v="small">{targets.mark}</T>
         {withQuestions < all.length ? (
           <T v="small" style={{ color: colors.orange }}>
@@ -313,6 +313,7 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
       </View>
       {p.blocos.map((b) => {
         const on = openBloco === b.id;
+        const bm = targets.blocos.find((x) => x.id === b.id);
         return (
           <View key={b.id} style={{ gap: 8 }}>
             <Pressable
@@ -326,7 +327,7 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
                 <T v="strong">{b.name}</T>
                 <View style={s.inline}>
                   <T v="small">
-                    {decimalSigned(b.net)} / {b.itens} · alvo {b.alvo}
+                    {decimalSigned(b.net)} / {b.itens}
                   </T>
                   <View style={{ transform: [{ rotate: on ? '180deg' : '0deg' }] }}>
                     <Icon name="chevron-down" size={16} color={colors.muted} />
@@ -338,8 +339,35 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
                 total={b.itens}
                 height={10}
                 label={`${b.name}: projeção`}
-                marks={[{ at: b.alvo, color: colors.ink }]}
+                marks={[
+                  { at: b.min, color: colors.box, kind: 'dot' },
+                  ...(bm
+                    ? [
+                        { at: bm.competitivo, color: MARK.competitivo },
+                        { at: bm.excelencia, color: MARK.excelencia },
+                      ]
+                    : []),
+                  { at: b.alvo, color: MARK.alvo },
+                ]}
               />
+              {bm ? (
+                <View style={s.markKey}>
+                  {(
+                    [
+                      ['competitivo', bm.competitivo, MARK.competitivo],
+                      ['excelência', bm.excelencia, MARK.excelencia],
+                      ['alvo', b.alvo, MARK.alvo],
+                    ] as const
+                  ).map(([name, v, color]) => (
+                    <View key={name} style={s.inline}>
+                      <View style={[s.markTick, { backgroundColor: color }]} />
+                      <Text style={s.markKeyText}>
+                        {name} {name === 'alvo' ? v : v.toFixed(1).replace('.', ',')}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </Pressable>
             {on
               ? b.frentes.map((f) => (
@@ -372,7 +400,10 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
       <T v="small">
         Projeção: seu líquido por questão nas inéditas do período × itens que cada frente deve ter
         na prova (estimativa do plano, não distribuição oficial). Frente sem questões conta zero.
-        Toque num bloco para ver as frentes. A marca escura é o alvo do bloco.
+        Toque num bloco para ver as frentes. Linhas: marco competitivo, excelência e alvo do bloco.
+        O guia dá os marcos só para a nota total; por bloco, o marco é dividido pelo peso do alvo de
+        cada um ({contest.blocos.map((b) => b.alvo).join(', ')} de {contest.objetiva.alvo}). Ponto
+        claro: mínimo do edital.
       </T>
       <T v="small" style={{ color: colors.faint }}>
         {targets.floor}
@@ -679,6 +710,9 @@ const s = StyleSheet.create({
     flexWrap: 'wrap',
   },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  markKey: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2 },
+  markTick: { width: 2, height: 10, borderRadius: 1 },
+  markKeyText: { fontFamily: fonts.regular, fontSize: 11, color: colors.muted },
   center: { alignItems: 'center' },
   phaseRow: { flexDirection: 'row', gap: 3, height: 28 },
   phase: {

@@ -1,7 +1,21 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 
 import { activeContest as c } from '@/contests';
-import { contestCard, journalList, links, metas, planoAB } from '@/features/mais/logic';
+import { applyGoals, checkGoals, goalsOf, PLAN_GOALS } from '@/contests/goals';
+import { createStore } from '@/data/v2/store';
+import { buildExport } from '@/features/mais/export';
+import {
+  contestCard,
+  goalsDraft,
+  journalList,
+  links,
+  metas,
+  parseGoalsDraft,
+  planoAB,
+} from '@/features/mais/logic';
+
+import { FakeSupabase } from './support/fake-supabase';
 
 describe('Mais', () => {
   it('cartão do concurso com as datas do edital', () => {
@@ -35,7 +49,7 @@ describe('Mais', () => {
   });
 
   it('Metas e faixas: fases, faixas de acerto, metas e trajetória', () => {
-    const m = metas(c);
+    const m = metas(c, PLAN_GOALS);
     expect(m.phases[0].title).toBe('Fase I · Aquisição');
     expect(m.phases[0].cells.map((x) => x.value)).toEqual(['1.600', '400', '+800', '75%', '50%']);
     expect(m.phases[2].cells[3].value).toBe('92,5%');
@@ -54,7 +68,7 @@ describe('Mais', () => {
     expect(m.alvos.at(-1)?.value).toContain('escrita ainda não liberada');
     expect(m.alvos.some((x) => x.value.includes('mínimo'))).toBe(false);
     expect(m.floor).toBe(
-      'Mínimos do edital, só como referência: Básicos +10 · Complementares +8 · Específicos +12 · objetiva +34 · discursiva 5.',
+      'Mín. do edital: Básicos +10 · Complementares +8 · Específicos +12 · objetiva +34 · discursiva 5.',
     );
     expect(m.trajetoria[0]).toEqual({ date: '17/01', competitivo: '+60', excelencia: '+75' });
     expect(m.fontes).toHaveLength(3);
@@ -72,5 +86,55 @@ describe('Mais', () => {
     expect(list[0].date).toBe('2026-12-09');
     expect(list[0].preview).toHaveLength(90);
     expect(list[1].preview).toBe('Parei em porcentagem.');
+  });
+
+  it('Metas editáveis: formulário, conferência e totais pela soma das fases', () => {
+    const draft = goalsDraft(PLAN_GOALS);
+    expect(draft['f2.acerto']).toBe('92,5');
+    expect(parseGoalsDraft(draft, 4).goals).toEqual(PLAN_GOALS);
+    const edited = parseGoalsDraft({ ...draft, 'f0.ineditas': '1800', folga: '80' }, 4);
+    expect(edited.goals?.fases[0].ineditas).toBe(1800);
+    expect(parseGoalsDraft({ ...draft, 'f1.acerto': '120' }, 4).error).toMatch(/de 0 a 100/);
+    expect(parseGoalsDraft({ ...draft, 'f1.repetidas': '' }, 4).error).not.toBeNull();
+    expect(parseGoalsDraft({ ...draft, folga: '7,5' }, 4).error).not.toBeNull();
+    expect(checkGoals({ fases: [] }, 4)).toBeNull();
+
+    const other = { ...c }; // cópia rasa: applyGoals troca os campos sem mexer no ativo
+    applyGoals(other, edited.goals!);
+    expect(other.metaDiaria).toEqual({ folga: 80, plantao: 20 });
+    expect(other.questoesTotais.ineditas).toBe(4200);
+    expect(goalsOf(other).fases[0].ineditas).toBe(1800);
+    expect(metas(other, goalsOf(other)).daily).toBe(
+      'Meta do dia: 80 inéditas por folga e 20 por plantão.',
+    );
+  });
+
+  it('Exportar: todas as tabelas, sem user_id, com contagem', async () => {
+    const fake = new FakeSupabase();
+    const USER = '00000000-0000-4000-8000-0000000000aa';
+    const store = createStore(fake as unknown as SupabaseClient, {
+      userId: USER,
+      contestId: c.id,
+    });
+    await store.setDay('2026-12-07', 'FOLGA', 'A');
+    await store.saveJournal('2026-12-07', 'Parei em porcentagem.');
+    await store.setSetting('metas', PLAN_GOALS);
+    const file = buildExport(await store.exportAll(), {
+      contestId: c.id,
+      contestName: c.nome,
+      app: '1.0.0',
+      now: new Date(2026, 11, 8, 10),
+    });
+    expect(file.fileName).toBe('tcdf-study-export-v2-2026-12-08.json');
+    expect(file.json).not.toContain(USER);
+    const data = JSON.parse(file.json);
+    expect(data.concurso.id).toBe(c.id);
+    expect(data.contagem).toMatchObject({
+      day_log: 1,
+      journal: 1,
+      user_settings: 1,
+      study_logs: 0,
+    });
+    expect(file.counts.find((x) => x.table === 'journal')?.label).toBe('Diário');
   });
 });
