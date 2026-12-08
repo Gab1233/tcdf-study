@@ -147,7 +147,7 @@ const outputs = [
   ['supabase/migrations/20260922001200_tcego_individual_study_items.sql', sql],
 ];
 for (const [file, contents] of outputs) {
-  if (process.argv.includes('--check') || file.startsWith('supabase/migrations/')) assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), contents, `Historical artifact differs: ${file}`);
+  if (process.argv.includes('--check') || file.startsWith('supabase/migrations/')) assert.equal(fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n'), contents, `Historical artifact differs: ${file}`);
   else fs.writeFileSync(path.join(root, file), contents);
 }
 console.log(`Individual TCE-GO catalog: ${activeNodes.length} active nodes (195 topics, 34 subtopics), ${newNodes.length} additions, ${legacyNodes.length} preserved historical aggregates. Original files untouched.`);

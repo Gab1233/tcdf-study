@@ -116,7 +116,7 @@ export default function AccountScreen() {
 
   if (session) {
     return (
-      <AppScreen title="Sua conta" subtitle="Sessão protegida do TCE-GO Study" statusMessage="Sessão restaurada com segurança">
+      <AppScreen title="Sua conta" subtitle="Sessão protegida do CONFEF Study" statusMessage="Sessão restaurada com segurança">
         <Card>
           <Text style={styles.eyebrow}>CONTA CONECTADA</Text>
           <Text style={styles.accountEmail}>{session.user.email ?? 'Email não informado'}</Text>

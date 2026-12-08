@@ -1,0 +1,154 @@
+{
+  "id": "confef-412-2026",
+  "nome": "CONFEF — Controlador (412)",
+  "orgao": "Conselho Federal de Educação Física — CONFEF",
+  "cargo": "412 Controlador",
+  "banca": "Instituto Quadrix",
+  "edital": "Edital nº 1, de 1º de dezembro de 2026",
+  "fontes": {
+    "edital": "edital-conteudo.txt (itens 18.2.2, 18.2.3.1 e 18.2.5.13)",
+    "plano": "CONFEF — Manual operacional A/B, 07/12/2026",
+    "metas": "Metas de Questões e Pontuação por Fase (PDF), 07/12/2026: nomes das fases, questões por fase e meta diária de inéditas",
+    "orcamento": "CONFEF — Manual operacional A/B, 07/12/2026: envelope programável (horas por bloco e fora dos blocos)",
+    "trajetoria": "CONFEF — Guia visual de estratégia (V4, pp. 12 e 19–20): marco competitivo e trajetória de excelência"
+  },
+
+  "datas": {
+    "inicioPlano": "2026-12-07",
+    "impugnacao": "2026-12-08",
+    "fimInscricao": "2027-01-11",
+    "pagamento": "2027-01-12",
+    "locaisDeProva": "2027-03-02",
+    "prova": "2027-03-07"
+  },
+
+  "pontuacao": {
+    "formato": "CERTO_ERRADO",
+    "acerto": 1,
+    "erro": -1,
+    "branco": 0,
+    "blocos": [
+      { "id": "basicos", "nome": "Conhecimentos Básicos", "itens": 40, "minimoLiquido": 10, "alvo": 38, "materias": ["18.2.2.1", "18.2.2.2", "18.2.2.3"] },
+      { "id": "complementares", "nome": "Conhecimentos Complementares", "itens": 30, "minimoLiquido": 8, "alvo": 29, "materias": ["18.2.3.1"] },
+      { "id": "especificos", "nome": "Conhecimentos Específicos", "itens": 50, "minimoLiquido": 12, "alvo": 48, "materias": ["18.2.5.13"] }
+    ],
+    "objetiva": { "itens": 120, "minimoLiquido": 34, "alvo": 115, "superacao": [117, 119] },
+    "discursiva": {
+      "pontos": 10, "minimo": 5, "seguranca": 7, "alvo": [8, 9], "liberada": false,
+      "linhas": [20, 30], "escala": [0, 3], "divisor": 3,
+      "criterios": [
+        { "id": "cac", "sigla": "CAC", "nome": "Conteúdo e atendimento ao comando", "peso": 7 },
+        { "id": "ot", "sigla": "OT", "nome": "Organização textual", "peso": 1.5 },
+        { "id": "dlp", "sigla": "DLP", "nome": "Domínio da escrita", "peso": 1.5 }
+      ]
+    }
+  },
+
+  "frentes": [
+    { "id": "rlm", "nome": "Raciocínio Lógico e Matemática", "curto": "RLM", "bloco": "basicos", "dia": "A", "minutosFolga": 180, "minutosPonteB": 30,
+      "edital": ["18.2.2.2"], "ipe": { "itens": 12, "volume": 4.5, "dificuldade": 5, "valor": 80.8 } },
+    { "id": "afo", "nome": "Administração Financeira e Orçamentária", "curto": "AFO", "bloco": "especificos", "dia": "A", "minutosFolga": 135,
+      "edital": ["18.2.5.13/1"], "ipe": { "itens": 9, "volume": 3.5, "dificuldade": 4, "valor": 62.5 } },
+    { "id": "etica", "nome": "Ética, Improbidade e Processo Administrativo", "curto": "Ética/Improbidade/Processo", "bloco": "complementares", "dia": "A", "minutosFolga": 120,
+      "edital": ["18.2.3.1/1", "18.2.3.1/2", "18.2.3.1/3"], "ipe": { "itens": 12, "volume": 3.5, "dificuldade": 3.5, "valor": 68.3 } },
+    { "id": "governanca", "nome": "Governança, Gestão de Riscos e Controles Internos", "curto": "Governança/Riscos", "bloco": "especificos", "dia": "A", "minutosFolga": 105,
+      "edital": ["18.2.5.13/3"], "ipe": { "itens": 8, "volume": 2.5, "dificuldade": 3.5, "valor": 52.2 } },
+    { "id": "confef", "nome": "Legislação do Sistema CONFEF/CREFs e Regimento Interno", "curto": "CONFEF e RI", "bloco": "complementares", "dia": "A", "minutosFolga": 135,
+      "edital": ["18.2.3.1/6", "18.2.3.1/7"], "ipe": { "itens": 10, "volume": 3.5, "dificuldade": 3, "valor": 60.3 } },
+    { "id": "relatorios", "nome": "Relatórios de Auditoria e Monitoramento", "curto": "Relatórios", "bloco": "especificos", "dia": "A", "minutosFolga": 75,
+      "edital": ["18.2.5.13/6"], "ipe": { "itens": 5, "volume": 2, "dificuldade": 3, "valor": 38.9 } },
+
+    { "id": "contabil", "nome": "Informações Contábeis e Prestação de Contas", "curto": "Contabilidade", "bloco": "especificos", "dia": "B", "minutosFolga": 135,
+      "edital": ["18.2.5.13/2"], "ipe": { "itens": 9, "volume": 4, "dificuldade": 4.5, "valor": 67.5 } },
+    { "id": "portugues", "nome": "Língua Portuguesa", "curto": "Português", "bloco": "basicos", "dia": "B", "minutosFolga": 120,
+      "edital": ["18.2.2.1"], "ipe": { "itens": 18, "volume": 4, "dificuldade": 4, "valor": 90.0 } },
+    { "id": "auditoria", "nome": "Auditoria Governamental", "curto": "Auditoria", "bloco": "especificos", "dia": "B", "minutosFolga": 135,
+      "edital": ["18.2.5.13/4"], "ipe": { "itens": 10, "volume": 3.5, "dificuldade": 4, "valor": 65.3 } },
+    { "id": "informatica", "nome": "Noções de Informática", "curto": "Informática", "bloco": "basicos", "dia": "B", "minutosFolga": 105,
+      "edital": ["18.2.2.3"], "ipe": { "itens": 10, "volume": 3.5, "dificuldade": 3, "valor": 60.3 } },
+    { "id": "contratacoes", "nome": "Auditoria de Contratações, Convênios e Despesas", "curto": "Contratações", "bloco": "especificos", "dia": "B", "minutosFolga": 120,
+      "edital": ["18.2.5.13/5"], "ipe": { "itens": 9, "volume": 3.5, "dificuldade": 4, "valor": 62.5 } },
+    { "id": "lai-lgpd", "nome": "Transparência, Acesso à Informação e LGPD", "curto": "LAI e LGPD", "bloco": "complementares", "dia": "B", "minutosFolga": 105,
+      "edital": ["18.2.3.1/4", "18.2.3.1/5"], "ipe": { "itens": 8, "volume": 3, "dificuldade": 3.5, "valor": 54.7 } }
+  ],
+
+  "ciclo": {
+    "descricao": "Ciclo de 4 dias: Folga A → Plantão após A → Folga B → Plantão após B. Não reinicia na virada da semana.",
+    "minutosFolga": 750,
+    "minutosPlantao": 210,
+    "plantoes": {
+      "A": [
+        { "janela": "Início", "minutos": 30, "frentes": ["rlm"], "tarefa": "Recuperar e resolver sem consulta" },
+        { "janela": "Almoço", "minutos": 30, "frentes": ["confef"], "tarefa": "Recuperação" },
+        { "janela": "Almoço", "minutos": 30, "frentes": ["etica"], "tarefa": "Recuperação" },
+        { "janela": "Casa", "minutos": 75, "frentes": ["afo", "governanca", "relatorios"], "tarefa": "Recuperar a folga A" },
+        { "janela": "Casa", "minutos": 15, "frentes": ["rlm"], "tarefa": "Prática" },
+        { "janela": "Casa", "minutos": 30, "frentes": [], "tarefa": "Erros antigos" }
+      ],
+      "B": [
+        { "janela": "Início", "minutos": 30, "frentes": ["rlm"], "tarefa": "Recuperar os exercícios da ponte" },
+        { "janela": "Almoço", "minutos": 30, "frentes": ["lai-lgpd"], "tarefa": "Recuperação" },
+        { "janela": "Almoço", "minutos": 30, "frentes": ["portugues", "informatica"], "tarefa": "Português ou Informática" },
+        { "janela": "Casa", "minutos": 90, "frentes": ["contabil", "auditoria", "contratacoes"], "tarefa": "Recuperar a folga B" },
+        { "janela": "Casa", "minutos": 30, "frentes": [], "tarefa": "Erros antigos" }
+      ]
+    }
+  },
+
+  "fases": [
+    { "inicio": "2026-12-07", "fim": "2027-01-16", "nome": "Aquisição", "entrega": "Primeira passagem desejável; recuperar desde D0.",
+      "questoes": { "ineditas": 1600, "repetidas": 400, "liquidos": 800, "acerto": 75, "aproveitamento": 50 } },
+    { "inicio": "2027-01-17", "fim": "2027-02-05", "nome": "Consolidação e transferência", "entrega": "Consolidar; fechar pendências até o fim de janeiro.",
+      "questoes": { "ineditas": 1100, "repetidas": 600, "liquidos": 770, "acerto": 85, "aproveitamento": 70 } },
+    { "inicio": "2027-02-06", "fim": "2027-02-20", "nome": "Saturação adversarial", "entrega": "Transferência, erros residuais e calibração C/E.",
+      "questoes": { "ineditas": 600, "repetidas": 500, "liquidos": 510, "acerto": 92.5, "aproveitamento": 85 } },
+    { "inicio": "2027-02-21", "fim": "2027-03-06", "nome": "Lapidação final", "entrega": "Lapidação, validação e redução final. Folgas consecutivas: alternar A/B diariamente.",
+      "questoes": { "ineditas": 700, "repetidas": 500, "liquidos": 665, "acerto": 97.5, "aproveitamento": 95 } }
+  ],
+
+  "revisoes": {
+    "intervalosDias": [0, 1, 3, 7, 14, 30],
+    "regra": "Falha encurta o intervalo; domínio estável permite ampliar. D60 opcional."
+  },
+
+  "questoes": {
+    "origens": ["INEDITA", "REPETIDA", "IA"],
+    "faixasAcuracia": [
+      { "ate": 64, "acao": "Reconstruir fundamentos e testar novamente." },
+      { "ate": 84, "acao": "Consolidação orientada; 75% é referência de aquisição." },
+      { "ate": 94, "acao": "Transferência, aprofundamento e recuperação." },
+      { "ate": 97, "acao": "Eliminar erros residuais e calibrar confiança." },
+      { "ate": 100, "acao": "Validar em amostras amplas e espaçadas." }
+    ],
+    "metaDiaria": { "folga": 70, "plantao": 20 },
+    "totais": { "ineditas": 4000, "repetidas": 2000, "liquidos": 2745 }
+  },
+  "orcamento": {
+    "descricao": "Envelope programável do plano inteiro (07/12 a 06/03), em minutos.",
+    "blocos": { "basicos": 10440, "complementares": 8640, "especificos": 16920 },
+    "foraDosBlocos": [
+      { "nome": "Avaliações e correção", "minutos": 2940 },
+      { "nome": "Escrita (não liberada)", "minutos": 960 },
+      { "nome": "Diagnóstico e gestão", "minutos": 600 },
+      { "nome": "Reserva adaptativa", "minutos": 1782 }
+    ],
+    "total": 42282
+  },
+  "trajetoria": {
+    "descricao": "Pontos líquidos de referência numa prova de 120 itens, em provas cegas compatíveis. Referência interna: não estima nota de corte.",
+    "marcoCompetitivo": [
+      ["2027-01-17", 60],
+      ["2027-01-31", 75],
+      ["2027-02-14", 85],
+      ["2027-02-21", 95],
+      ["2027-02-28", 105]
+    ],
+    "excelencia": [
+      ["2027-01-17", 75],
+      ["2027-01-31", 90],
+      ["2027-02-14", 105],
+      ["2027-02-21", 115],
+      ["2027-02-28", 118]
+    ]
+  }
+}

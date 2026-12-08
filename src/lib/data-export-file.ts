@@ -5,12 +5,14 @@ import { Platform } from 'react-native';
 import type { ExportResult } from '@/domain/data-export-controller';
 
 export type FileAction = { kind: 'DOWNLOADED' | 'SHARE_SHEET_OPENED'; message: string };
+/** O que basta para entregar o arquivo (a exportação antiga e a da v2). */
+export type ExportFile = Pick<ExportResult, 'json' | 'fileName' | 'operationId'>;
 export type ExportTemporaryFile = { uri: string; delete: () => void };
 export type ExportFileDependencies = {
   platform: string;
-  downloadWeb: (result: ExportResult) => void;
+  downloadWeb: (result: ExportFile) => void;
   isSharingAvailable: () => Promise<boolean>;
-  createTemporaryFile: (result: ExportResult) => ExportTemporaryFile;
+  createTemporaryFile: (result: ExportFile) => ExportTemporaryFile;
   share: (uri: string) => Promise<void>;
   retainAfterShare: (file: ExportTemporaryFile) => void;
 };
@@ -23,7 +25,7 @@ const protectedTemporaryUris = new Set<string>();
  * Revalidates account/operation after every wait and immediately before delivery.
  * Shared files are retained for 24h because shareAsync cannot confirm when another app finished reading.
  */
-export async function saveOrShareExport(result: ExportResult, assertCurrent: () => void, dependencies = nativeDependencies): Promise<FileAction> {
+export async function saveOrShareExport(result: ExportFile, assertCurrent: () => void, dependencies = nativeDependencies): Promise<FileAction> {
   assertCurrent();
   if (dependencies.platform === 'web') {
     assertCurrent();

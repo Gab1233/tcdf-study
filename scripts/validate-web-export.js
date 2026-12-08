@@ -5,7 +5,7 @@ const path = require('node:path');
 const dist = path.resolve(process.argv[2] || 'dist');
 const routes = [
   '', 'conta', 'edital', 'metas', 'diagnostico', 'dashboard', 'plano',
-  'registrar', 'questoes', 'revisoes', 'simulados', 'discursivas',
+  'registrar', 'questoes', 'revisoes', 'simulados', 'discursivas', 'progresso', 'mais', 'historico',
 ];
 
 assert.ok(existsSync(dist), `Diretório de exportação ausente: ${dist}`);

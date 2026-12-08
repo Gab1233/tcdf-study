@@ -3,13 +3,14 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo/ui": "~57.0.18",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.109.0",
     "expo": "~57.0.22",
     "expo-clipboard": "~57.0.2",
     "expo-constants": "~57.0.17",
-    "expo-device": "~57.0.2",
     "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.3",
     "expo-glass-effect": "~57.0.3",
@@ -34,12 +35,25 @@
     "react-native-worklets": "0.10.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2",
     "@types/react": "~19.2.2",
-    "typescript": "~6.0.3"
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~57.0.2",
+    "eslint-config-prettier": "^10.1.9",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "start": "expo start",
-    "reset-project": "node ./scripts/reset-project.js",
+    "check": "tsc --noEmit && expo lint && npm run format:check && vitest run && npm run test:legacy",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:legacy": "npm run test:data-export && npm run test:diagnostic && npm run test:transverse && npm run test:tcego && npm run test:study-unit-reporting && npm run test:study-cycle && npm run test:study-remodel && npm run test:build-env && npm run test:web-export",
+    "contest:build": "node ./scripts/edital-to-json.mjs src/contests/confef-412-2026",
+    "contest:check": "node ./scripts/check-contest.mjs src/contests/confef-412-2026",
+    "export:check": "node ./scripts/check-export.mjs",
     "import:edital": "node ./scripts/import-tcdf-edital.js",
     "generate:catalog-seed": "node ./scripts/generate-supabase-catalog-seed.js",
     "validate:edital": "npm run test:tcego",
