@@ -297,4 +297,10 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
      em cima das abas mostra a matéria e o tempo, com pausar/continuar; tocar nela abre Hoje.
      Na aba Hoje a faixa some, porque o cartão do cronômetro já está lá. Hoje e a faixa usam o
      mesmo estado, então pausar num lugar aparece no outro na hora.
-8. Publicar Web e gerar APK.
+8. ✅ Publicar Web e gerar APK, em 08/12/2026:
+   - nome visível **CONFEF Study**; o pacote Android continua `com.tcdfstudy.app`, para o APK
+     novo atualizar o app instalado (versionCode 4);
+   - `confef` entrou na `main` pelo PR #16 (merge aprovado pelo dono);
+   - Web publicada no EAS Hosting: https://tcdf-study-gab12324.expo.app
+     (`npm run export:web:production` e depois `eas deploy --prod`);
+   - APK gerado no EAS Build (perfil `apk`), link na página de builds do projeto no expo.dev.
