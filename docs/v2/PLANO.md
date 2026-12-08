@@ -8,8 +8,9 @@ Esboço em revisão na branch `confef`. Nada aqui entra na `main` sem aprovaçã
 | --- | --- |
 | Banco | **Supabase enxuto**: banco novo e pequeno; o edital vive no app, não no banco. |
 | Cortes | Discursivas complexas, atividades transversais e grades de duração. |
+| Simulados | Sem lista fixa de avaliações no app: você registra cada simulado com o título que quiser (prova existente ou gerada por IA). |
 | Revisto após o 1º esboço | A situação de cada subtópico (Iniciado, Consolidado, Dominado) **fica**, marcada à mão ao registrar. O IPE fica como referência no Progresso. Nenhuma tela mostra a numeração interna do edital (18.2.x): só o número do tópico e do subtópico, como no edital. |
-| TCE-GO | Exportar tudo em JSON, arquivar e começar o CONFEF limpo ("não misturar concursos"). |
+| TCE-GO | Exportar tudo em JSON e guardar fora do app; o CONFEF começa limpo ("não misturar concursos"). |
 | Trabalho | Branch `confef` no GitHub; a `main` só muda com aprovação. |
 
 ## Princípio central
@@ -35,10 +36,10 @@ verificador. Zero alteração de código ou de banco.
 | Aba | Mostra |
 | --- | --- |
 | **Hoje** | Folga ou Plantão, ciclo e dia, horas feitas × previstas, cronômetro, frentes do dia |
-| **Registrar** | Quatro registros manuais: **Estudo** (frente, tópico/subtópico, minutos, atividade Teoria/Questões/Revisão/Misto, questões inéditas/repetidas/IA com certas, erradas e brancos, situação do subtópico), **Revisão** (fila D0→D30 com reteste e veredito), **Simulado** (por bloco + causa dos erros) e **Discursiva** (CAC, OT, DLP) |
+| **Registrar** | Quatro registros manuais: **Estudo** (frente, tópico/subtópico, minutos, atividade Teoria/Questões/Revisão/Misto, questões inéditas/repetidas/IA com certas, erradas e brancos, situação do subtópico), **Revisão** (fila D0→D30 com reteste e veredito), **Simulado** (título livre escrito por você, 120 itens por bloco, causa dos erros) e **Discursiva** (CAC, OT, DLP) |
 | **Edital** | Blocos → matérias → tópicos; toque no tópico para ver os subtópicos. Só leitura |
 | **Progresso** | **Visão geral** (o antigo dashboard: tempo, questões, revisões, simulados, discursivas, trajetória aspiracional, nota líquida por bloco, ritmo, orçamento de horas, cobertura, IPE × tempo), **Por matéria** (frente → tópico → subtópico com situação, acerto e n) e **Diagnóstico** (texto para colar na conversa com a IA, aberto por um botão redondo no topo) |
-| **Mais** | Concurso e datas, as 7 avaliações, Plano A/B, metas e faixas, diário, exportar, arquivo TCE-GO, conta |
+| **Mais** | Concurso e datas, Plano A/B, metas e faixas, diário, exportar, conta |
 
 O cronômetro ativo vira uma barra fixa visível em todas as abas.
 
@@ -71,7 +72,7 @@ Um único arquivo de migração, oito tabelas, todas com `user_id` e RLS
 | `study_sessions` | data, frente, subtópico (opcional), minutos, atividade (teoria/questões/revisão/misto), nota |
 | `question_logs` | data, frente, item (opcional), origem (`INEDITA`/`REPETIDA`/`IA`), acertos, erros, brancos, caderno/banca |
 | `reviews` | frente, subtópico, intervalo (D0…D30), data prevista, data feita, como revisou, certas/erradas/brancos, explicou a regra, resultado |
-| `mock_exams` | data, avaliação, minutos, resultados por bloco (C/E/B), líquido, erros por causa |
+| `mock_exams` | data, título (livre: prova existente ou gerada por IA), minutos, resultados por bloco (C/E/B), líquido, erros por causa |
 | `essays` | data, tema, minutos, linhas, CAC, OT, DLP, nota, quem corrigiu, texto |
 | `journal` | data, texto livre |
 | `edital_progress` | subtópico, situação (`INICIADO`/`CONSOLIDADO`/`DOMINADO`), marcado em |
