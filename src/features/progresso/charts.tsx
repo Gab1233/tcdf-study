@@ -191,8 +191,8 @@ export function Trajectory({
   exams: TrajectoryPoint[];
 }) {
   const [width, setWidth] = useState(0);
-  const height = 190;
-  const pad = { l: 28, r: 10, t: 18, b: 22 };
+  const height = 200;
+  const pad = { l: 28, r: 10, t: 18, b: 32 };
   const span = daysBetween(c.datas.inicioPlano, c.datas.prova);
   const max = c.objetiva.itens;
   const x = (d: string) =>
@@ -202,9 +202,13 @@ export function Trajectory({
   const pts = (list: readonly (readonly [string, number])[]) =>
     list.map(([d, v]) => `${x(d)},${y(v)}`).join(' ');
   const ticks = [0, 30, 60, 90, 120].filter((t) => t <= max);
-  const dates = [c.datas.inicioPlano, ...c.trajetoria.excelencia.map(([d]) => d)].filter(
-    (_, i) => i !== 4,
-  );
+  // Todas as datas dos marcos; a que ficaria colada na anterior desce uma linha.
+  const dates: { d: string; row: number }[] = [];
+  for (const d of [c.datas.inicioPlano, ...c.trajetoria.excelencia.map(([d]) => d)]) {
+    const prev = dates.at(-1);
+    const row = prev && prev.row === 0 && x(d) - x(prev.d) < 32 ? 1 : 0;
+    dates.push({ d, row });
+  }
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
   const minePts = mine.map((p) => [p.day, p.net] as const);
   return (
@@ -240,11 +244,11 @@ export function Trajectory({
               {t}
             </SvgText>
           ))}
-          {dates.map((d) => (
+          {dates.map(({ d, row }) => (
             <SvgText
               key={d}
               x={x(d)}
-              y={height - 6}
+              y={height - 18 + 12 * row}
               fontSize={10}
               fontFamily={fonts.regular}
               fill={colors.muted}

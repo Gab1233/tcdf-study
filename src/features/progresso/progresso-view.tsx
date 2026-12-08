@@ -55,7 +55,7 @@ import {
 } from './logic';
 import { DiagnosticoView } from './diagnostico-view';
 import { PorMateria } from './materias-view';
-import { PeriodPicker } from './period-picker';
+import { Arrow, PeriodPicker } from './period-picker';
 
 const COVERAGE_COLORS = ['#E2E5E0', '#B9D6CD', '#4F9A88', '#0F6B5C'];
 const RATINGS: ReviewRating[] = ['FRACO', 'PARCIAL', 'BOM', 'FORTE'];
@@ -289,7 +289,10 @@ function PeriodCards({
 function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: string }) {
   const p = projection(contest, lots);
   const [openBloco, setOpenBloco] = useState<string | null>(null);
-  const targets = totalTargets(contest, today);
+  // null = automático (o próximo marco); as setas escolhem outro.
+  const [pick, setPick] = useState<number | null>(null);
+  const targets = totalTargets(contest, today, pick ?? undefined);
+  const go = (k: number) => setPick(k === targets.auto ? null : k);
   const all = p.blocos.flatMap((b) => b.frentes);
   const withQuestions = all.filter((f) => f.n > 0).length;
   return (
@@ -303,7 +306,30 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
         </Text>
       </View>
       <View style={{ gap: 2 }}>
-        <T v="small">{targets.mark}</T>
+        <View style={s.inline}>
+          <Arrow
+            dir="prev"
+            label="Marco anterior"
+            disabled={targets.index === 0}
+            onPress={() => go(targets.index - 1)}
+          />
+          <T v="small" style={{ flex: 1, textAlign: 'center' }}>
+            {targets.mark}
+          </T>
+          <Arrow
+            dir="next"
+            label="Marco seguinte"
+            disabled={targets.index === targets.count - 1}
+            onPress={() => go(targets.index + 1)}
+          />
+        </View>
+        {pick !== null ? (
+          <Pressable role="button" onPress={() => setPick(null)} style={{ alignSelf: 'center' }}>
+            <T v="small" style={{ color: colors.primary, fontFamily: fonts.medium }}>
+              Voltar ao automático
+            </T>
+          </Pressable>
+        ) : null}
         {withQuestions < all.length ? (
           <T v="small" style={{ color: colors.orange }}>
             {withQuestions} de {all.length} frentes com questões no período; as outras contam 0 até

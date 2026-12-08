@@ -304,7 +304,8 @@ export interface PaceDay {
 
 /**
  * Referências da nota total: o próximo marco da trajetória (ou o último, depois de todos), a meta
- * e a superação. Os mínimos do edital vão só numa nota discreta.
+ * e a superação. Os mínimos do edital vão só numa nota discreta. `pick` escolhe outro marco
+ * (índice na trajetória); sem ele, vale o automático (`auto`).
  *
  * O guia só dá os marcos para a nota total. Por bloco, o marco é dividido pelo peso do alvo de cada
  * bloco na soma dos alvos (38, 29 e 48 de 115): quando a excelência chega a 115, cada bloco chega
@@ -313,7 +314,11 @@ export interface PaceDay {
 export function totalTargets(
   c: Contest,
   today: string,
+  pick?: number,
 ): {
+  index: number;
+  auto: number;
+  count: number;
   competitivo: number;
   excelencia: number;
   meta: number;
@@ -324,17 +329,30 @@ export function totalTargets(
 } {
   const o = c.objetiva;
   const t = c.trajetoria;
+  const count = t.marcoCompetitivo.length;
   const i = t.marcoCompetitivo.findIndex(([d]) => d >= today);
-  const k = i < 0 ? t.marcoCompetitivo.length - 1 : i;
+  const auto = i < 0 ? count - 1 : i;
+  const k = pick === undefined ? auto : Math.max(0, Math.min(count - 1, pick));
   const [date, comp] = t.marcoCompetitivo[k];
+  const name =
+    k === auto
+      ? i < 0
+        ? 'Último marco'
+        : 'Próximo marco'
+      : date < today
+        ? 'Marco já passado'
+        : 'Marco adiante';
   const exc = t.excelencia.find(([d]) => d === date)?.[1] ?? 0;
   const alvos = c.blocos.reduce((n, b) => n + b.alvo, 0) || 1;
   return {
+    index: k,
+    auto,
+    count,
     competitivo: comp,
     excelencia: exc,
     meta: o.alvo,
     superacao: o.superacao.join('–'),
-    mark: `${i < 0 ? 'Último marco' : 'Próximo marco'}, ${dayMonth(date)}: competitivo ${comp} · excelência ${exc}`,
+    mark: `${name}, ${dayMonth(date)}: competitivo ${comp} · excelência ${exc}`,
     floor: `Mín. do edital: ${c.blocos.map((b) => `${b.curto} ${b.minimoLiquido}`).join(' · ')} · total ${o.minimoLiquido}.`,
     blocos: c.blocos.map((b) => {
       const share = (v: number) => Math.round((10 * v * b.alvo) / alvos) / 10;

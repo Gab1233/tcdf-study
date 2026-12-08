@@ -287,7 +287,9 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
      do alvo, com os valores pequenos embaixo; pontinho claro no mínimo; mínimos numa nota
      discreta. O guia dá os marcos só para a nota total: por bloco, o marco é dividido pelo peso
      do alvo de cada bloco (38, 29 e 48 de 115), referência derivada e dita assim na tela.
-   - Trajetória aspiracional: o valor de cada marco aparece junto do ponto, em cada data.
+     Setas ‹ › trocam o marco (anteriores e seguintes); o padrão é o próximo, automático.
+   - Trajetória aspiracional: o valor de cada marco aparece junto do ponto, em cada data, e todas
+     as datas aparecem embaixo (a que ficaria colada desce uma linha).
      O Simulado também põe a meta 115 e a superação no lugar do mínimo.
    - Próxima: a barra de abas nova, com o cronômetro visível em todas as abas.
 8. Publicar Web e gerar APK.

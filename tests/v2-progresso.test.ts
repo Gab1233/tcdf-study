@@ -161,6 +161,9 @@ describe('Progresso › períodos', () => {
 
   it('nota total: próximo marco, meta e superação; mínimos só numa nota', () => {
     expect(totalTargets(c, '2026-12-08')).toEqual({
+      index: 0,
+      auto: 0,
+      count: 5,
       competitivo: 60,
       excelencia: 75,
       meta: 115,
@@ -188,6 +191,17 @@ describe('Progresso › períodos', () => {
         },
       ],
     });
+    // Setas: outro marco, com o nome conforme a data; o índice fica dentro da trajetória.
+    expect(totalTargets(c, '2026-12-08', 1).mark).toBe(
+      'Marco adiante, 31/01: competitivo 75 · excelência 90',
+    );
+    expect(totalTargets(c, '2027-02-01', 0).mark).toBe(
+      'Marco já passado, 17/01: competitivo 60 · excelência 75',
+    );
+    expect(totalTargets(c, '2027-02-01').mark).toBe(
+      'Próximo marco, 14/02: competitivo 85 · excelência 105',
+    );
+    expect(totalTargets(c, '2026-12-08', 9).index).toBe(4);
     // Na janela de 21/02 a excelência (115) chega exatamente ao alvo de cada bloco.
     expect(totalTargets(c, '2027-02-20').blocos.map((b) => b.excelencia)).toEqual([38, 29, 48]);
     expect(totalTargets(c, '2027-03-01').mark).toBe(

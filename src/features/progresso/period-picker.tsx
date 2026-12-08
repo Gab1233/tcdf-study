@@ -90,19 +90,21 @@ export function PeriodPicker({
   );
 }
 
-function Arrow({
+export function Arrow({
   dir,
   disabled,
   onPress,
+  label,
 }: {
   dir: 'prev' | 'next';
   disabled: boolean;
   onPress: () => void;
+  label?: string;
 }) {
   return (
     <Pressable
       role="button"
-      aria-label={dir === 'prev' ? 'Semana anterior' : 'Semana seguinte'}
+      aria-label={label ?? (dir === 'prev' ? 'Semana anterior' : 'Semana seguinte')}
       aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
