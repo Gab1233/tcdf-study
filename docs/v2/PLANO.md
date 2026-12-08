@@ -193,7 +193,9 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
 
 1. ✅ Branch `confef`.
 2. ✅ Pacote CONFEF: edital (75 itens), 12 frentes, ciclo, fases, avaliações + verificador.
-3. ⏳ Esboço visual das 5 abas e das telas internas para aprovação (2ª rodada):
+   Falta, ao mexer no código: tirar as 7 avaliações do `contest.json`, usar os nomes de fase
+   do PDF de metas e cadastrar as metas por fase como valores editáveis.
+3. ✅ Esboço visual das 5 abas e das telas internas, fechado em 08/12/2026:
    [canvas do esboço](https://claude.ai/artifact/LvtdHubDjLjsbfZ7MZCsX1) (privado; abre na
    conta do Claude).
    Visual: fundo cinza-claro, tinta quase preta, verde-petróleo para a Folga A e ações,
