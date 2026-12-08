@@ -79,7 +79,8 @@ function ExamBody({
   }));
   const totals = examTotals(blocks);
   const classified = ERROR_CAUSES.reduce((sum, k) => sum + (causes[k.id] ?? 0), 0);
-  const { itens, minimoLiquido, alvo } = contest.objetiva;
+  const { itens, minimoLiquido, alvo, superacao } = contest.objetiva;
+  const top = superacao.join('–');
 
   async function save() {
     if (!title.trim()) return setMessage({ tone: 'danger', text: 'Dê um título ao simulado.' });
@@ -199,7 +200,7 @@ function ExamBody({
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={s.blockName}>{b.curto}</Text>
                   <Text style={s.blockMeta}>
-                    {b.itens} itens · mín. {b.minimoLiquido}
+                    {b.itens} itens · alvo {b.alvo}
                   </Text>
                 </View>
                 {CELLS.map((c) => (
@@ -215,15 +216,7 @@ function ExamBody({
                     style={[s.cell, s.cellW]}
                   />
                 ))}
-                <Text
-                  style={[
-                    s.net,
-                    s.netW,
-                    filled && blockNet < b.minimoLiquido && { color: colors.orangeInk },
-                  ]}
-                >
-                  {filled ? signed(blockNet) : '—'}
-                </Text>
+                <Text style={[s.net, s.netW]}>{filled ? signed(blockNet) : '—'}</Text>
               </View>
               {problem ? <Text style={s.problem}>{problem}</Text> : null}
             </View>
@@ -234,16 +227,21 @@ function ExamBody({
           <Text style={s.total}>
             {signed(totals.net)}{' '}
             <Text style={s.totalMeta}>
-              / {itens} · mín. {minimoLiquido}
+              / {itens} · meta {alvo}
             </Text>
           </Text>
         </View>
         <T v="small">
           {totals.answered === 0
-            ? `Mínimo do edital: ${minimoLiquido} líquidos. Alvo do plano: ${alvo}.`
-            : totals.net < minimoLiquido
-              ? `Abaixo do mínimo de ${minimoLiquido} líquidos. Alvo do plano: ${alvo}.`
-              : `Acima do mínimo de ${minimoLiquido}. Faltam ${Math.max(0, alvo - totals.net)} para o alvo do plano (${alvo}).`}
+            ? `Meta ${alvo} · superação ${top}.`
+            : totals.net >= superacao[0]
+              ? `Na faixa de superação (${top}).`
+              : totals.net >= alvo
+                ? `Meta de ${alvo} alcançada. Superação: ${top}.`
+                : `Faltam ${alvo - totals.net} para a meta de ${alvo}. Superação: ${top}.`}
+        </T>
+        <T v="small" style={{ color: colors.faint }}>
+          Mínimo do edital, só como referência: {minimoLiquido}.
         </T>
       </Card>
 
