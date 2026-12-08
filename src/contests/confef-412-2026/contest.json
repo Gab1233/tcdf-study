@@ -8,7 +8,9 @@
   "fontes": {
     "edital": "edital-conteudo.txt (itens 18.2.2, 18.2.3.1 e 18.2.5.13)",
     "plano": "CONFEF — Manual operacional A/B, 07/12/2026",
-    "metas": "Metas de Questões e Pontuação por Fase (PDF), 07/12/2026: nomes das fases, questões por fase e meta diária de inéditas"
+    "metas": "Metas de Questões e Pontuação por Fase (PDF), 07/12/2026: nomes das fases, questões por fase e meta diária de inéditas",
+    "orcamento": "CONFEF — Manual operacional A/B, 07/12/2026: envelope programável (horas por bloco e fora dos blocos)",
+    "trajetoria": "CONFEF — Guia visual de estratégia (V4, pp. 12 e 19–20): marco competitivo e trajetória de excelência"
   },
 
   "datas": {
@@ -120,5 +122,33 @@
     ],
     "metaDiaria": { "folga": 70, "plantao": 20 },
     "totais": { "ineditas": 4000, "repetidas": 2000, "liquidos": 2745 }
+  },
+  "orcamento": {
+    "descricao": "Envelope programável do plano inteiro (07/12 a 06/03), em minutos.",
+    "blocos": { "basicos": 10440, "complementares": 8640, "especificos": 16920 },
+    "foraDosBlocos": [
+      { "nome": "Avaliações e correção", "minutos": 2940 },
+      { "nome": "Escrita (não liberada)", "minutos": 960 },
+      { "nome": "Diagnóstico e gestão", "minutos": 600 },
+      { "nome": "Reserva adaptativa", "minutos": 1782 }
+    ],
+    "total": 42282
+  },
+  "trajetoria": {
+    "descricao": "Pontos líquidos de referência numa prova de 120 itens, em provas cegas compatíveis. Referência interna: não estima nota de corte.",
+    "marcoCompetitivo": [
+      ["2027-01-17", 60],
+      ["2027-01-31", 75],
+      ["2027-02-14", 85],
+      ["2027-02-21", 95],
+      ["2027-02-28", 105]
+    ],
+    "excelencia": [
+      ["2027-01-17", 75],
+      ["2027-01-31", 90],
+      ["2027-02-14", 105],
+      ["2027-02-21", 115],
+      ["2027-02-28", 118]
+    ]
   }
 }

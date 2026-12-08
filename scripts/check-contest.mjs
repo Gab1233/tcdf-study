@@ -118,6 +118,38 @@ for (const f of contest.fases) {
   );
 }
 
+// 6c. Envelope de horas: blocos + fora dos blocos = total; trajetória dentro da prova e crescente.
+{
+  const o = contest.orcamento;
+  const soma =
+    Object.values(o.blocos).reduce((s, m) => s + m, 0) +
+    o.foraDosBlocos.reduce((s, x) => s + x.minutos, 0);
+  assert.equal(soma, o.total, `envelope soma ${soma} min, esperado ${o.total}`);
+  assert.deepEqual(
+    Object.keys(o.blocos).sort(),
+    contest.pontuacao.blocos.map((b) => b.id).sort(),
+    'envelope sem os blocos da prova',
+  );
+  for (const linha of ['marcoCompetitivo', 'excelencia']) {
+    const pts = contest.trajetoria[linha];
+    pts.forEach(([dia, nota], i) => {
+      assert.ok(
+        dia > contest.datas.inicioPlano && dia < contest.datas.prova,
+        `${linha}: ${dia} fora do plano`,
+      );
+      assert.ok(
+        nota >= 0 && nota <= contest.pontuacao.objetiva.itens,
+        `${linha}: nota ${nota} fora da prova`,
+      );
+      if (i > 0)
+        assert.ok(
+          dia > pts[i - 1][0] && nota >= pts[i - 1][1],
+          `${linha}: fora de ordem em ${dia}`,
+        );
+    });
+  }
+}
+
 // 7. Discursiva: nota máxima pelos critérios = pontos da prova.
 const disc = contest.pontuacao.discursiva;
 const maxNota = disc.criterios.reduce((s, c) => s + c.peso * disc.escala[1], 0) / disc.divisor;

@@ -247,9 +247,18 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
      Registrar › Estudo com minutos, matéria e tópico; o cronômetro só fecha quando o estudo é
      salvo. A aba fica em `src/features/hoje/`; o cronômetro, em `src/domain/v2/timer.ts`.
      O subtítulo do dia mostra a fase atual, porque os subtítulos do esboço não têm fonte.
-   - Edital: feita em 08/12/2026, aguardando sua aprovação. Blocos com os itens na prova,
+   - Edital: feita e aprovada em 08/12/2026. Blocos com os itens na prova,
      matérias (tópicos e subtópicos), tópicos com a folga A/B e a frente que os estuda; toque
      abre os subtópicos. Só leitura, a partir do `edital.json`. Fica em `src/features/edital/`.
-   - Próximas: Progresso e Mais; depois a barra de abas nova, com o cronômetro visível em
-     todas as abas.
+   - Progresso › Visão geral: feita em 08/12/2026, aguardando sua aprovação. Período (8 dias,
+     Fase, Tudo, Personalizado), barra das fases, cartões de tempo, questões, revisões,
+     simulados e discursivas, nota líquida projetada por bloco e frente, ritmo diário, tempo por
+     matéria, orçamento de horas, questões × metas, revisões, cobertura do edital, prioridade
+     (IPE) × tempo e trajetória aspiracional. Fica em `src/features/progresso/`.
+     O `contest.json` ganhou o envelope de horas (manual A/B: 174/144/282h por bloco e o que
+     fica fora) e a trajetória (guia visual, V4: marco competitivo 60→105 e excelência 75→118);
+     o verificador confere as somas. Os itens por frente da projeção são a estimativa do manual
+     (matriz de prioridade), não a distribuição oficial.
+   - Próximas: Progresso › Por matéria e Diagnóstico; depois Mais e a barra de abas nova, com
+     o cronômetro visível em todas as abas.
 8. Publicar Web e gerar APK.

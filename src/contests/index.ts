@@ -50,6 +50,8 @@ export interface Frente {
   minutosFolga: number;
   /** Minutos extras na folga do outro dia (a "ponte"), quando houver. */
   minutosPonte: number;
+  /** Matriz de prioridade do plano: itens estimados na prova (não é distribuição oficial) e IPE. */
+  ipe: { itens: number; volume: number; dificuldade: number; valor: number };
 }
 
 export type Variant = 'A' | 'B';
@@ -123,6 +125,15 @@ export interface Contest {
   fases: Fase[];
   /** Meta de questões inéditas por dia (PDF de metas). */
   metaDiaria: { folga: number; plantao: number };
+  questoesTotais: { ineditas: number; repetidas: number; liquidos: number };
+  /** Envelope de horas do plano inteiro, em minutos. */
+  orcamento: {
+    blocos: Record<string, number>;
+    foraDosBlocos: { nome: string; minutos: number }[];
+    total: number;
+  };
+  /** Pontos líquidos de referência por data (marco competitivo e excelência). */
+  trajetoria: { marcoCompetitivo: [string, number][]; excelencia: [string, number][] };
   frente(id: string): Frente | undefined;
   topic(ref: string): EditalTopic | undefined;
   item(ref: string): EditalItem | undefined;
@@ -169,6 +180,7 @@ export function buildContest(c: ContestJson, e: EditalJson): Contest {
     dia: f.dia as Variant,
     minutosFolga: f.minutosFolga,
     minutosPonte: ('minutosPonteB' in f ? f.minutosPonteB : 0) ?? 0,
+    ipe: f.ipe,
   }));
   const frenteByTopic = new Map(frentes.flatMap((f) => f.topics.map((t) => [t.ref, f] as const)));
   const materias: Materia[] = e.materias.map((m) => {
@@ -219,6 +231,16 @@ export function buildContest(c: ContestJson, e: EditalJson): Contest {
     },
     fases: c.fases,
     metaDiaria: c.questoes.metaDiaria,
+    questoesTotais: c.questoes.totais,
+    orcamento: {
+      blocos: c.orcamento.blocos,
+      foraDosBlocos: c.orcamento.foraDosBlocos,
+      total: c.orcamento.total,
+    },
+    trajetoria: {
+      marcoCompetitivo: c.trajetoria.marcoCompetitivo as [string, number][],
+      excelencia: c.trajetoria.excelencia as [string, number][],
+    },
     frente: (id) => frentes.find((f) => f.id === id),
     topic: (ref) => topicByRef.get(ref),
     item: (ref) => itemByRef.get(ref),
