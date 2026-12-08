@@ -36,7 +36,7 @@ verificador. Zero alteração de código ou de banco.
 | Aba | Mostra |
 | --- | --- |
 | **Hoje** | Folga ou Plantão, ciclo e dia, horas feitas × previstas, cronômetro, frentes do dia (cada uma com ▶) e **estudo extra**: conhecimento → matéria → tópico, para cronometrar fora do roteiro |
-| **Registrar** | Quatro registros manuais: **Estudo** (conhecimento, matéria, tópico, os subtópicos que você cobriu com a situação de cada um, minutos, atividade Teoria/Questões/Revisão livre/Misto, questões inéditas/repetidas/IA com certas, erradas e brancos em lotes por subtópico, e "O que você fez" em texto livre), **Revisão** (fila D0→D30 com reteste e veredito), **Simulado** (título livre escrito por você, 120 itens por bloco, causa dos erros) e **Discursiva** (CAC, OT, DLP). O botão **Histórico** lista tudo o que foi registrado, dia a dia |
+| **Registrar** | Quatro registros manuais: **Estudo** (dia do estudo, conhecimento, matéria, tópico, os subtópicos que você cobriu com a situação de cada um, minutos, atividade Teoria/Questões/Revisão livre/Misto, questões inéditas/repetidas/IA com certas, erradas e brancos em lotes por subtópico, e "O que você fez" em texto livre), **Revisão** (fila D0→D30 com reteste e veredito), **Simulado** (título livre escrito por você, 120 itens por bloco, causa dos erros) e **Discursiva** (CAC, OT, DLP). O botão **Histórico** lista tudo o que foi registrado, dia a dia |
 | **Edital** | Blocos → matérias → tópicos; toque no tópico para ver os subtópicos. Só leitura |
 | **Progresso** | **Visão geral** (o antigo dashboard: tempo, questões, revisões, simulados, discursivas, trajetória aspiracional, nota líquida por bloco, ritmo, orçamento de horas, cobertura, IPE × tempo), **Por matéria** (frente → tópico → subtópico com situação, acerto e n) e **Diagnóstico** (texto para colar na conversa com a IA, aberto por um botão redondo no topo) |
 | **Mais** | Concurso e datas, Plano A/B, metas e faixas, diário, exportar, conta |
@@ -48,6 +48,9 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
 - O cronômetro fica em **Hoje** (um por vez): ▶ numa frente do dia, num item do plantão ou no
   estudo extra. "Finalizar e registrar" abre Registrar › Estudo com os minutos preenchidos.
   Sem cronômetro, basta digitar os minutos.
+- Esqueceu de registrar? O registro tem o campo **dia do estudo** (padrão: hoje). Um estudo
+  lançado depois entra no Histórico no dia certo, e a revisão D1 conta a partir desse dia:
+  se a data já passou, ela aparece na fila como revisão para hoje.
 - Um registro de estudo pode cobrir **vários subtópicos** do mesmo tópico (ex.: 3h de RLM
   em 1.2, 1.3 e 1.4). Cada subtópico marcado mostra se já está na fila de revisão e recebe a
   sua situação.
