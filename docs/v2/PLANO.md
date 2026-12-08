@@ -229,13 +229,14 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - migração com as nove tabelas, testada num Postgres local (PGlite) com RLS, restrições e
      gatilhos;
    - camada de dados em `src/data/v2/` com testes;
-   - falta você aplicar a migração no Supabase;
+   - migração aplicada no Supabase em 08/12/2026 (SQL Editor), conferida: 9 tabelas com RLS,
+     uma regra "só as minhas linhas" em cada, gatilhos, e sem acesso anônimo;
    - as tabelas e funções antigas do TCE-GO só saem depois, com o seu ok, junto com o catálogo
      TCDF e os testes antigos.
 7. Telas novas, uma aba por vez, cada uma aprovada antes da próxima.
    - Registrar: feita em 08/12/2026, aguardando sua aprovação. Estudo, Revisão, Simulado,
      Discursiva e o Histórico (corrigir e apagar registros). Peças de tela em `src/ui/`, a aba
-     em `src/features/registrar/`. Para usar, a migração da etapa 6 precisa estar aplicada.
+     em `src/features/registrar/`. Grava nas tabelas da etapa 6, já aplicadas no Supabase.
    - Ficaram de fora por falta de fonte nos documentos: a trajetória 60/75 do simulado, as
      "16h de escrita" e o "tema dos conhecimentos específicos" da discursiva.
    - Vêm da aba Hoje: os minutos pelo cronômetro e a marca de estudo extra.
