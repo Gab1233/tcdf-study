@@ -250,7 +250,7 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - Edital: feita e aprovada em 08/12/2026. Blocos com os itens na prova,
      matérias (tópicos e subtópicos), tópicos com a folga A/B e a frente que os estuda; toque
      abre os subtópicos. Só leitura, a partir do `edital.json`. Fica em `src/features/edital/`.
-   - Progresso › Visão geral: feita em 08/12/2026, aguardando sua aprovação. Período (8 dias,
+   - Progresso › Visão geral: feita e aprovada em 08/12/2026. Período (8 dias,
      Fase, Tudo, Personalizado), barra das fases, cartões de tempo, questões, revisões,
      simulados e discursivas, nota líquida projetada por bloco e frente, ritmo diário, tempo por
      matéria, orçamento de horas, questões × metas, revisões, cobertura do edital, prioridade
@@ -259,6 +259,10 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
      fica fora) e a trajetória (guia visual, V4: marco competitivo 60→105 e excelência 75→118);
      o verificador confere as somas. Os itens por frente da projeção são a estimativa do manual
      (matriz de prioridade), não a distribuição oficial.
-   - Próximas: Progresso › Por matéria e Diagnóstico; depois Mais e a barra de abas nova, com
-     o cronômetro visível em todas as abas.
+   - Progresso › Por matéria e Diagnóstico: feitos em 08/12/2026, aguardando sua aprovação.
+     Por matéria: frentes por IPE ou pior acerto; cada frente abre os tópicos e cada tópico os
+     subtópicos, com situação, acerto e n das inéditas desde o início do plano e a próxima
+     revisão. Diagnóstico (botão redondo no topo): mesmo seletor de período, seções que você
+     liga e desliga, pergunta opcional, prévia e botão de copiar; o texto vai sem nome nem e-mail.
+   - Próximas: Mais; depois a barra de abas nova, com o cronômetro visível em todas as abas.
 8. Publicar Web e gerar APK.

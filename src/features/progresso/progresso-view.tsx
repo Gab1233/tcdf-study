@@ -1,24 +1,18 @@
-// Aba Progresso › Visão geral: período, fases, cartões, trajetória, projeção, ritmo, tempo,
-// orçamento, questões, revisões, cobertura e prioridade. As regras ficam em ./logic.
+// Aba Progresso: Visão geral (período, fases, cartões, trajetória, projeção, ritmo, tempo,
+// orçamento, questões, revisões, cobertura e prioridade), Por matéria e, pelo botão redondo do
+// topo, o Diagnóstico. As regras ficam em ./logic, ./materias e ./diagnostico.
 import { useFocusEffect } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
-import {
-  addDays,
-  dayMonth,
-  daysBetween,
-  dayTitle,
-  hoursMinutes,
-  todayISO,
-} from '@/domain/v2/dates';
+import type { JournalEntry } from '@/data/v2/types';
+import { addDays, dayMonth, daysBetween, hoursMinutes, todayISO } from '@/domain/v2/dates';
 import { RATING_LABEL, type ReviewRating } from '@/domain/v2/reviews';
 import { useAsync } from '@/features/registrar/use-store';
-import { DateField } from '@/ui/date-field';
 import { Icon } from '@/ui/icons';
-import { Callout, Card, CardHeader, Chips, Screen, T } from '@/ui/kit';
+import { Callout, Card, CardHeader, Screen, Segmented, T } from '@/ui/kit';
 import { colors, fonts, ratingColors } from '@/ui/theme';
 
 import {
@@ -56,35 +50,39 @@ import {
   type ProgressData,
   type Range,
 } from './logic';
+import { DiagnosticoView } from './diagnostico-view';
+import { PorMateria } from './materias-view';
+import { PeriodPicker } from './period-picker';
 
-const PERIODS: { id: PeriodId; label: string }[] = [
-  { id: '8d', label: '8 dias' },
-  { id: 'fase', label: 'Fase' },
-  { id: 'tudo', label: 'Tudo' },
-  { id: 'custom', label: 'Personalizado' },
-];
 const COVERAGE_COLORS = ['#E2E5E0', '#B9D6CD', '#4F9A88', '#0F6B5C'];
 const RATINGS: ReviewRating[] = ['FRACO', 'PARCIAL', 'BOM', 'FORTE'];
 
 export function ProgressoView({ store, error }: { store: Store | null; error: string | null }) {
   const today = todayISO();
   const start = contest.datas.inicioPlano;
-  const data = useAsync(store ? `progresso:${today}` : null, async (): Promise<ProgressData> => {
-    const s = store!;
-    const [days, studies, lots, doneReviews, pending, exams, essays, edital] = await Promise.all([
-      s.listDays(start, today),
-      s.listStudies(start, today),
-      s.listQuestionLots(start, today),
-      s.listDoneReviews(start, today),
-      s.listPendingReviews(),
-      s.listExams(start, today),
-      s.listEssays(start, today),
-      s.listEditalProgress(),
-    ]);
-    return { days, studies, lots, doneReviews, pending, exams, essays, edital };
-  });
+  const data = useAsync(
+    store ? `progresso:${today}` : null,
+    async (): Promise<ProgressData & { journal: JournalEntry[] }> => {
+      const s = store!;
+      const [days, studies, lots, doneReviews, pending, exams, essays, edital, journal] =
+        await Promise.all([
+          s.listDays(start, today),
+          s.listStudies(start, today),
+          s.listQuestionLots(start, today),
+          s.listDoneReviews(start, today),
+          s.listPendingReviews(),
+          s.listExams(start, today),
+          s.listEssays(start, today),
+          s.listEditalProgress(),
+          s.listJournal(start, today),
+        ]);
+      return { days, studies, lots, doneReviews, pending, exams, essays, edital, journal };
+    },
+  );
   useFocusEffect(data.reload);
 
+  const [view, setView] = useState<'geral' | 'materias'>('geral');
+  const [diag, setDiag] = useState(false);
   const [period, setPeriod] = useState<PeriodId>('8d');
   const [custom, setCustom] = useState<Range>(() => ({
     from: start > addDays(today, -7) ? start : addDays(today, -7),
@@ -105,120 +103,144 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
   const d = data.data;
   const open = phases.find((p) => p.id === phase) ?? phases[0];
 
+  const picker = (
+    <PeriodPicker
+      period={period}
+      onPeriod={setPeriod}
+      custom={custom}
+      onCustom={setCustom}
+      today={today}
+      note={range && d ? periodNote(contest, period, range, d.days) : null}
+    />
+  );
+
+  if (diag) {
+    return (
+      <DiagnosticoView
+        data={d ?? null}
+        loading={data.loading}
+        error={data.error}
+        range={range}
+        period={period}
+        today={today}
+        picker={picker}
+        onBack={() => setDiag(false)}
+      />
+    );
+  }
+
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <T v="h1" role="heading">
-          Progresso
-        </T>
-        <T style={s.muted}>{headerLine(contest, today)}</T>
-      </View>
-
-      <View style={{ gap: 8 }}>
-        <Chips label="Período" options={PERIODS} value={period} onChange={setPeriod} />
-        {period === 'custom' ? (
-          <View style={s.dates}>
-            <View style={{ flex: 1 }}>
-              <DateField
-                label="De"
-                value={custom.from}
-                onChange={(from) => setCustom((r) => ({ ...r, from }))}
-                display={(iso) => dayTitle(iso, today)}
-                presets={[{ label: 'Início do plano', value: start }]}
-                min={start}
-                max={today}
-                referenceYear={Number(today.slice(0, 4))}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <DateField
-                label="Até"
-                value={custom.to}
-                onChange={(to) => setCustom((r) => ({ ...r, to }))}
-                display={(iso) => dayTitle(iso, today)}
-                presets={[
-                  { label: 'Hoje', value: today },
-                  { label: 'Ontem', value: addDays(today, -1) },
-                ]}
-                min={start}
-                max={today}
-                referenceYear={Number(today.slice(0, 4))}
-              />
-            </View>
-          </View>
-        ) : null}
-        {range && d ? <T v="small">{periodNote(contest, period, range, d.days)}</T> : null}
-      </View>
-
-      <Card style={{ gap: 10 }}>
-        <View style={s.rowBetween}>
-          <T v="strong">{daysBetween(today, contest.datas.prova)} dias até a prova</T>
-          <T v="small">
-            {dayMonth(start)} → {dayMonth(contest.datas.prova)}
+      <View style={s.titleRow}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <T v="h1" role="heading">
+            Progresso
+          </T>
+          <T style={s.muted}>
+            {view === 'materias'
+              ? 'Cada frente, com seus tópicos e subtópicos'
+              : headerLine(contest, today)}
           </T>
         </View>
-        <View style={s.phaseRow} role="radiogroup" aria-label="Fases do plano">
-          {phases.map((p) => {
-            const on = p.id === open.id;
-            return (
-              <Pressable
-                key={p.id}
-                role="radio"
-                aria-checked={on}
-                aria-label={`Fase ${p.id}`}
-                onPress={() => setPhase(p.id)}
-                style={[
-                  s.phase,
-                  { flex: p.days },
-                  on
-                    ? { backgroundColor: colors.ink }
-                    : p.current
-                      ? { backgroundColor: colors.primarySoft }
-                      : null,
-                ]}
-              >
-                <Text
-                  style={[
-                    s.phaseText,
-                    { color: on ? '#FFFFFF' : p.current ? colors.primary : colors.muted },
-                  ]}
-                >
-                  {p.id}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <View style={{ gap: 4 }}>
-          <T v="strong">{open.title}</T>
-          <T v="small">{open.entrega}</T>
-          <T v="small">{open.metas}</T>
-        </View>
-      </Card>
+        <Pressable
+          role="button"
+          aria-label="Diagnóstico para a IA"
+          onPress={() => setDiag(true)}
+          style={({ pressed }) => [s.round, pressed && { opacity: 0.7 }]}
+        >
+          <Icon name="doc" size={20} color={colors.primary} />
+        </Pressable>
+      </View>
+
+      <Segmented
+        label="Visão do progresso"
+        value={view}
+        options={[
+          { id: 'geral', label: 'Visão geral' },
+          { id: 'materias', label: 'Por matéria' },
+        ]}
+        onChange={setView}
+      />
 
       {data.loading ? <ActivityIndicator color={colors.primary} /> : null}
       {data.error ? <Callout tone="danger">{data.error}</Callout> : null}
 
-      {d && !range ? <Callout tone="neutral">{emptyPeriodText(period)}</Callout> : null}
-      {d && range ? <PeriodCards data={d} range={range} period={period} today={today} /> : null}
+      {view === 'materias' ? (
+        d ? (
+          <PorMateria data={d} today={today} />
+        ) : null
+      ) : (
+        <>
+          {picker}
 
-      {d ? (
-        <Card>
-          <CardHeader
-            title="Trajetória aspiracional"
-            note={`Pontos líquidos numa prova de ${contest.objetiva.itens} itens. Sua linha ganha um ponto por semana, pelas questões inéditas registradas; simulados entram como quadrados. Referência interna do plano: não estima nota de corte.`}
-          />
-          <Trajectory
-            c={contest}
-            today={today}
-            mine={weeklyTrajectory(contest, d.lots, today)}
-            exams={examPoints(d.exams)}
-          />
-          <TrajectoryLegend c={contest} />
-        </Card>
-      ) : null}
+          <Card style={{ gap: 10 }}>
+            <View style={s.rowBetween}>
+              <T v="strong">{daysBetween(today, contest.datas.prova)} dias até a prova</T>
+              <T v="small">
+                {dayMonth(start)} → {dayMonth(contest.datas.prova)}
+              </T>
+            </View>
+            <View style={s.phaseRow} role="radiogroup" aria-label="Fases do plano">
+              {phases.map((p) => {
+                const on = p.id === open.id;
+                return (
+                  <Pressable
+                    key={p.id}
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={`Fase ${p.id}`}
+                    onPress={() => setPhase(p.id)}
+                    style={[
+                      s.phase,
+                      { flex: p.days },
+                      on
+                        ? { backgroundColor: colors.ink }
+                        : p.current
+                          ? { backgroundColor: colors.primarySoft }
+                          : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        s.phaseText,
+                        { color: on ? '#FFFFFF' : p.current ? colors.primary : colors.muted },
+                      ]}
+                    >
+                      {p.id}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={{ gap: 4 }}>
+              <T v="strong">{open.title}</T>
+              <T v="small">{open.entrega}</T>
+              <T v="small">{open.metas}</T>
+            </View>
+          </Card>
 
-      {d ? <CoverageCard data={d} /> : null}
+          {d && !range ? <Callout tone="neutral">{emptyPeriodText(period)}</Callout> : null}
+          {d && range ? <PeriodCards data={d} range={range} period={period} today={today} /> : null}
+
+          {d ? (
+            <Card>
+              <CardHeader
+                title="Trajetória aspiracional"
+                note={`Pontos líquidos numa prova de ${contest.objetiva.itens} itens. Sua linha ganha um ponto por semana, pelas questões inéditas registradas; simulados entram como quadrados. Referência interna do plano: não estima nota de corte.`}
+              />
+              <Trajectory
+                c={contest}
+                today={today}
+                mine={weeklyTrajectory(contest, d.lots, today)}
+                exams={examPoints(d.exams)}
+              />
+              <TrajectoryLegend c={contest} />
+            </Card>
+          ) : null}
+
+          {d ? <CoverageCard data={d} /> : null}
+        </>
+      )}
     </Screen>
   );
 }
@@ -623,7 +645,17 @@ function PriorityCard({ data, range }: { data: ProgressData; range: Range }) {
 
 const s = StyleSheet.create({
   muted: { color: colors.muted },
-  dates: { flexDirection: 'row', gap: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  round: {
+    width: 44,
+    height: 44,
+    borderRadius: 99,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',

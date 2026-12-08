@@ -7,6 +7,7 @@ export type IconName =
   | 'chevron-down'
   | 'chevron-left'
   | 'clock'
+  | 'doc'
   | 'pause'
   | 'play'
   | 'plus'
@@ -49,6 +50,12 @@ export function Icon({
         <>
           <Circle cx={12} cy={12} r={9} />
           <Path d="M12 7v5l3 2" />
+        </>
+      )}
+      {name === 'doc' && (
+        <>
+          <Path d="M6 3h8l4 4v14H6z" />
+          <Path d="M9 11h6M9 15h6M9 19h4" />
         </>
       )}
       {name === 'pause' && (
