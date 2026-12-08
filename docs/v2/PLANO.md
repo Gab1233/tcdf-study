@@ -7,7 +7,8 @@ Esboço em revisão na branch `confef`. Nada aqui entra na `main` sem aprovaçã
 | Tema | Decisão |
 | --- | --- |
 | Banco | **Supabase enxuto**: banco novo e pequeno; o edital vive no app, não no banco. |
-| Cortes | Discursivas complexas, atividades transversais, grades de duração, domínio declarado e estados de estudo. |
+| Cortes | Discursivas complexas, atividades transversais e grades de duração. |
+| Revisto após o 1º esboço | A situação de cada subtópico (Iniciado, Consolidado, Dominado) **fica**, marcada à mão ao registrar. O IPE fica como referência no Progresso. Nenhuma tela mostra a numeração interna do edital (18.2.x): só o número do tópico e do subtópico, como no edital. |
 | TCE-GO | Exportar tudo em JSON, arquivar e começar o CONFEF limpo ("não misturar concursos"). |
 | Trabalho | Branch `confef` no GitHub; a `main` só muda com aprovação. |
 
@@ -31,15 +32,26 @@ verificador. Zero alteração de código ou de banco.
 
 ## Navegação: 5 abas
 
-| Aba | Mostra | Origem no manual |
-| --- | --- | --- |
-| **Hoje** | Tipo do dia (Folga A/B, Plantão A/B), as frentes do dia com minutos planejados × feitos, botão grande de cronômetro, revisões vencidas | pp. 2–4 |
-| **Registrar** | Sessão (frente, item do edital, minutos) e questões (inéditas / repetidas / IA; acertos, erros, brancos) num só formulário | pp. 9–11 |
-| **Revisões** | Fila D0 → D1 → D3 → D7 → D14 → D30 gerada automaticamente; falha encurta, acerto amplia | p. 9 |
-| **Progresso** | Horas previstas × reais por frente e bloco; acurácia, acerto bruto e líquido com a faixa de intervenção; projeção líquida por bloco × mínimos; contagem regressiva | pp. 5, 8, 11 |
-| **Mais** | Edital verticalizado, Simulados (as 7 avaliações), Diário, Relatório semanal para IA, Conta | pp. 10–12 |
+| Aba | Mostra |
+| --- | --- |
+| **Hoje** | Folga ou Plantão, ciclo e dia, horas feitas × previstas, cronômetro, frentes do dia |
+| **Registrar** | Quatro registros manuais: **Estudo** (frente, tópico/subtópico, minutos, atividade Teoria/Questões/Revisão/Misto, questões inéditas/repetidas/IA com certas, erradas e brancos, situação do subtópico), **Revisão** (fila D0→D30 com reteste e veredito), **Simulado** (por bloco + causa dos erros) e **Discursiva** (CAC, OT, DLP) |
+| **Edital** | Blocos → matérias → tópicos; toque no tópico para ver os subtópicos. Só leitura |
+| **Progresso** | **Visão geral** (o antigo dashboard: tempo, questões, revisões, simulados, discursivas, trajetória aspiracional, nota líquida por bloco, ritmo, orçamento de horas, cobertura, IPE × tempo), **Por matéria** (frente → tópico → subtópico com situação, acerto e n) e **Diagnóstico** (texto para colar na conversa com a IA, aberto por um botão redondo no topo) |
+| **Mais** | Concurso e datas, as 7 avaliações, Plano A/B, metas e faixas, diário, exportar, arquivo TCE-GO, conta |
 
 O cronômetro ativo vira uma barra fixa visível em todas as abas.
+
+### Como o acerto é calculado
+
+- **Acerto** = certas ÷ (certas + erradas), só nas questões **inéditas** registradas em
+  Registrar › Estudo. Brancos não entram. Repetidas e de IA aparecem à parte.
+- **Bruto** = certas ÷ total; **líquido** = certas − erradas (regra Quadrix).
+- Cada número mostra a base: o período e o **n** (quantas questões respondidas). No
+  Progresso › Por matéria, o acerto aparece por frente, por tópico e por subtópico.
+- A meta da fase (75 → 85 → 95 → 98%) é uma linha de referência, não o acerto.
+- A **situação** (Iniciado, Consolidado, Dominado) é a sua avaliação, marcada à mão;
+  não é calculada a partir do acerto.
 
 ### Como o app sabe se hoje é Folga A ou B
 
@@ -50,18 +62,19 @@ basta marcar "folga" todos os dias.
 
 ## Banco enxuto (rascunho, ainda não aplicado)
 
-Um único arquivo de migração, sete tabelas, todas com `user_id` e RLS
+Um único arquivo de migração, oito tabelas, todas com `user_id` e RLS
 `user_id = auth.uid()`. Todas levam `contest_id` (ex.: `confef-412-2026`).
 
 | Tabela | Campos principais |
 | --- | --- |
-| `day_log` | data, tipo (`FOLGA`/`PLANTAO`/`LIVRE`), variante (`A`/`B`) |
-| `study_sessions` | data, frente, item do edital (opcional), minutos, tipo (estudo/revisão/correção), nota |
+| `day_log` | data, tipo (`FOLGA`/`PLANTAO`), variante (`A`/`B`) |
+| `study_sessions` | data, frente, subtópico (opcional), minutos, atividade (teoria/questões/revisão/misto), nota |
 | `question_logs` | data, frente, item (opcional), origem (`INEDITA`/`REPETIDA`/`IA`), acertos, erros, brancos, caderno/banca |
-| `reviews` | frente, item, intervalo (D0…D30), data prevista, data feita, resultado |
-| `mock_exams` | data, nome, resultados por bloco (C/E/B), líquido, minutos, discursiva (nota) |
+| `reviews` | frente, subtópico, intervalo (D0…D30), data prevista, data feita, como revisou, certas/erradas/brancos, explicou a regra, resultado |
+| `mock_exams` | data, avaliação, minutos, resultados por bloco (C/E/B), líquido, erros por causa |
+| `essays` | data, tema, minutos, linhas, CAC, OT, DLP, nota, quem corrigiu, texto |
 | `journal` | data, texto livre |
-| `edital_progress` | item do edital, marcado em, observação |
+| `edital_progress` | subtópico, situação (`INICIADO`/`CONSOLIDADO`/`DOMINADO`), marcado em |
 
 Hoje são 13 migrações e várias funções no banco; a v2 fica com 1 migração. Edital,
 frentes e metas não vão para o banco, só os seus registros.
@@ -70,11 +83,11 @@ frentes e metas não vão para o banco, só os seus registros.
 
 - Catálogos TCDF e TCE-GO em TypeScript (17 mil linhas) e as migrações de catálogo.
 - Grades de duração por variante, atividades transversais, cronômetro de discursiva.
-- Domínio declarado, estados de estudo, IPE e "proveniência" item a item.
+- Estados de estudo antigos e "proveniência" item a item (a situação manual substitui).
 - Sobras do modelo do Expo (`animated-icon`, `web-badge`, `hint-row`, `collapsible`,
   `theme.ts`, `reset-project`).
 - Telas avulsas (`metas`, `questoes`, `revisoes`, `simulados`, `discursivas`) passam a
-  ser abas ou seções de "Mais".
+  ser seções de Registrar, Progresso ou Mais.
 
 ## O que fica
 
@@ -93,7 +106,7 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
 
 1. ✅ Branch `confef`.
 2. ✅ Pacote CONFEF: edital (75 itens), 12 frentes, ciclo, fases, avaliações + verificador.
-3. ⏳ Esboço visual das 5 abas para aprovação:
+3. ⏳ Esboço visual das 5 abas e das telas internas para aprovação (2ª rodada):
    [canvas do esboço](https://claude.ai/artifact/LvtdHubDjLjsbfZ7MZCsX1) (privado; abre na
    conta do Claude).
    Visual: fundo cinza-claro, tinta quase preta, verde-petróleo para a Folga A e ações,
