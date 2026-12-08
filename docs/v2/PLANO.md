@@ -312,3 +312,14 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
      seletores do sistema acompanham o modo;
    - trocar o modo refaz as telas e volta para a aba Hoje (onde fica o botão);
    - as telas antigas que ainda existem (Conta sem login, carregamento) continuam claras.
+
+## Pendências combinadas (não esquecer)
+
+- Melhorias de publicação propostas em 08/12/2026; o dono manteve o APK 5 sem elas. Fazem
+  sentido quando ele quiser:
+  - EAS Update: mudanças chegam ao app instalado em minutos, sem APK novo (precisa de um APK 6
+    com `expo-updates`);
+  - testar no celular pelo Expo Go antes de publicar;
+  - um comando só para publicar (check, Web e atualização do celular).
+- Limpeza: tirar as telas antigas do TCE-GO que ainda existem (Plano, Dashboard, Diagnóstico,
+  metas, questões, revisões, simulados, discursivas, Conta antiga) e o catálogo TCE-GO.
