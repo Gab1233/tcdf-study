@@ -26,7 +26,7 @@ export interface ProgressData {
   edital: EditalProgress[];
 }
 
-export type PeriodId = '8d' | 'fase' | 'tudo' | 'custom';
+export type PeriodId = '8d' | 'tudo' | 'custom';
 export interface Range {
   from: string;
   to: string;
@@ -113,10 +113,6 @@ export function periodRange(
     const w = weekSpan(c, n);
     return n === current ? { from: w.from, to: today } : w;
   }
-  if (id === 'fase') {
-    const p = phaseOf(c.fases, today);
-    return { from: max(start, p?.fase.inicio ?? start), to: today };
-  }
   return { from: start, to: today };
 }
 
@@ -167,13 +163,6 @@ export function periodNote(
     return r.to === today
       ? `${head} · dia ${daysBetween(w.from, today) + 1} de ${WEEK_DAYS}, hoje em andamento · ${daysText(d)}`
       : `${head} · completa · ${daysText(d)}`;
-  }
-  if (id === 'fase') {
-    const p = phaseOf(c.fases, r.to);
-    const name = p
-      ? `Fase ${ROMAN[p.n - 1]} (${dayMonth(p.fase.inicio)} a ${dayMonth(p.fase.fim)})`
-      : 'Fase';
-    return `${name} até hoje: ${span} · ${daysText(d)}`;
   }
   if (id === 'tudo') return `Desde o início do plano: ${span} · ${daysText(d)}`;
   return `${span} · ${plural(d.total, 'dia', 'dias')}: ${daysText(d)}`;
@@ -534,15 +523,7 @@ export function questions(c: Contest, data: ProgressData, r: Range, id: PeriodId
   let goalTitle: string;
   let goals: GoalRow[];
   let note: string;
-  if (id === 'fase') {
-    goalTitle = `META DA FASE ${roman} · ${dayMonth(phase.fase.inicio)} A ${dayMonth(phase.fase.fim)}`;
-    goals = [
-      row('Inéditas', ined4goal, ref.ineditas),
-      row('Repetidas', repetidas, ref.repetidas),
-      row('Líquido nas inéditas', net, ref.liquidos, true),
-    ];
-    note = `Referência da fase ${roman}: ${percent1(ref.acerto)} de acerto e ${percent1(ref.aproveitamento)} de aproveitamento líquido.`;
-  } else if (id === 'tudo') {
+  if (id === 'tudo') {
     const t = c.questoesTotais;
     goalTitle = `META DO PLANO · ATÉ ${dayMonth(c.fases.at(-1)!.fim)}`;
     goals = [

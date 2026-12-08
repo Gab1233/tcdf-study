@@ -139,7 +139,6 @@ describe('Progresso › períodos', () => {
       to: '2026-12-20',
     });
     expect(periodRange(c, 'tudo', '2026-12-20')).toEqual({ from: '2026-12-07', to: '2026-12-20' });
-    expect(periodRange(c, 'fase', '2027-01-17')).toEqual({ from: '2027-01-17', to: '2027-01-17' });
     expect(
       periodRange(c, 'custom', '2026-12-20', { from: '2026-12-10', to: '2026-12-08' }),
     ).toBeNull();
@@ -264,7 +263,6 @@ describe('Progresso › questões, revisões e cobertura', () => {
       'Inéditas 82/180',
       'Líquido nas inéditas +50/+90',
     ]);
-    expect(questions(c, data, R, 'fase').goals[0].goal).toBe('1.600');
     expect(questions(c, data, R, 'tudo').note).toMatch(
       /^Próximo marco, 16\/01: 1\.600 inéditas, 2\.000 resoluções e \+800 líquidos\./,
     );

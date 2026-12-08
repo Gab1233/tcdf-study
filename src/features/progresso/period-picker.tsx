@@ -12,7 +12,6 @@ import type { PeriodId, Range } from './logic';
 
 const PERIODS: { id: PeriodId; label: string }[] = [
   { id: '8d', label: '8 dias' },
-  { id: 'fase', label: 'Fase' },
   { id: 'tudo', label: 'Tudo' },
   { id: 'custom', label: 'Personalizado' },
 ];

@@ -72,7 +72,6 @@ export interface DiagnosticInput {
 
 const PERIOD_TEXT: Record<PeriodId, string> = {
   '8d': 'semana de 8 dias (dois ciclos)',
-  fase: 'fase atual até hoje',
   tudo: 'desde o início do plano',
   custom: 'datas escolhidas por você',
 };

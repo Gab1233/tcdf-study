@@ -260,7 +260,7 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
      matérias (tópicos e subtópicos), tópicos com a folga A/B e a frente que os estuda; toque
      abre os subtópicos. Só leitura, a partir do `edital.json`. Fica em `src/features/edital/`.
    - Progresso › Visão geral: feita e aprovada em 08/12/2026. Período (8 dias,
-     Fase, Tudo, Personalizado), barra das fases, cartões de tempo, questões, revisões,
+     Tudo, Personalizado), barra das fases, cartões de tempo, questões, revisões,
      simulados e discursivas, nota líquida projetada por bloco e frente, ritmo diário, tempo por
      matéria, orçamento de horas, questões × metas, revisões, cobertura do edital, prioridade
      (IPE) × tempo e trajetória aspiracional. Fica em `src/features/progresso/`.
