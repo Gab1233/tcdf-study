@@ -30,7 +30,15 @@
       { "id": "especificos", "nome": "Conhecimentos Específicos", "itens": 50, "minimoLiquido": 12, "alvo": 48, "materias": ["18.2.5.13"] }
     ],
     "objetiva": { "itens": 120, "minimoLiquido": 34, "alvo": 115, "superacao": [117, 119] },
-    "discursiva": { "pontos": 10, "minimo": 5, "seguranca": 7, "alvo": [8, 9], "liberada": false }
+    "discursiva": {
+      "pontos": 10, "minimo": 5, "seguranca": 7, "alvo": [8, 9], "liberada": false,
+      "linhas": [20, 30], "escala": [0, 3], "divisor": 3,
+      "criterios": [
+        { "id": "cac", "sigla": "CAC", "nome": "Conteúdo e atendimento ao comando", "peso": 7 },
+        { "id": "ot", "sigla": "OT", "nome": "Organização textual", "peso": 1.5 },
+        { "id": "dlp", "sigla": "DLP", "nome": "Domínio da escrita", "peso": 1.5 }
+      ]
+    }
   },
 
   "frentes": [
@@ -106,15 +114,5 @@
       { "ate": 100, "acao": "Validar em amostras amplas e espaçadas." }
     ],
     "metasIniciais": { "porFolga": [60, 90], "porPlantao": [15, 25], "porCiclo": [150, 230] }
-  },
-
-  "avaliacoes": [
-    { "data": "2027-01-17", "ate": "2027-01-18", "nome": "CRMV-SP/2022 — Controlador Interno", "acao": "Primeira validação; verificar escopo." },
-    { "data": "2027-01-24", "ate": "2027-01-25", "nome": "Adaptado CONFEF", "acao": "40/30/50, inéditas reais." },
-    { "data": "2027-01-30", "ate": "2027-01-31", "nome": "CRM-MS/2025 — Controlador Interno", "acao": "Transferência; medir lacunas." },
-    { "data": "2027-02-13", "ate": "2027-02-14", "nome": "CFP/2024 — Auditor Interno", "acao": "Filtrar conteúdo incompatível." },
-    { "data": "2027-02-21", "nome": "CRC-SP/2025 — Auditor Interno", "acao": "Controlar diferenças contábeis." },
-    { "data": "2027-02-24", "nome": "Adaptado CONFEF", "acao": "Validação de cobertura e confiança." },
-    { "data": "2027-02-28", "nome": "CONTER/2026 — Contador / Controle Interno", "acao": "Último ensaio de referência, sujeito a ajuste." }
-  ]
+  }
 }

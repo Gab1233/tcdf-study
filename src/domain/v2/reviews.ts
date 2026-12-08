@@ -40,6 +40,100 @@ export function nextReviewInterval(
   }
 }
 
+export type ReviewModeId = 'MEMORIA' | 'QUESTOES' | 'AUDIO';
+
+export interface ReviewLot {
+  origin: 'INEDITA' | 'REPETIDA' | 'IA';
+  correct: number;
+  wrong: number;
+}
+
+export const RATING_LABEL: Record<ReviewRating, string> = {
+  FRACO: 'Fraco',
+  PARCIAL: 'Parcial',
+  BOM: 'Bom',
+  FORTE: 'Forte',
+};
+
+/**
+ * Sugestão de avaliação (PLANO, guia pp. 20 e 22): 85%+ nas novas e explicou = Forte; 85%+ sem
+ * explicar, ou só refeitas = Bom; 65–84% = Parcial; abaixo de 65% = Fraco. Sem questões, não há
+ * sugestão: você avalia pelo que recuperou de memória.
+ */
+export function suggestRating(input: {
+  mode: ReviewModeId;
+  lots: readonly ReviewLot[];
+  explained: boolean;
+}): { rating: ReviewRating | null; why: string } {
+  if (input.mode !== 'QUESTOES') {
+    return {
+      rating: null,
+      why: 'Sem questões: escolha pelo que você conseguiu recuperar de memória.',
+    };
+  }
+  const pct = (lots: readonly ReviewLot[]) => {
+    const c = lots.reduce((s, l) => s + l.correct, 0);
+    const answered = lots.reduce((s, l) => s + l.correct + l.wrong, 0);
+    return answered ? Math.round((100 * c) / answered) : null;
+  };
+  const fresh = pct(input.lots.filter((l) => l.origin !== 'REPETIDA'));
+  const all = pct(input.lots);
+  if (fresh === null && all === null) {
+    return { rating: null, why: 'Lance as questões para ver uma sugestão.' };
+  }
+  if (fresh === null) {
+    const rating: ReviewRating = all! < 65 ? 'FRACO' : all! < 85 ? 'PARCIAL' : 'BOM';
+    return { rating, why: 'só questões refeitas: acerto por reconhecimento não passa de Bom' };
+  }
+  if (fresh >= 85) {
+    return input.explained
+      ? { rating: 'FORTE', why: `${fresh}% nas novas e explicou a regra` }
+      : { rating: 'BOM', why: `${fresh}% nas novas, mas sem explicar a regra` };
+  }
+  return { rating: fresh >= 65 ? 'PARCIAL' : 'FRACO', why: `${fresh}% nas novas` };
+}
+
+/** Título e explicação do que acontece com a fila depois da avaliação. */
+export function ratingVerdict(
+  intervalosDias: readonly number[],
+  currentDays: number,
+  rating: ReviewRating,
+): { title: string; text: string; next: number | null } {
+  const next = nextReviewInterval(intervalosDias, currentDays, rating);
+  switch (rating) {
+    case 'FORTE':
+      return next === null
+        ? {
+            title: 'Fila concluída',
+            text: 'Acertou e justificou no último intervalo: o subtópico sai da fila.',
+            next,
+          }
+        : {
+            title: `Avança para D${next}`,
+            text: 'Acertou e justificou: o plano manda ampliar o intervalo.',
+            next,
+          };
+    case 'BOM':
+      return {
+        title: `Repete D${next} com outra pergunta`,
+        text: 'Acerto sem justificar, ou por reconhecimento, pede outra pergunta antes de alongar.',
+        next,
+      };
+    case 'PARCIAL':
+      return {
+        title: `Volta para D${next}`,
+        text: 'Travou ou confundiu em parte: falha encurta o intervalo. Traga uma variante.',
+        next,
+      };
+    case 'FRACO':
+      return {
+        title: `Volta para D${next}`,
+        text: 'Não recuperou a regra: volte à fonte, refaça um exemplo guiado e retome amanhã.',
+        next,
+      };
+  }
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Soma dias a uma data civil 'AAAA-MM-DD', sem depender do fuso do aparelho. */

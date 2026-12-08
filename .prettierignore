@@ -11,6 +11,17 @@
 !/scripts/edital-to-json.mjs
 !/src/
 /src/*
+!/src/app/
+/src/app/*
+!/src/app/historico.tsx
+!/src/app/(tabs)/
+/src/app/(tabs)/*
+!/src/app/(tabs)/registrar.tsx
+!/src/contests/
+/src/contests/*
+!/src/contests/index.ts
+!/src/features/
+!/src/ui/
 !/src/data/
 /src/data/*
 !/src/data/v2/

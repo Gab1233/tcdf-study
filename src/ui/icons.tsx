@@ -1,0 +1,55 @@
+// Ícones de traço do esboço (24×24).
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+
+export type IconName =
+  'calendar' | 'check' | 'chevron-down' | 'chevron-left' | 'clock' | 'plus' | 'refresh' | 'x';
+
+export function Icon({
+  name,
+  size = 16,
+  color,
+  width = 2,
+}: {
+  name: IconName;
+  size?: number;
+  color: string;
+  width?: number;
+}) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={width}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {name === 'calendar' && (
+        <>
+          <Rect x={3} y={5} width={18} height={16} rx={3} />
+          <Path d="M3 10h18M8 3v4M16 3v4" />
+        </>
+      )}
+      {name === 'check' && <Path d="M5 12l5 5 9-10" />}
+      {name === 'chevron-down' && <Path d="M6 9l6 6 6-6" />}
+      {name === 'chevron-left' && <Path d="M15 18l-6-6 6-6" />}
+      {name === 'clock' && (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M12 7v5l3 2" />
+        </>
+      )}
+      {name === 'plus' && <Path d="M12 5v14M5 12h14" />}
+      {name === 'refresh' && (
+        <>
+          <Path d="M20 12a8 8 0 1 1-2.3-5.6" />
+          <Path d="M20 4v5h-5" />
+        </>
+      )}
+      {name === 'x' && <Path d="M6 6l12 12M18 6L6 18" />}
+    </Svg>
+  );
+}

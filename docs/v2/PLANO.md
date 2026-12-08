@@ -203,8 +203,9 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
 
 1. ✅ Branch `confef`.
 2. ✅ Pacote CONFEF: edital (75 itens), 12 frentes, ciclo, fases, avaliações + verificador.
-   Falta, ao mexer no código: tirar as 7 avaliações do `contest.json`, usar os nomes de fase
-   do PDF de metas e cadastrar as metas por fase como valores editáveis.
+   As 7 avaliações saíram do `contest.json` na etapa 7 (os simulados agora têm título livre).
+   Falta: usar os nomes de fase do PDF de metas e cadastrar as metas por fase como valores
+   editáveis.
 3. ✅ Esboço visual das 5 abas e das telas internas, fechado em 08/12/2026:
    [canvas do esboço](https://claude.ai/artifact/LvtdHubDjLjsbfZ7MZCsX1) (privado; abre na
    conta do Claude).
@@ -232,4 +233,11 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - as tabelas e funções antigas do TCE-GO só saem depois, com o seu ok, junto com o catálogo
      TCDF e os testes antigos.
 7. Telas novas, uma aba por vez, cada uma aprovada antes da próxima.
+   - Registrar: feita em 08/12/2026, aguardando sua aprovação. Estudo, Revisão, Simulado,
+     Discursiva e o Histórico (corrigir e apagar registros). Peças de tela em `src/ui/`, a aba
+     em `src/features/registrar/`. Para usar, a migração da etapa 6 precisa estar aplicada.
+   - Ficaram de fora por falta de fonte nos documentos: a trajetória 60/75 do simulado, as
+     "16h de escrita" e o "tema dos conhecimentos específicos" da discursiva.
+   - Vêm da aba Hoje: os minutos pelo cronômetro e a marca de estudo extra.
+   - Próximas: Hoje, Edital, Progresso e Mais; depois a barra de abas nova.
 8. Publicar Web e gerar APK.

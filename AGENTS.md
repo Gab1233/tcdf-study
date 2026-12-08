@@ -15,11 +15,13 @@ As decisões e as etapas estão em [`docs/v2/PLANO.md`](docs/v2/PLANO.md): leia 
 
 | Pasta | O que tem |
 | --- | --- |
-| `src/app` | Telas (Expo Router). `(tabs)/` são as abas; as telas soltas viram seções na etapa 7. |
-| `src/contests/<id>/` | Pacote do concurso: `edital-conteudo.txt` (fonte), `edital.json` (gerado), `contest.json` (frentes, ciclo, fases, pontuação). |
+| `src/app` | Rotas (Expo Router). `(tabs)/` são as abas; as telas soltas viram seções na etapa 7. Nas telas da v2 a rota é fina e chama `src/features`. |
+| `src/features/<aba>/` | Telas da v2 por aba (ex.: `registrar/`): componentes e um `logic.ts` só com regras de texto, testado em `tests/`. |
+| `src/ui` | Peças de tela da v2 (`kit.tsx`, `date-field.tsx`, `icons.tsx`) e o tema (`theme.ts`: cores, fontes). |
+| `src/contests/` | `index.ts` monta o concurso ativo (frentes, tópicos, itens, pontuação). Em `<id>/`: `edital-conteudo.txt` (fonte), `edital.json` (gerado), `contest.json` (frentes, ciclo, fases, pontuação). |
 | `src/domain` | Regras sem interface. As da v2 ficam em `src/domain/v2/` (ex.: intervalos de revisão). |
 | `src/data` | Acesso ao Supabase. A v2 usa só `src/data/v2/` (`createStore`/`openStore`); `repositories/` é do app TCE-GO. |
-| `src/constants/design.ts` | Paleta e medidas do app atual. |
+| `src/constants/design.ts` | Paleta e medidas das telas antigas (as da v2 usam `src/ui/theme.ts`). |
 | `supabase/migrations` | Banco. As tabelas da v2 estão em `20261208001400_v2_registros.sql`; as anteriores são do TCE-GO. |
 | `scripts` | Verificadores (`check-*.mjs`), gerador do edital e testes antigos (`test-*.js`). |
 | `tests` | Testes com Vitest. Todo teste novo vai aqui. Mudança no banco: teste no PGlite como `tests/v2-migration.test.ts`. |

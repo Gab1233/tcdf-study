@@ -84,12 +84,27 @@ for (const f of contest.frentes) {
   );
 }
 
-// 6. Datas em ordem.
-const dates = contest.avaliacoes.map((a) => a.data);
-assert.deepEqual([...dates].sort(), dates, 'avaliações fora de ordem');
+// 6. Fases em ordem, sem buraco, terminando antes da prova.
+contest.fases.forEach((fase, i) => {
+  assert.ok(fase.inicio <= fase.fim, `fase ${fase.nome}: início depois do fim`);
+  if (i > 0) {
+    const prev = new Date(`${contest.fases[i - 1].fim}T00:00:00Z`);
+    prev.setUTCDate(prev.getUTCDate() + 1);
+    assert.equal(
+      fase.inicio,
+      prev.toISOString().slice(0, 10),
+      `fase ${fase.nome} não emenda na anterior`,
+    );
+  }
+});
+assert.ok(contest.fases.at(-1).fim < contest.datas.prova, 'fase depois da prova');
+
+// 7. Discursiva: nota máxima pelos critérios = pontos da prova.
+const disc = contest.pontuacao.discursiva;
+const maxNota = disc.criterios.reduce((s, c) => s + c.peso * disc.escala[1], 0) / disc.divisor;
 assert.ok(
-  dates.every((d) => d < contest.datas.prova),
-  'avaliação depois da prova',
+  Math.abs(maxNota - disc.pontos) < 1e-9,
+  `discursiva: nota máxima ${maxNota} ≠ ${disc.pontos}`,
 );
 
 const totalItens = edital.materias.reduce(

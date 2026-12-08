@@ -124,6 +124,66 @@ describe('Registrar > Estudo', () => {
   });
 });
 
+describe('Histórico > corrigir e apagar estudo', () => {
+  it('corrigir troca os lotes e cria D1 só para o subtópico novo', async () => {
+    const first = await store.registerStudy(rlm({ subtopicRefs: ['18.2.2.2/1.1'] }), {
+      reviewIntervals: INTERVALS,
+      lots: [lot(5, 5)],
+    });
+    expect(await store.getStudy(first.study.id)).toMatchObject({
+      study: { id: first.study.id },
+      lots: [expect.objectContaining({ correct: 5 })],
+    });
+    const edited = await store.editStudy(first.study.id, rlm({ minutes: 90 }), {
+      reviewIntervals: INTERVALS,
+      lots: [lot(9, 1), lot(3, 0, null)],
+    });
+    expect(edited.study.minutes).toBe(90);
+    expect(edited.reviews.map((r) => r.subtopicRef)).toEqual(['18.2.2.2/1.2']);
+    const again = await store.getStudy(first.study.id);
+    expect(again?.lots.map((l) => [l.correct, l.subtopicRef])).toEqual([
+      [9, '18.2.2.2/1.1'],
+      [3, null],
+    ]);
+    expect(await store.listPendingReviews()).toHaveLength(2);
+  });
+
+  it('apagar leva a D1 pendente que o estudo criou, mas não revisões já feitas', async () => {
+    const { study, reviews } = await store.registerStudy(rlm({ subtopicRefs: ['18.2.2.2/1.1'] }), {
+      reviewIntervals: INTERVALS,
+      lots: [lot(2, 1)],
+    });
+    await store.deleteStudy(study.id);
+    expect(fake.rows('study_logs')).toEqual([]);
+    expect(fake.rows('question_logs')).toEqual([]);
+    expect(fake.rows('spaced_reviews').map((r) => r.id)).not.toContain(reviews[0].id);
+    expect(await store.getStudy(study.id)).toBeNull();
+
+    const kept = await store.registerStudy(rlm({ subtopicRefs: ['18.2.2.2/1.1'] }), {
+      reviewIntervals: INTERVALS,
+    });
+    const { next } = await store.completeReview(
+      {
+        reviewId: kept.reviews[0].id,
+        doneOn: '2026-12-09',
+        minutes: 10,
+        mode: 'MEMORIA',
+        explained: true,
+        rating: 'FORTE',
+        notes: null,
+      },
+      { reviewIntervals: INTERVALS },
+    );
+    await store.deleteStudy(kept.study.id);
+    const left = await store.listReviewsForSubtopics(['18.2.2.2/1.1']);
+    expect(left.map((r) => [r.intervalDays, r.doneOn])).toEqual([
+      [1, '2026-12-09'],
+      [3, null],
+    ]);
+    expect(left[1].id).toBe(next!.id);
+  });
+});
+
 describe('Registrar > Revisão', () => {
   async function pendingD1() {
     const { reviews } = await store.registerStudy(rlm({ subtopicRefs: ['18.2.2.2/1.1'] }), {
@@ -180,6 +240,24 @@ describe('Registrar > Revisão', () => {
       { reviewIntervals: INTERVALS },
     );
     expect(next).toBeNull();
+  });
+
+  it('a data da próxima revisão pode ser trocada na hora de registrar', async () => {
+    const d1 = await pendingD1();
+    const { next } = await store.completeReview(
+      {
+        reviewId: d1.id,
+        doneOn: '2026-12-09',
+        minutes: 15,
+        mode: 'MEMORIA',
+        explained: true,
+        rating: 'FORTE',
+        notes: null,
+        nextDueOn: '2026-12-13',
+      },
+      { reviewIntervals: INTERVALS },
+    );
+    expect(next).toMatchObject({ intervalDays: 3, dueOn: '2026-12-13' });
   });
 
   it('não registra a mesma revisão duas vezes', async () => {
@@ -265,6 +343,12 @@ describe('demais registros', () => {
       body: null,
     });
     expect(essay.ot).toBe(7.5);
+    expect(await store.getExam(exam.id)).toMatchObject({ title: 'Simulado Quadrix 1 (IA)' });
+    expect(await store.getEssay(essay.id)).toMatchObject({ theme: 'Controle interno' });
+    await store.deleteExam(exam.id);
+    await store.deleteEssay(essay.id);
+    expect(await store.getExam(exam.id)).toBeNull();
+    expect(await store.getEssay(essay.id)).toBeNull();
 
     await store.setSetting('metas', { ineditasPorFolga: 80 });
     expect(await store.getSetting('metas')).toEqual({ ineditasPorFolga: 80 });

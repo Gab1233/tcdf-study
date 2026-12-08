@@ -207,6 +207,14 @@ export interface CompleteReviewInput {
   rating: ReviewRating;
   notes: string | null;
   lots?: QuestionLotInput[];
+  /** Data da próxima revisão escolhida por você; sem ela, vale o intervalo da avaliação. */
+  nextDueOn?: ISODate | null;
+}
+
+export interface StudyOptions {
+  reviewIntervals: readonly number[];
+  lots?: QuestionLotInput[];
+  statuses?: Record<string, EditalStatus>;
 }
 
 export function createStore(db: SupabaseClient, ctx: StoreContext) {
@@ -251,6 +259,55 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
     );
   }
 
+  async function markStatuses(statuses: Record<string, EditalStatus> | undefined) {
+    const entries = Object.entries(statuses ?? {});
+    if (entries.length === 0) return;
+    const marked = entries.map(([subtopic_ref, status]) => ({
+      ...owner,
+      subtopic_ref,
+      status,
+      marked_at: new Date().toISOString(),
+    }));
+    await run(
+      db.from('edital_progress').upsert(marked, { onConflict: 'user_id,contest_id,subtopic_ref' }),
+      'salvar a situação dos subtópicos',
+    );
+  }
+
+  /** D1 para os subtópicos que nunca tiveram revisão (Revisão livre não cria). */
+  async function createFirstReviews(saved: StudyLog, intervals: readonly number[]) {
+    const refs = saved.subtopicRefs;
+    if (saved.activity === 'REVISAO_LIVRE' || refs.length === 0) return [];
+    const existing = await run(
+      mine('spaced_reviews', 'subtopic_ref').in('subtopic_ref', refs),
+      'conferir a fila de revisões',
+    );
+    const known = new Set((existing as Row[]).map((r) => r.subtopic_ref));
+    const first = firstReviewInterval(intervals);
+    const rows = refs
+      .filter((ref) => !known.has(ref))
+      .map((subtopic_ref) => ({
+        ...owner,
+        frente_id: saved.frenteId,
+        subtopic_ref,
+        interval_days: first,
+        due_on: addDays(saved.studyDate, first),
+        source_study_log_id: saved.id,
+      }));
+    if (rows.length === 0) return [];
+    return (await run(db.from('spaced_reviews').insert(rows).select(), 'criar as revisões')).map(
+      review,
+    );
+  }
+
+  function checkStudy(input: StudyInput, options: StudyOptions) {
+    if (!Number.isInteger(input.minutes) || input.minutes < 1 || input.minutes > 1440) {
+      throw new StoreError('Os minutos do estudo precisam ficar entre 1 e 1440.');
+    }
+    checkLots(options.lots ?? []);
+    return { ...input, subtopicRefs: [...new Set(input.subtopicRefs)] };
+  }
+
   return {
     // Hoje: folga ou plantão.
     async getDay(day: ISODate): Promise<DayLog | null> {
@@ -291,22 +348,14 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
      */
     async registerStudy(
       input: StudyInput,
-      options: {
-        reviewIntervals: readonly number[];
-        lots?: QuestionLotInput[];
-        statuses?: Record<string, EditalStatus>;
-      },
+      options: StudyOptions,
     ): Promise<{ study: StudyLog; lots: QuestionLot[]; reviews: SpacedReview[] }> {
-      if (!Number.isInteger(input.minutes) || input.minutes < 1 || input.minutes > 1440) {
-        throw new StoreError('Os minutos do estudo precisam ficar entre 1 e 1440.');
-      }
-      checkLots(options.lots ?? []);
-      const refs = [...new Set(input.subtopicRefs)];
+      const clean = checkStudy(input, options);
       const saved = study(
         await run(
           db
             .from('study_logs')
-            .insert({ ...owner, ...studyRow({ ...input, subtopicRefs: refs }) })
+            .insert({ ...owner, ...studyRow(clean) })
             .select()
             .single(),
           'salvar o estudo',
@@ -314,50 +363,48 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
       );
       try {
         const lots = await insertLots({ study_log_id: saved.id }, options.lots ?? []);
-        const statuses = Object.entries(options.statuses ?? {});
-        if (statuses.length > 0) {
-          const marked = statuses.map(([subtopic_ref, status]) => ({
-            ...owner,
-            subtopic_ref,
-            status,
-            marked_at: new Date().toISOString(),
-          }));
-          await run(
-            db
-              .from('edital_progress')
-              .upsert(marked, { onConflict: 'user_id,contest_id,subtopic_ref' }),
-            'salvar a situação dos subtópicos',
-          );
-        }
-        let reviews: SpacedReview[] = [];
-        if (input.activity !== 'REVISAO_LIVRE' && refs.length > 0) {
-          const existing = await run(
-            mine('spaced_reviews', 'subtopic_ref').in('subtopic_ref', refs),
-            'conferir a fila de revisões',
-          );
-          const known = new Set((existing as Row[]).map((r) => r.subtopic_ref));
-          const first = firstReviewInterval(options.reviewIntervals);
-          const rows = refs
-            .filter((ref) => !known.has(ref))
-            .map((subtopic_ref) => ({
-              ...owner,
-              frente_id: input.frenteId,
-              subtopic_ref,
-              interval_days: first,
-              due_on: addDays(input.studyDate, first),
-              source_study_log_id: saved.id,
-            }));
-          if (rows.length > 0) {
-            reviews = (
-              await run(db.from('spaced_reviews').insert(rows).select(), 'criar as revisões')
-            ).map(review);
-          }
-        }
+        await markStatuses(options.statuses);
+        const reviews = await createFirstReviews(saved, options.reviewIntervals);
         return { study: saved, lots, reviews };
       } catch (error) {
         await db.from('study_logs').delete().eq('id', saved.id);
         throw error;
       }
+    },
+    /** O estudo com os lotes de questões dele, para corrigir pelo Histórico. */
+    async getStudy(id: string): Promise<{ study: StudyLog; lots: QuestionLot[] } | null> {
+      const row = await run<Row | null>(
+        mine('study_logs').eq('id', id).maybeSingle(),
+        'carregar o estudo',
+      );
+      if (!row) return null;
+      const lots = await run(
+        mine('question_logs').eq('study_log_id', id).order('created_at').order('id'),
+        'carregar as questões do estudo',
+      );
+      return { study: study(row), lots: (lots as Row[]).map(lot) };
+    },
+    /**
+     * Corrige um estudo: troca os dados e os lotes, marca a situação e cria D1 para subtópicos
+     * novos que nunca tiveram revisão. Revisões já criadas não mudam.
+     */
+    async editStudy(
+      id: string,
+      input: StudyInput,
+      options: StudyOptions,
+    ): Promise<{ study: StudyLog; lots: QuestionLot[]; reviews: SpacedReview[] }> {
+      const clean = checkStudy(input, options);
+      const saved = study(
+        await run(
+          db.from('study_logs').update(studyRow(clean)).eq('id', id).select().single(),
+          'corrigir o estudo',
+        ),
+      );
+      await run(db.from('question_logs').delete().eq('study_log_id', id), 'trocar as questões');
+      const lots = await insertLots({ study_log_id: id }, options.lots ?? []);
+      await markStatuses(options.statuses);
+      const reviews = await createFirstReviews(saved, options.reviewIntervals);
+      return { study: saved, lots, reviews };
     },
     async updateStudy(id: string, input: StudyInput): Promise<StudyLog> {
       return study(
@@ -376,7 +423,17 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
       );
       return insertLots({ study_log_id: studyLogId }, lots);
     },
+    /** Apaga o estudo, os lotes dele e a D1 que ele criou, se ainda não foi feita. */
     async deleteStudy(id: string): Promise<void> {
+      await run(
+        db
+          .from('spaced_reviews')
+          .delete()
+          .eq('source_study_log_id', id)
+          .is('done_on', null)
+          .is('previous_id', null),
+        'apagar a revisão criada pelo estudo',
+      );
       await run(db.from('study_logs').delete().eq('id', id), 'apagar o estudo');
     },
 
@@ -389,6 +446,22 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
         return rows.map(review);
       } catch (error) {
         fail(error, 'carregar a fila de revisões');
+      }
+    },
+    /** Todas as revisões (feitas e pendentes) dos subtópicos informados. */
+    async listReviewsForSubtopics(refs: readonly string[]): Promise<SpacedReview[]> {
+      if (refs.length === 0) return [];
+      try {
+        const rows = await readAllPages<Row>((a, b) =>
+          mine('spaced_reviews')
+            .in('subtopic_ref', [...new Set(refs)])
+            .order('due_on')
+            .order('id')
+            .range(a, b),
+        );
+        return rows.map(review);
+      } catch (error) {
+        fail(error, 'carregar as revisões');
       }
     },
     async listDoneReviews(from: ISODate, to: ISODate): Promise<SpacedReview[]> {
@@ -439,7 +512,7 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
                   frente_id: done.frenteId,
                   subtopic_ref: done.subtopicRef,
                   interval_days: days,
-                  due_on: addDays(input.doneOn, days),
+                  due_on: input.nextDueOn ?? addDays(input.doneOn, days),
                   previous_id: done.id,
                   source_study_log_id: done.sourceStudyLogId,
                 })
@@ -479,6 +552,13 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
         : db.from('practice_exams').insert({ ...owner, ...examRow(input) });
       return exam(await run(query.select().single(), 'salvar o simulado'));
     },
+    async getExam(id: string): Promise<PracticeExam | null> {
+      const row = await run<Row | null>(
+        mine('practice_exams').eq('id', id).maybeSingle(),
+        'carregar o simulado',
+      );
+      return row ? exam(row) : null;
+    },
     async deleteExam(id: string): Promise<void> {
       await run(db.from('practice_exams').delete().eq('id', id), 'apagar o simulado');
     },
@@ -494,6 +574,13 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
         ? db.from('essays').update(essayRow(input)).eq('id', id)
         : db.from('essays').insert({ ...owner, ...essayRow(input) });
       return essay(await run(query.select().single(), 'salvar a discursiva'));
+    },
+    async getEssay(id: string): Promise<Essay | null> {
+      const row = await run<Row | null>(
+        mine('essays').eq('id', id).maybeSingle(),
+        'carregar a discursiva',
+      );
+      return row ? essay(row) : null;
     },
     async deleteEssay(id: string): Promise<void> {
       await run(db.from('essays').delete().eq('id', id), 'apagar a discursiva');
