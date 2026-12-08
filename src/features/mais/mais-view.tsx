@@ -140,13 +140,16 @@ function MetasView({ onBack }: { onBack: () => void }) {
       </Card>
 
       <Card style={{ gap: 10 }}>
-        <CardHeader title="MÍNIMOS E ALVOS (LÍQUIDO)" />
-        {m.minimos.map((x) => (
+        <CardHeader title="METAS E ALVOS (LÍQUIDO)" />
+        {m.alvos.map((x) => (
           <View key={x.label} style={{ gap: 1 }}>
             <T v="strong">{x.label}</T>
             <T v="small">{x.value}</T>
           </View>
         ))}
+        <T v="small" style={{ color: colors.faint }}>
+          {m.floor}
+        </T>
       </Card>
 
       <Card style={{ gap: 8 }}>

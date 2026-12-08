@@ -143,7 +143,9 @@ export function diagnosticSections(i: DiagnosticInput): { title: string; lines: 
   const nextMark = c.trajetoria.marcoCompetitivo.find(([d]) => d >= today);
   const nextExc = c.trajetoria.excelencia.find(([d]) => d >= today);
   add('projecao', [
-    p.blocos.map((b) => `${b.name} ${decimalSigned(b.net)}/${b.itens} (mín. ${b.min})`).join(' · '),
+    p.blocos
+      .map((b) => `${b.name} ${decimalSigned(b.net)}/${b.itens} (alvo ${b.alvo})`)
+      .join(' · '),
     lowest.length ? `Mais baixas: ${lowest.join(' · ')}` : 'Sem questões inéditas para projetar',
     `Total ${decimalSigned(p.total)} de ${c.objetiva.itens}` +
       (nextMark && nextExc

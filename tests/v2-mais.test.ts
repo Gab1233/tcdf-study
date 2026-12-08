@@ -34,7 +34,7 @@ describe('Mais', () => {
     expect(days[1].items.at(-1)).toMatchObject({ label: 'Erros antigos', detail: 'Casa' });
   });
 
-  it('Metas e faixas: fases, faixas de acerto, mínimos e trajetória', () => {
+  it('Metas e faixas: fases, faixas de acerto, metas e trajetória', () => {
     const m = metas(c);
     expect(m.phases[0].title).toBe('Fase I · Aquisição');
     expect(m.phases[0].cells.map((x) => x.value)).toEqual(['1.600', '400', '+800', '75%', '50%']);
@@ -50,10 +50,12 @@ describe('Mais', () => {
       '95–97%',
       '98–100%',
     ]);
-    expect(m.minimos.at(-2)?.value).toBe(
-      '120 itens · mínimo +34 · meta +115 · superação +117 a +119',
+    expect(m.alvos.at(-2)?.value).toBe('120 itens · meta +115 · superação +117 a +119');
+    expect(m.alvos.at(-1)?.value).toContain('escrita ainda não liberada');
+    expect(m.alvos.some((x) => x.value.includes('mínimo'))).toBe(false);
+    expect(m.floor).toBe(
+      'Mínimos do edital, só como referência: Básicos +10 · Complementares +8 · Específicos +12 · objetiva +34 · discursiva 5.',
     );
-    expect(m.minimos.at(-1)?.value).toContain('escrita ainda não liberada');
     expect(m.trajetoria[0]).toEqual({ date: '17/01', competitivo: '+60', excelencia: '+75' });
     expect(m.fontes).toHaveLength(3);
   });

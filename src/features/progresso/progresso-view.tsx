@@ -326,7 +326,7 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
                 <T v="strong">{b.name}</T>
                 <View style={s.inline}>
                   <T v="small">
-                    {decimalSigned(b.net)} / {b.itens} · mín. {b.min} · alvo {b.alvo}
+                    {decimalSigned(b.net)} / {b.itens} · alvo {b.alvo}
                   </T>
                   <View style={{ transform: [{ rotate: on ? '180deg' : '0deg' }] }}>
                     <Icon name="chevron-down" size={16} color={colors.muted} />
@@ -338,10 +338,7 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
                 total={b.itens}
                 height={10}
                 label={`${b.name}: projeção`}
-                marks={[
-                  { at: b.min, color: colors.orange },
-                  { at: b.alvo, color: colors.ink },
-                ]}
+                marks={[{ at: b.alvo, color: colors.ink }]}
               />
             </Pressable>
             {on
@@ -375,7 +372,10 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
       <T v="small">
         Projeção: seu líquido por questão nas inéditas do período × itens que cada frente deve ter
         na prova (estimativa do plano, não distribuição oficial). Frente sem questões conta zero.
-        Toque num bloco para ver as frentes. Marca laranja: mínimo do edital; marca escura: alvo.
+        Toque num bloco para ver as frentes. A marca escura é o alvo do bloco.
+      </T>
+      <T v="small" style={{ color: colors.faint }}>
+        {targets.floor}
       </T>
     </Card>
   );

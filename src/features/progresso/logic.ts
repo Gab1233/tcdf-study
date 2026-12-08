@@ -302,8 +302,14 @@ export interface PaceDay {
   planned: number;
 }
 
-/** Meta, superação, mínimo e o próximo marco da trajetória (ou o último, depois de todos). */
-export function totalTargets(c: Contest, today: string): { goal: string; mark: string } {
+/**
+ * Meta, superação e o próximo marco da trajetória (ou o último, depois de todos). Os mínimos do
+ * edital vão só numa nota discreta (`floor`).
+ */
+export function totalTargets(
+  c: Contest,
+  today: string,
+): { goal: string; mark: string; floor: string } {
   const o = c.objetiva;
   const t = c.trajetoria;
   const i = t.marcoCompetitivo.findIndex(([d]) => d >= today);
@@ -311,11 +317,9 @@ export function totalTargets(c: Contest, today: string): { goal: string; mark: s
   const [date, comp] = t.marcoCompetitivo[k];
   const exc = t.excelencia.find(([d]) => d === date)?.[1] ?? 0;
   return {
-    goal:
-      `Meta ${o.alvo}` +
-      (o.superacao.length ? ` · superação ${o.superacao.join('–')}` : '') +
-      ` · mínimo ${o.minimoLiquido}`,
+    goal: `Meta ${o.alvo}` + (o.superacao.length ? ` · superação ${o.superacao.join('–')}` : ''),
     mark: `${i < 0 ? 'Último marco' : 'Próximo marco'}, ${dayMonth(date)}: competitivo ${comp} · excelência ${exc}`,
+    floor: `Mínimos do edital, só como referência: ${c.blocos.map((b) => `${b.curto} ${b.minimoLiquido}`).join(' · ')} · total ${o.minimoLiquido}.`,
   };
 }
 

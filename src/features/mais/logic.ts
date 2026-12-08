@@ -20,7 +20,7 @@ export function links(c: Contest): { id: SectionId; badge: string; title: string
       id: 'metas',
       badge: '%',
       title: 'Metas e faixas',
-      sub: 'Questões por fase, acerto, mínimos e trajetória',
+      sub: 'Questões por fase, acerto, metas e trajetória',
     },
     { id: 'diario', badge: 'DIA', title: 'Diário', sub: 'Onde parei, dificuldades, ajustes' },
     { id: 'conta', badge: 'EU', title: 'Conta', sub: 'Login e sincronização' },
@@ -102,24 +102,25 @@ export function metas(c: Contest) {
       range: i ? `${prev(i)}–${f.ate}%` : `até ${f.ate}%`,
       acao: f.acao,
     })),
-    minimos: [
+    alvos: [
       ...c.blocos.map((b) => ({
         label: b.nome,
-        value: `${b.itens} itens · mínimo ${formatSigned(b.minimoLiquido)} · alvo ${formatSigned(b.alvo)}`,
+        value: `${b.itens} itens · alvo ${formatSigned(b.alvo)}`,
       })),
       {
         label: 'Objetiva',
         value:
-          `${o.itens} itens · mínimo ${formatSigned(o.minimoLiquido)} · meta ${formatSigned(o.alvo)}` +
+          `${o.itens} itens · meta ${formatSigned(o.alvo)}` +
           (o.superacao.length ? ` · superação ${o.superacao.map(formatSigned).join(' a ')}` : ''),
       },
       {
         label: 'Discursiva',
         value:
-          `${d.pontos} pontos · mínimo ${d.minimo} · segurança ${d.seguranca} · alvo ${d.alvo.join(' a ')}` +
+          `${d.pontos} pontos · segurança ${d.seguranca} · alvo ${d.alvo.join(' a ')}` +
           (d.liberada ? '' : ' · escrita ainda não liberada no plano'),
       },
     ],
+    floor: `Mínimos do edital, só como referência: ${c.blocos.map((b) => `${b.curto} ${formatSigned(b.minimoLiquido)}`).join(' · ')} · objetiva ${formatSigned(o.minimoLiquido)} · discursiva ${d.minimo}.`,
     trajetoria: c.trajetoria.marcoCompetitivo.map(([date, comp]) => ({
       date: dayMonth(date),
       competitivo: formatSigned(comp),

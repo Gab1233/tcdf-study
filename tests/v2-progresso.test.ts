@@ -159,10 +159,12 @@ describe('Progresso › períodos', () => {
     ).toMatch(/2 plantões · 1 dia sem marcar$/);
   });
 
-  it('nota total: meta, superação, mínimo e o próximo marco', () => {
+  it('nota total: meta, superação e o próximo marco; mínimos só numa nota', () => {
     expect(totalTargets(c, '2026-12-08')).toEqual({
-      goal: 'Meta 115 · superação 117–119 · mínimo 34',
+      goal: 'Meta 115 · superação 117–119',
       mark: 'Próximo marco, 17/01: competitivo 60 · excelência 75',
+      floor:
+        'Mínimos do edital, só como referência: Básicos 10 · Complementares 8 · Específicos 12 · total 34.',
     });
     expect(totalTargets(c, '2027-03-01').mark).toBe(
       'Último marco, 28/02: competitivo 105 · excelência 118',
