@@ -9,3 +9,11 @@
 !/scripts/check-contest.mjs
 !/scripts/check-export.mjs
 !/scripts/edital-to-json.mjs
+!/src/
+/src/*
+!/src/data/
+/src/data/*
+!/src/data/v2/
+!/src/domain/
+/src/domain/*
+!/src/domain/v2/

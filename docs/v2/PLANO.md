@@ -147,24 +147,34 @@ Hoje pergunta uma vez "Hoje é folga ou plantão?". O app alterna A/B sozinho a 
 e o plantão herda a variante da folga anterior. Na reta final, com folgas seguidas,
 basta marcar "folga" todos os dias.
 
-## Banco enxuto (rascunho, ainda não aplicado)
+## Banco enxuto
 
-Um único arquivo de migração, oito tabelas, todas com `user_id` e RLS
-`user_id = auth.uid()`. Todas levam `contest_id` (ex.: `confef-412-2026`).
+Migração `supabase/migrations/20261208001400_v2_registros.sql`: nove tabelas, todas com
+`user_id`, `contest_id` (ex.: `confef-412-2026`) e RLS `user_id = auth.uid()`. Ela só
+**acrescenta**: nenhuma tabela do TCE-GO é alterada ou apagada. Três nomes do rascunho já
+existiam no banco antigo e mudaram (`study_sessions` → `study_logs`, `reviews` →
+`spaced_reviews`, `mock_exams` → `practice_exams`).
 
 | Tabela | Campos principais |
 | --- | --- |
 | `day_log` | data, tipo (`FOLGA`/`PLANTAO`), variante (`A`/`B`) |
-| `study_sessions` | data, frente, tópico, subtópicos cobertos (lista), minutos, atividade (teoria/questões/revisão/misto), extra (sim/não), o que você fez (texto) |
-| `question_logs` | registro de estudo ou revisão, data, frente, subtópico (um por lote, opcional), origem (`INEDITA`/`REPETIDA`/`IA`), acertos, erros, brancos, caderno/banca |
-| `reviews` | frente, subtópico, intervalo (D0…D30), data prevista, data feita, minutos, como revisou (memória/questões/áudio), explicou a regra, avaliação (`FRACO`/`PARCIAL`/`BOM`/`FORTE`), próxima data; as questões vão para `question_logs` ligadas à revisão |
-| `mock_exams` | data, título (livre: prova existente ou gerada por IA), minutos, resultados por bloco (C/E/B), líquido, erros por causa |
+| `study_logs` | data, frente, tópico, subtópicos cobertos (lista), minutos, atividade (teoria/questões/revisão livre/misto), extra (sim/não), o que você fez (texto) |
+| `question_logs` | registro de estudo ou revisão, subtópico (um por lote, opcional), origem (`INEDITA`/`REPETIDA`/`IA`), certas, erradas, brancos, caderno/banca; data e frente vêm do registro de origem |
+| `spaced_reviews` | frente, subtópico, intervalo (D1…D30), data prevista, data feita, minutos, como revisou (memória/questões/áudio), explicou a regra, avaliação (`FRACO`/`PARCIAL`/`BOM`/`FORTE`); a próxima revisão aponta para a anterior; só uma pendente por subtópico |
+| `practice_exams` | data, título livre, minutos, resultado por bloco (C/E/B), erros por causa; o líquido é calculado |
 | `essays` | data, tema, minutos, linhas, CAC, OT, DLP, nota, quem corrigiu, texto |
-| `journal` | data, texto livre |
+| `journal` | data, texto livre (um por dia) |
 | `edital_progress` | subtópico, situação (`INICIADO`/`CONSOLIDADO`/`DOMINADO`), marcado em |
+| `user_settings` | ajustes seus sobre o pacote do concurso, como as metas editadas em Mais › Metas, para valerem no celular e na Web |
 
-Hoje são 13 migrações e várias funções no banco; a v2 fica com 1 migração. Edital,
-frentes e metas não vão para o banco, só os seus registros.
+No banco ficam só três gatilhos pequenos: `updated_at`, a cópia da data e da frente para os
+lotes de questões, e a proteção que impede reabrir uma revisão que já tem questões. As regras
+(D1 no primeiro estudo, próximo intervalo pela avaliação) ficam no app, em
+`src/domain/v2/reviews.ts` e `src/data/v2/store.ts`. Edital, frentes e metas iniciais não vão
+para o banco, só os seus registros.
+
+**Aplicar no Supabase** (uma vez, antes da etapa 7): Supabase › SQL Editor › New query, colar o
+conteúdo da migração e rodar. O app atual continua funcionando, porque nada dele muda.
 
 ## O que sai do app atual
 
@@ -214,6 +224,12 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - os testes antigos (`test-*.js`) saem junto com o código que testam nas etapas 6 e 7;
    - o catálogo TCDF sai na etapa 6, com o seed do banco;
    - o nome genérico do app fica para a etapa 8, porque muda o pacote Android.
-6. Banco enxuto (migração única) + camada de dados.
+6. ✅ Banco enxuto + camada de dados, concluída em 08/12/2026 (veja "Banco enxuto"):
+   - migração com as nove tabelas, testada num Postgres local (PGlite) com RLS, restrições e
+     gatilhos;
+   - camada de dados em `src/data/v2/` com testes;
+   - falta você aplicar a migração no Supabase;
+   - as tabelas e funções antigas do TCE-GO só saem depois, com o seu ok, junto com o catálogo
+     TCDF e os testes antigos.
 7. Telas novas, uma aba por vez, cada uma aprovada antes da próxima.
 8. Publicar Web e gerar APK.

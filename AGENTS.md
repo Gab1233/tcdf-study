@@ -17,12 +17,12 @@ As decisões e as etapas estão em [`docs/v2/PLANO.md`](docs/v2/PLANO.md): leia 
 | --- | --- |
 | `src/app` | Telas (Expo Router). `(tabs)/` são as abas; as telas soltas viram seções na etapa 7. |
 | `src/contests/<id>/` | Pacote do concurso: `edital-conteudo.txt` (fonte), `edital.json` (gerado), `contest.json` (frentes, ciclo, fases, pontuação). |
-| `src/domain` | Regras sem interface (ciclo, cronograma, diagnóstico, exportação). |
-| `src/data` | Acesso ao Supabase (repositórios). |
+| `src/domain` | Regras sem interface. As da v2 ficam em `src/domain/v2/` (ex.: intervalos de revisão). |
+| `src/data` | Acesso ao Supabase. A v2 usa só `src/data/v2/` (`createStore`/`openStore`); `repositories/` é do app TCE-GO. |
 | `src/constants/design.ts` | Paleta e medidas do app atual. |
-| `supabase/migrations` | Banco atual do TCE-GO; vira uma migração única na etapa 6. |
+| `supabase/migrations` | Banco. As tabelas da v2 estão em `20261208001400_v2_registros.sql`; as anteriores são do TCE-GO. |
 | `scripts` | Verificadores (`check-*.mjs`), gerador do edital e testes antigos (`test-*.js`). |
-| `tests` | Testes com Vitest. Todo teste novo vai aqui. |
+| `tests` | Testes com Vitest. Todo teste novo vai aqui. Mudança no banco: teste no PGlite como `tests/v2-migration.test.ts`. |
 
 ## Comandos
 
