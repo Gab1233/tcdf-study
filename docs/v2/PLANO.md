@@ -35,13 +35,32 @@ verificador. Zero alteração de código ou de banco.
 
 | Aba | Mostra |
 | --- | --- |
-| **Hoje** | Folga ou Plantão, ciclo e dia, horas feitas × previstas, cronômetro, frentes do dia |
-| **Registrar** | Quatro registros manuais: **Estudo** (frente, tópico/subtópico, minutos, atividade Teoria/Questões/Revisão/Misto, questões inéditas/repetidas/IA com certas, erradas e brancos, situação do subtópico), **Revisão** (fila D0→D30 com reteste e veredito), **Simulado** (título livre escrito por você, 120 itens por bloco, causa dos erros) e **Discursiva** (CAC, OT, DLP) |
+| **Hoje** | Folga ou Plantão, ciclo e dia, horas feitas × previstas, cronômetro, frentes do dia (cada uma com ▶) e **estudo extra**: conhecimento → matéria → tópico, para cronometrar fora do roteiro |
+| **Registrar** | Quatro registros manuais: **Estudo** (conhecimento, matéria, tópico/subtópico, minutos, atividade Teoria/Questões/Revisão livre/Misto, questões inéditas/repetidas/IA com certas, erradas e brancos, situação do subtópico), **Revisão** (fila D0→D30 com reteste e veredito), **Simulado** (título livre escrito por você, 120 itens por bloco, causa dos erros) e **Discursiva** (CAC, OT, DLP) |
 | **Edital** | Blocos → matérias → tópicos; toque no tópico para ver os subtópicos. Só leitura |
 | **Progresso** | **Visão geral** (o antigo dashboard: tempo, questões, revisões, simulados, discursivas, trajetória aspiracional, nota líquida por bloco, ritmo, orçamento de horas, cobertura, IPE × tempo), **Por matéria** (frente → tópico → subtópico com situação, acerto e n) e **Diagnóstico** (texto para colar na conversa com a IA, aberto por um botão redondo no topo) |
 | **Mais** | Concurso e datas, Plano A/B, metas e faixas, diário, exportar, conta |
 
 O cronômetro ativo vira uma barra fixa visível em todas as abas.
+
+### Cronômetro, registro e revisões
+
+- O cronômetro fica em **Hoje** (um por vez): ▶ numa frente do dia, num item do plantão ou no
+  estudo extra. "Finalizar e registrar" abre Registrar › Estudo com os minutos preenchidos.
+  Sem cronômetro, basta digitar os minutos.
+- O **primeiro** registro de um subtópico cria a revisão D1. Registros seguintes do mesmo
+  subtópico não criam revisão nova.
+- **Revisão livre** (em Estudo) soma tempo e questões, mas não cria nem muda revisões. As
+  revisões marcadas (D1, D3, D7, D14, D30) se registram em Registrar › Revisão.
+- Estudo extra conta no Progresso e no Diagnóstico como "extra", fora do plano do dia.
+
+### Projeção e trajetória
+
+- **Nota líquida projetada** = líquido por questão nas inéditas do período × itens que cada
+  matéria deve ter na prova (estimativa do plano); soma por bloco e no total. Tocar no bloco
+  mostra as matérias.
+- No gráfico da trajetória aspiracional, **Sua trajetória** ganha um ponto por semana com a
+  mesma conta, feita só com as questões daquela semana. Simulados entram como pontos à parte.
 
 ### Como o acerto é calculado
 
