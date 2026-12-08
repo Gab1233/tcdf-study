@@ -240,13 +240,16 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
      `src/features/registrar/`. Grava nas tabelas da etapa 6, já aplicadas no Supabase.
      Ficaram de fora por falta de fonte nos documentos: a trajetória 60/75 do simulado, as
      "16h de escrita" e o "tema dos conhecimentos específicos" da discursiva.
-   - Hoje: feita em 08/12/2026, aguardando sua aprovação. Folga ou plantão (A/B automático,
+   - Hoje: feita e aprovada em 08/12/2026. Folga ou plantão (A/B automático,
      com "É B? Trocar" para corrigir), ciclo e dia, fase atual, feito × previsto (750 min na
      folga, 210 no plantão), inéditas do dia × meta 70/20, revisões vencidas, cronômetro (um
      por vez, pausa, descarte em dois toques) e estudo extra. "Finalizar e registrar" abre
      Registrar › Estudo com minutos, matéria e tópico; o cronômetro só fecha quando o estudo é
      salvo. A aba fica em `src/features/hoje/`; o cronômetro, em `src/domain/v2/timer.ts`.
      O subtítulo do dia mostra a fase atual, porque os subtítulos do esboço não têm fonte.
-   - Próximas: Edital, Progresso e Mais; depois a barra de abas nova, com o cronômetro visível
-     em todas as abas.
+   - Edital: feita em 08/12/2026, aguardando sua aprovação. Blocos com os itens na prova,
+     matérias (tópicos e subtópicos), tópicos com a folga A/B e a frente que os estuda; toque
+     abre os subtópicos. Só leitura, a partir do `edital.json`. Fica em `src/features/edital/`.
+   - Próximas: Progresso e Mais; depois a barra de abas nova, com o cronômetro visível em
+     todas as abas.
 8. Publicar Web e gerar APK.

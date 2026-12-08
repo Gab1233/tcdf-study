@@ -19,6 +19,14 @@ export interface EditalTopic {
   items: EditalItem[];
 }
 
+/** Matéria do edital, no bloco das frentes que a estudam. */
+export interface Materia {
+  ref: string;
+  nome: string;
+  bloco: string;
+  topics: EditalTopic[];
+}
+
 export interface Bloco {
   id: string;
   nome: string;
@@ -95,8 +103,13 @@ export interface Discursiva {
 export interface Contest {
   id: string;
   nome: string;
+  /** Ex.: "412 Controlador". */
+  cargo: string;
+  /** Ex.: "Edital nº 1, de 1º de dezembro de 2026". */
+  edital: string;
   blocos: Bloco[];
   frentes: Frente[];
+  materias: Materia[];
   objetiva: { itens: number; minimoLiquido: number; alvo: number };
   discursiva: Discursiva;
   reviewIntervals: number[];
@@ -158,11 +171,23 @@ export function buildContest(c: ContestJson, e: EditalJson): Contest {
     minutosPonte: ('minutosPonteB' in f ? f.minutosPonteB : 0) ?? 0,
   }));
   const frenteByTopic = new Map(frentes.flatMap((f) => f.topics.map((t) => [t.ref, f] as const)));
+  const materias: Materia[] = e.materias.map((m) => {
+    const own = topics.filter((t) => t.materiaRef === m.ref);
+    return {
+      ref: m.ref,
+      nome: m.nome,
+      bloco: frenteByTopic.get(own[0]?.ref ?? '')?.bloco ?? '',
+      topics: own,
+    };
+  });
 
   const d = c.pontuacao.discursiva;
   return {
     id: c.id,
     nome: c.nome,
+    cargo: c.cargo,
+    edital: c.edital,
+    materias,
     blocos: c.pontuacao.blocos.map((b) => ({
       id: b.id,
       nome: b.nome,

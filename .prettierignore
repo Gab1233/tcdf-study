@@ -18,6 +18,7 @@
 /src/app/(tabs)/*
 !/src/app/(tabs)/registrar.tsx
 !/src/app/(tabs)/index.tsx
+!/src/app/(tabs)/edital.tsx
 !/src/contests/
 /src/contests/*
 !/src/contests/index.ts
