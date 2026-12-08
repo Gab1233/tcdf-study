@@ -56,6 +56,7 @@ Este arquivo contém seus registros. A restauração automática ainda não est�
 4. No Android/tablet, toque em **Salvar ou compartilhar arquivo**, selecione um destino e abra a cópia. A mensagem só confirma o fechamento do menu, não que o destino salvou.
 5. Durante uma geração lenta, saia/troque de conta; confirme que resultado e ação desaparecem. Repita gerando A e depois B; A não deve substituir B.
 6. Teste uma conta vazia, múltiplos planos e um arquivado. Evite alterações simultâneas ao validar uma exportação normal.
+7. Antes de arquivar, rode `npm run export:check -- caminho/do/arquivo.json`. Ele confere formato, concurso, `export_completed_at` e se `counts_by_type` bate com `records`, e mostra só contagens, datas e o SHA-256. Guarde o arquivo fora do repositório: o `.gitignore` bloqueia `tcdf-study-export-*.json`.
 
 Dependências adicionadas com `npx expo install`: `expo-file-system` e `expo-sharing`. Após atualizar: `npm install`. Não há migração ou comando Supabase.
 

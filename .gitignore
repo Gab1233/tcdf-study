@@ -50,3 +50,6 @@ example
 # Local UX review captures (not application assets)
 /artifacts/ux/edital-desktop.png
 /artifacts/ux/edital-mobile.png
+
+# Exportações de dados pessoais (Conta › Gerar exportação JSON): o repositório é público
+tcdf-study-export-*.json

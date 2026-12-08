@@ -200,7 +200,18 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    conta do Claude).
    Visual: fundo cinza-claro, tinta quase preta, verde-petróleo para a Folga A e ações,
    laranja-queimado para a Folga B e alertas; Space Grotesk nos números, Inter no texto.
-4. Exportar e arquivar os dados do TCE-GO.
+4. Exportar e arquivar os dados do TCE-GO. O app atual já exporta tudo (formato 1.2.0,
+   planos arquivados incluídos), então não precisa de código novo de exportação.
+   Feito: verificador `npm run export:check -- <arquivo>`, que confere o formato, o concurso
+   e as contagens por tabela sem mostrar o conteúdo, e regra no `.gitignore` para o arquivo
+   nunca entrar no repositório, que é público.
+   Falta:
+   - no app atual: Conta › Gerar exportação JSON › Baixar arquivo JSON (Web) ou Salvar ou
+     compartilhar (Android);
+   - guardar o arquivo fora do repositório (Drive ou pasta pessoal), conferir com o
+     verificador e anotar o SHA-256 que ele mostra.
+   O banco enxuto (etapa 6) não apaga as tabelas antigas sem essa exportação conferida e
+   sem o seu ok.
 5. Limpeza + ferramentas (lint, Prettier, Vitest, `npm run check`).
 6. Banco enxuto (migração única) + camada de dados.
 7. Telas novas, uma aba por vez, cada uma aprovada antes da próxima.
