@@ -304,3 +304,11 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - Web publicada no EAS Hosting: https://tcdf-study-gab12324.expo.app
      (`npm run export:web:production` e depois `eas deploy --prod`);
    - APK gerado no EAS Build (perfil `apk`), link na página de builds do projeto no expo.dev.
+9. Modo escuro (combinado na etapa 3 e esquecido na 7; feito em 08/12/2026):
+   - botão redondo no topo da aba Hoje (lua/sol) troca entre claro e escuro; sem modo
+     automático, a pedido do dono; começa no claro e a escolha fica guardada no aparelho;
+   - cores escuras com os mesmos tons do esboço (`src/ui/palette.ts`), contraste conferido;
+     todas as telas novas leem as cores pelo tema (`themedStyles`/`themed`); avisos e
+     seletores do sistema acompanham o modo;
+   - trocar o modo refaz as telas e volta para a aba Hoje (onde fica o botão);
+   - as telas antigas que ainda existem (Conta sem login, carregamento) continuam claras.

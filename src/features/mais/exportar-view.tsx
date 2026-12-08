@@ -1,14 +1,14 @@
 // Mais › Exportar dados: backup de todos os seus registros da v2 num arquivo JSON.
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
 import { messageOf } from '@/features/registrar/use-store';
 import { saveOrShareExport } from '@/lib/data-export-file';
 import { Button, Callout, Card, CardHeader, Screen, T } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 
 import { BackLink } from './back-link';
 import { buildExport } from './export';
@@ -98,7 +98,7 @@ export function ExportarView({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -107,4 +107,4 @@ const s = StyleSheet.create({
     borderTopColor: colors.divider,
   },
   n: { fontFamily: fonts.numbers, fontSize: 15, color: colors.ink },
-});
+}));

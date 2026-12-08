@@ -1,6 +1,6 @@
 // Registrar › Discursiva (esboço RegistrarDiscursiva.dc.html).
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
@@ -20,7 +20,7 @@ import {
   Segmented,
   T,
 } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 import { GRADERS } from './logic';
 import type { Message } from './study-form';
 import { messageOf, useAsync } from './use-store';
@@ -255,7 +255,7 @@ function EssayBody({ store, initial, onDone }: Omit<Props, 'editId'> & { initial
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   score: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -267,4 +267,4 @@ const s = StyleSheet.create({
   scoreLabel: { fontFamily: fonts.bold, fontSize: 11, color: colors.muted },
   formula: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
   scoreValue: { fontFamily: fonts.display, fontSize: 30 },
-});
+}));

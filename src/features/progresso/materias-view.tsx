@@ -1,12 +1,12 @@
 // Progresso › Por matéria: frente → tópico → subtópico, com situação, acerto, n e revisão.
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { EditalStatus } from '@/data/v2/types';
 import { Icon } from '@/ui/icons';
 import { Card, Chips, T } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, currentScheme, fonts, themed, themedStyles } from '@/ui/theme';
 
 import type { ProgressData } from './logic';
 import { byMateria, LEGEND, type FrenteRow, type SortId, type TopicRow } from './materias';
@@ -16,12 +16,15 @@ const SORTS: { id: SortId; label: string }[] = [
   { id: 'acc', label: 'Pior acerto' },
 ];
 
-const STATUS_TONE: Record<EditalStatus | 'NENHUM', { bg: string; fg: string }> = {
+const STATUS_TONE: Record<EditalStatus | 'NENHUM', { bg: string; fg: string }> = themed(() => ({
   NENHUM: { bg: colors.divider, fg: colors.muted },
-  INICIADO: { bg: '#E8F1EE', fg: '#3D6E62' },
+  INICIADO:
+    currentScheme() === 'dark'
+      ? { bg: '#1C2925', fg: '#8FC3B5' }
+      : { bg: '#E8F1EE', fg: '#3D6E62' },
   CONSOLIDADO: { bg: colors.primarySoft, fg: colors.primary },
-  DOMINADO: { bg: colors.primary, fg: '#FFFFFF' },
-};
+  DOMINADO: { bg: colors.primary, fg: colors.onPrimary },
+}));
 
 function Chevron({ open, size = 18 }: { open: boolean; size?: number }) {
   return (
@@ -173,7 +176,7 @@ function TopicBlock({ t, open, onToggle }: { t: TopicRow; open: boolean; onToggl
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   term: { fontFamily: fonts.bold, color: colors.ink },
   head: {
     flexDirection: 'row',
@@ -218,4 +221,4 @@ const s = StyleSheet.create({
     borderRadius: 99,
     overflow: 'hidden',
   },
-});
+}));

@@ -2,7 +2,7 @@
 // estudo extra e o roteiro do dia. A rota fica em src/app/(tabs)/index.tsx.
 import { useFocusEffect } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
@@ -13,7 +13,8 @@ import { presetParams, type PresetParams } from '@/features/registrar/logic';
 import { messageOf, useAsync, useGoals } from '@/features/registrar/use-store';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Card, Chips, Screen, Segmented, Select, T } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { SchemeButton } from '@/ui/scheme-button';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 import {
   cycleOf,
   dayName,
@@ -126,8 +127,9 @@ export function HojeView({
   return (
     <Screen>
       <View style={s.top}>
-        <T style={s.topDate}>{longDate(today)}</T>
+        <T style={[s.topDate, { flex: 1 }]}>{longDate(today)}</T>
         <T style={s.topCount}>{examCountdown(today, contest.datas.prova)}</T>
+        <SchemeButton />
       </View>
 
       <View style={{ gap: 4 }}>
@@ -536,7 +538,7 @@ function PlanList({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   topDate: { fontSize: 13, color: colors.muted },
   topCount: { fontSize: 13, fontFamily: fonts.semibold, color: colors.ink },
@@ -579,7 +581,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  timer: { backgroundColor: colors.ink, borderRadius: 16, padding: 16, gap: 12 },
+  timer: { backgroundColor: colors.panel, borderRadius: 16, padding: 16, gap: 12 },
   timerHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -622,7 +624,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  timerMainText: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink },
+  timerMainText: { fontFamily: fonts.bold, fontSize: 14, color: '#17211E' },
   timerFoot: { gap: 4 },
   timerHelp: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: '#C9D1CD' },
   discard: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
@@ -668,4 +670,4 @@ const s = StyleSheet.create({
   itemName: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
   janela: { width: 56, fontFamily: fonts.bold, fontSize: 12, color: colors.muted },
   minutes: { fontFamily: fonts.numbers, fontSize: 14, color: colors.ink },
-});
+}));

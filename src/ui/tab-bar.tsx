@@ -1,7 +1,7 @@
 // Barra de abas da v2 (esboço): 5 abas com ícones de traço e, em cima, a faixa do cronômetro
 // quando há um ativo. Na aba Hoje a faixa some, porque o cartão do cronômetro já está lá.
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock, elapsedMs } from '@/domain/v2/timer';
@@ -10,7 +10,7 @@ import { useStore } from '@/features/registrar/use-store';
 
 import { Icon } from './icons';
 import { visibleTabs } from './tabs';
-import { colors, fonts } from './theme';
+import { colors, fonts, themedStyles } from './theme';
 
 export function AppTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -97,7 +97,7 @@ function TimerStrip({ routeKey, onOpen }: { routeKey: string; onOpen: () => void
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   bar: {
     backgroundColor: colors.surface,
     borderTopWidth: 1,
@@ -112,7 +112,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.panel,
     paddingVertical: 8,
     paddingHorizontal: 14,
   },
@@ -134,4 +134,4 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

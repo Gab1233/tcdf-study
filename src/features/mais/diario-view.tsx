@@ -1,6 +1,6 @@
 // Mais › Diário: um texto livre por dia (onde parei, dificuldades, ajustes).
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
@@ -8,7 +8,7 @@ import { addDays, dayTitle, todayISO } from '@/domain/v2/dates';
 import { useAsync } from '@/features/registrar/use-store';
 import { DateField } from '@/ui/date-field';
 import { Button, Callout, Card, CardHeader, Input, Screen, T } from '@/ui/kit';
-import { colors } from '@/ui/theme';
+import { colors, themedStyles } from '@/ui/theme';
 
 import { BackLink } from './back-link';
 import { journalList } from './logic';
@@ -128,11 +128,11 @@ export function DiarioView({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   entry: {
     gap: 2,
     paddingVertical: 10,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
   },
-});
+}));

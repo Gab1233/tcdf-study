@@ -1,6 +1,6 @@
 // Aba Mais: concurso ativo e as seções Plano A/B, Metas e faixas, Diário, Exportar e Conta.
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import { PLAN_GOALS, sameGoals } from '@/contests/goals';
@@ -9,7 +9,7 @@ import { useGoals } from '@/features/registrar/use-store';
 import { useAuth } from '@/providers/auth-provider';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Card, CardHeader, Screen, T } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 
 import { BackLink } from './back-link';
 import { DiarioView } from './diario-view';
@@ -238,7 +238,7 @@ function ContaView({ onBack }: { onBack: () => void }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   dates: { flexDirection: 'row', gap: 6 },
   date: {
     flex: 1,
@@ -296,4 +296,4 @@ const s = StyleSheet.create({
   range: { width: 64, fontFamily: fonts.numbers, fontSize: 13, color: colors.primary },
   th: { width: 84, fontFamily: fonts.bold, fontSize: 11, color: colors.muted, textAlign: 'right' },
   td: { width: 84, fontFamily: fonts.numbers, fontSize: 14, color: colors.ink, textAlign: 'right' },
-});
+}));

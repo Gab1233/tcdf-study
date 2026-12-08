@@ -1,11 +1,11 @@
 // Aba Edital: blocos → matérias → tópicos; toque no tópico para ver os subtópicos. Só leitura.
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest, type Variant } from '@/contests';
 import { Icon } from '@/ui/icons';
 import { Card, Screen, T } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 
 import { editalSubtitle, editalTree, type EditalMateria, type EditalTopicRow } from './logic';
 
@@ -152,7 +152,7 @@ function TopicRow({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   muted: { color: colors.muted },
   blocoHead: {
     flexDirection: 'row',
@@ -196,4 +196,4 @@ const s = StyleSheet.create({
   items: { gap: 10, paddingLeft: 50, paddingRight: 16, paddingBottom: 14 },
   item: { flexDirection: 'row', gap: 8 },
   itemNum: { fontFamily: fonts.numbers, fontSize: 13, color: colors.primary, minWidth: 26 },
-});
+}));

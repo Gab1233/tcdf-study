@@ -1,6 +1,6 @@
 // Registrar › Estudo (esboço Registrar.dc.html).
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
@@ -33,7 +33,7 @@ import {
   T,
   Tick,
 } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 import { parseTimer, TIMER_KEY } from '@/domain/v2/timer';
 import { refreshTimer } from '@/features/hoje/timer-store';
 import {
@@ -559,7 +559,7 @@ function StudyBody({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   sub: {
     gap: 8,
     padding: 10,
@@ -609,4 +609,4 @@ const s = StyleSheet.create({
   },
   totals: { gap: 6, backgroundColor: colors.bg, borderRadius: 12, padding: 10 },
   totalsTitle: { fontFamily: fonts.bold, fontSize: 11, color: colors.muted },
-});
+}));

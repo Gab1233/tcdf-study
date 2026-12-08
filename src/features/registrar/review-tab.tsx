@@ -1,6 +1,6 @@
 // Registrar › Revisão (esboço RegistrarRevisoes.dc.html).
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
@@ -21,7 +21,7 @@ import {
   T,
   toneOf,
 } from '@/ui/kit';
-import { colors, fonts, ratingColors } from '@/ui/theme';
+import { colors, fonts, ratingColors, themedStyles, themed } from '@/ui/theme';
 import {
   frenteShort,
   lotText,
@@ -48,12 +48,12 @@ const RATINGS = (['FRACO', 'PARCIAL', 'BOM', 'FORTE'] as const).map((id) => ({
   id,
   label: RATING_LABEL[id],
 }));
-const VERDICT_TONE: Record<ReviewRating, { bg: string; fg: string }> = {
+const VERDICT_TONE: Record<ReviewRating, { bg: string; fg: string }> = themed(() => ({
   FORTE: { bg: colors.blueSoft, fg: colors.blueInk },
   BOM: { bg: colors.blueWash, fg: colors.ink },
   PARCIAL: { bg: colors.orangeWash, fg: colors.orangeInk },
   FRACO: { bg: colors.orangeSoft, fg: colors.orangeInk },
-};
+}));
 
 export function ReviewTab({
   store,
@@ -372,7 +372,7 @@ function ReviewForm({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   summary: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -436,4 +436,4 @@ const s = StyleSheet.create({
   verdictText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17 },
   howto: { gap: 4, paddingHorizontal: 2 },
   b: { fontFamily: fonts.bold, color: colors.ink },
-});
+}));

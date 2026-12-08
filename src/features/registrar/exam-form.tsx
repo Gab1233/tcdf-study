@@ -1,6 +1,6 @@
 // Registrar › Simulado (esboço RegistrarSimulado.dc.html).
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
@@ -10,7 +10,7 @@ import { blockProblem, ERROR_CAUSES, examTotals } from '@/domain/v2/exams';
 import { signed } from '@/domain/v2/questions';
 import { DateField } from '@/ui/date-field';
 import { Button, Callout, Card, CardHeader, DeleteButton, Field, Input, Row, T } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 import type { Message } from './study-form';
 import { messageOf, useAsync } from './use-store';
 
@@ -307,7 +307,7 @@ function ExamBody({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   tableHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   th: { fontFamily: fonts.bold, fontSize: 11, color: colors.muted, textAlign: 'center' },
   cellW: { width: 46 },
@@ -353,4 +353,4 @@ const s = StyleSheet.create({
     color: colors.ink,
   },
   causeCheck: { fontFamily: fonts.bold, fontSize: 13 },
-});
+}));

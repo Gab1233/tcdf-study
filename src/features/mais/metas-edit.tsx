@@ -1,13 +1,13 @@
 // Mais › Metas e faixas › Editar metas: questões por fase e meta do dia (inéditas).
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import { GOALS_KEY, PLAN_GOALS, sameGoals, setGoals, type Goals } from '@/contests/goals';
 import type { Store } from '@/data/v2/store';
 import { messageOf } from '@/features/registrar/use-store';
 import { Button, Callout, Card, Input, Screen, T } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 
 import { BackLink } from './back-link';
 import { GOAL_FIELDS, goalsDraft, parseGoalsDraft } from './logic';
@@ -118,9 +118,9 @@ export function GoalsEditor({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   field: { flexGrow: 1, flexBasis: 90, gap: 4 },
   fieldLabel: { fontFamily: fonts.medium, fontSize: 11, color: colors.muted },
   input: { paddingVertical: 8, paddingHorizontal: 10, fontSize: 15, textAlign: 'center' },
-});
+}));

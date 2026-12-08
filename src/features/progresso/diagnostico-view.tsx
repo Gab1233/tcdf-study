@@ -1,13 +1,13 @@
 // Progresso › Diagnóstico: texto do período, pronto para colar na conversa com a IA.
 import * as Clipboard from 'expo-clipboard';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { JournalEntry } from '@/data/v2/types';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Card, Input, Screen, T } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 
 import {
   diagnosticHeader,
@@ -106,7 +106,7 @@ export function DiagnosticoView({
                 onPress={() => flip(x.id)}
                 style={[s.toggle, on && s.toggleOn]}
               >
-                {on ? <Icon name="check" size={14} color="#FFFFFF" width={2.4} /> : null}
+                {on ? <Icon name="check" size={14} color={colors.onPrimary} width={2.4} /> : null}
                 <Text style={[s.toggleText, on && s.toggleTextOn]}>{x.label}</Text>
               </Pressable>
             );
@@ -181,7 +181,7 @@ export function DiagnosticoView({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   backText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -198,8 +198,8 @@ const s = StyleSheet.create({
   },
   toggleOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   toggleText: { fontFamily: fonts.medium, fontSize: 13, color: colors.ink },
-  toggleTextOn: { color: '#FFFFFF' },
+  toggleTextOn: { color: colors.onPrimary },
   title: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
   secTitle: { fontFamily: fonts.bold, fontSize: 13, color: colors.ink },
   line: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.muted },
-});
+}));

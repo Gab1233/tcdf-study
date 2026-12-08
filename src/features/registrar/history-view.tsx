@@ -1,14 +1,14 @@
 // Registrar › Histórico (esboço RegistrarHistorico.dc.html). A rota fica em src/app/historico.tsx.
 import { useFocusEffect } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
 import { addDays, todayISO } from '@/domain/v2/dates';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Chips, Screen, T } from '@/ui/kit';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles, themed } from '@/ui/theme';
 import {
   buildHistory,
   groupByDay,
@@ -29,13 +29,13 @@ const FILTERS = [
   { id: 'discursiva', label: 'Discursiva' },
 ] as const;
 
-const KIND_STYLE: Record<HistoryKind, { edge: string; bg: string; fg: string }> = {
+const KIND_STYLE: Record<HistoryKind, { edge: string; bg: string; fg: string }> = themed(() => ({
   estudo: { edge: colors.primary, bg: colors.primarySoft, fg: colors.primary },
   extra: { edge: colors.orangeEdge, bg: colors.orangeSoft, fg: colors.orangeInk },
   revisao: { edge: colors.muted, bg: colors.divider, fg: colors.ink },
   simulado: { edge: colors.blue, bg: colors.blueSoft, fg: colors.blueInk },
   discursiva: { edge: colors.blueInk, bg: colors.blueWash, fg: colors.blueInk },
-};
+}));
 
 export function HistoryView({
   store,
@@ -178,7 +178,7 @@ export function HistoryView({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   back: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -233,4 +233,4 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   rev: { fontFamily: fonts.bold, fontSize: 12, color: colors.primary },
-});
+}));

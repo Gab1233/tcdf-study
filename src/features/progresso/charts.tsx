@@ -6,7 +6,7 @@ import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-
 
 import type { Contest } from '@/contests';
 import { dayMonth, daysBetween } from '@/domain/v2/dates';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles, themed } from '@/ui/theme';
 
 import type { TrajectoryPoint } from './logic';
 
@@ -163,20 +163,20 @@ export function Donut({
   );
 }
 
-const TRAJ = {
+const TRAJ = themed(() => ({
   mine: colors.ink,
   exam: colors.blue,
   excelencia: colors.primary,
   marco: colors.orange,
   meta: colors.faint,
-};
+}));
 
 /** Cores das linhas de referência nas barras: as mesmas da trajetória. */
-export const MARK_COLORS = {
+export const MARK_COLORS = themed(() => ({
   competitivo: TRAJ.marco,
   excelencia: TRAJ.excelencia,
   alvo: colors.ink,
-} as const;
+}));
 
 /** Trajetória aspiracional: o plano inteiro, de 0 a 120 pontos líquidos. */
 export function Trajectory({
@@ -441,7 +441,7 @@ export function StackBar({ parts }: { parts: { key: string; n: number; color: st
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   track: { backgroundColor: colors.track, borderRadius: 99, overflow: 'hidden' },
   // Linha de 2px com 1px de folga clara de cada lado, para aparecer também sobre o preenchimento.
   mark: {
@@ -490,4 +490,4 @@ const s = StyleSheet.create({
     gap: 2,
     backgroundColor: colors.surface,
   },
-});
+}));

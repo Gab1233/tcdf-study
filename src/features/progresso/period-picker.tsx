@@ -1,12 +1,12 @@
 // Seletor de período do Progresso e do Diagnóstico (o mesmo estado para os dois).
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import { addDays, dayTitle } from '@/domain/v2/dates';
 import { DateField } from '@/ui/date-field';
 import { Icon } from '@/ui/icons';
 import { Chips, T } from '@/ui/kit';
-import { colors } from '@/ui/theme';
+import { colors, themedStyles } from '@/ui/theme';
 
 import type { PeriodId, Range } from './logic';
 
@@ -117,7 +117,7 @@ export function Arrow({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   dates: { flexDirection: 'row', gap: 10 },
   week: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   arrow: {
@@ -131,4 +131,4 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-});
+}));

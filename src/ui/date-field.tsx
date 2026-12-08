@@ -1,11 +1,11 @@
 // Campo de dia: atalhos (Hoje, Ontem…) ou data digitada em dd/mm/aaaa.
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { dayMonth, parseBrDate } from '@/domain/v2/dates';
 import { Icon } from './icons';
 import { Button, Chips, Input, Sheet, T } from './kit';
-import { colors, fonts } from './theme';
+import { colors, fonts, themedStyles } from './theme';
 
 export function DateField({
   label,
@@ -83,7 +83,7 @@ export function DateField({
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   field: {
     minHeight: 44,
     flexDirection: 'row',
@@ -98,4 +98,4 @@ const s = StyleSheet.create({
   value: { fontFamily: fonts.semibold, fontSize: 16, color: colors.ink },
   body: { gap: 10, padding: 8 },
   error: { fontFamily: fonts.semibold, fontSize: 13, color: colors.danger },
-});
+}));

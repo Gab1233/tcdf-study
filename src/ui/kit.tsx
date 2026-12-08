@@ -16,7 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from './icons';
-import { colors, fonts } from './theme';
+import { colors, fonts, themedStyles, themed } from './theme';
 
 // Texto ------------------------------------------------------------------------------------------
 
@@ -186,7 +186,7 @@ export function Chips<K extends string>({
 export function Tick({ on }: { on: boolean }) {
   return (
     <View style={[s.tick, on && s.tickOn]}>
-      {on ? <Icon name="check" size={14} color="#FFFFFF" width={3} /> : null}
+      {on ? <Icon name="check" size={14} color={colors.onPrimary} width={3} /> : null}
     </View>
   );
 }
@@ -427,7 +427,7 @@ export function Button({
 }) {
   const fg =
     kind === 'primary'
-      ? '#FFFFFF'
+      ? colors.onPrimary
       : kind === 'danger'
         ? colors.danger
         : kind === 'pill'
@@ -468,13 +468,13 @@ export function DeleteButton({ title, onConfirm }: { title: string; onConfirm: (
 
 type Tone = 'primary' | 'orange' | 'blue' | 'neutral' | 'danger';
 
-const tones: Record<Tone, { bg: string; fg: string }> = {
+const tones: Record<Tone, { bg: string; fg: string }> = themed(() => ({
   primary: { bg: colors.primarySoft, fg: colors.primaryDark },
   orange: { bg: colors.orangeSoft, fg: colors.orangeInk },
   blue: { bg: colors.blueSoft, fg: colors.blueInk },
   neutral: { bg: colors.bg, fg: colors.ink },
-  danger: { bg: '#FDECEA', fg: colors.danger },
-};
+  danger: { bg: colors.dangerSoft, fg: colors.danger },
+}));
 
 export function Callout({
   tone = 'primary',
@@ -505,7 +505,7 @@ export const toneOf = (tone: Tone) => tones[tone];
 
 const lift = { boxShadow: '0 1px 2px rgba(23,33,30,0.12)' } as const;
 
-const text = StyleSheet.create({
+const text = themedStyles(() => ({
   h1: {
     fontFamily: fonts.display,
     fontSize: 34,
@@ -519,9 +519,9 @@ const text = StyleSheet.create({
   strong: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, color: colors.ink },
   small: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.muted },
   number: { fontFamily: fonts.numbers, fontSize: 20, color: colors.ink },
-});
+}));
 
-const buttonKinds = StyleSheet.create({
+const buttonKinds = themedStyles(() => ({
   primary: { minHeight: 52, borderRadius: 12, backgroundColor: colors.primary },
   dashed: {
     minHeight: 44,
@@ -544,20 +544,20 @@ const buttonKinds = StyleSheet.create({
     minHeight: 44,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#F2C4BF',
+    borderColor: colors.dangerBorder,
     backgroundColor: colors.surface,
   },
-});
+}));
 
-const buttonTexts = StyleSheet.create({
-  primary: { color: '#FFFFFF', fontSize: 16 },
+const buttonTexts = themedStyles(() => ({
+  primary: { color: colors.onPrimary, fontSize: 16 },
   dashed: { color: colors.primary, fontSize: 14 },
   pill: { color: colors.primary, fontSize: 14, fontFamily: fonts.semibold },
   quiet: { color: colors.primary, fontSize: 14 },
   danger: { color: colors.danger, fontSize: 14 },
-});
+}));
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   safe: { flex: 1, backgroundColor: colors.bg },
   scroll: { flexGrow: 1 },
   content: {
@@ -621,7 +621,7 @@ const s = StyleSheet.create({
   },
   chipOn: { borderColor: colors.ink, backgroundColor: colors.ink },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
-  chipTextOn: { color: '#FFFFFF' },
+  chipTextOn: { color: colors.onInk },
   tick: {
     width: 22,
     height: 22,
@@ -796,4 +796,4 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
   },
   calloutText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
-});
+}));

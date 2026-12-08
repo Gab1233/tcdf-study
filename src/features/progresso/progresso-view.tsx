@@ -3,7 +3,7 @@
 // topo, o Diagnóstico. As regras ficam em ./logic, ./materias e ./diagnostico.
 import { useFocusEffect } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
@@ -13,7 +13,7 @@ import { RATING_LABEL, type ReviewRating } from '@/domain/v2/reviews';
 import { useAsync } from '@/features/registrar/use-store';
 import { Icon } from '@/ui/icons';
 import { Callout, Card, CardHeader, Screen, Segmented, T } from '@/ui/kit';
-import { colors, fonts, ratingColors } from '@/ui/theme';
+import { colors, currentScheme, fonts, ratingColors, themed, themedStyles } from '@/ui/theme';
 
 import {
   blocoColor,
@@ -57,7 +57,11 @@ import { DiagnosticoView } from './diagnostico-view';
 import { PorMateria } from './materias-view';
 import { Arrow, PeriodPicker } from './period-picker';
 
-const COVERAGE_COLORS = ['#E2E5E0', '#B9D6CD', '#4F9A88', '#0F6B5C'];
+const COVERAGE_COLORS = themed(() =>
+  currentScheme() === 'dark'
+    ? ['#2A3330', '#2F5A50', '#3F8B79', '#5CC0A6']
+    : ['#E2E5E0', '#B9D6CD', '#4F9A88', '#0F6B5C'],
+);
 const RATINGS: ReviewRating[] = ['FRACO', 'PARCIAL', 'BOM', 'FORTE'];
 
 export function ProgressoView({ store, error }: { store: Store | null; error: string | null }) {
@@ -198,7 +202,7 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
                   key={p.id}
                   style={[s.phase, { flex: p.days }, p.current && { backgroundColor: colors.ink }]}
                 >
-                  <Text style={[s.phaseText, { color: p.current ? '#FFFFFF' : colors.muted }]}>
+                  <Text style={[s.phaseText, { color: p.current ? colors.onInk : colors.muted }]}>
                     {p.id}
                   </Text>
                 </View>
@@ -715,7 +719,7 @@ function PriorityCard({ data, range }: { data: ProgressData; range: Range }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   muted: { color: colors.muted },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   round: {
@@ -791,4 +795,4 @@ const s = StyleSheet.create({
   },
   ipeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   ipe: { width: 34, fontFamily: fonts.numbers, fontSize: 14, color: colors.primary },
-});
+}));

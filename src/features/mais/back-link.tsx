@@ -1,8 +1,8 @@
 // Link "‹ Mais" (ou outro rótulo) no topo das seções da aba Mais.
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
 import { Icon } from '@/ui/icons';
-import { colors, fonts } from '@/ui/theme';
+import { colors, fonts, themedStyles } from '@/ui/theme';
 
 export function BackLink({ onBack, label = 'Mais' }: { onBack: () => void; label?: string }) {
   return (
@@ -13,7 +13,7 @@ export function BackLink({ onBack, label = 'Mais' }: { onBack: () => void; label
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles(() => ({
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   backText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
-});
+}));
