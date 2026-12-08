@@ -8,7 +8,7 @@ export function AuthLoadingScreen() {
     <SafeAreaView style={styles.safeArea}>
       <View accessibilityLiveRegion="polite" style={styles.content}>
         <ActivityIndicator color={palette.primary} size="large" />
-        <Text style={styles.title}>TCE-GO STUDY</Text>
+        <Text style={styles.title}>CONFEF STUDY</Text>
         <Text style={styles.message}>Restaurando sua sessão…</Text>
       </View>
     </SafeAreaView>

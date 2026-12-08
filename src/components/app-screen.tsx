@@ -28,7 +28,7 @@ export function AppScreen({ title, subtitle, action, statusMessage = demoNotice,
         <View style={styles.content}>
           <View style={styles.header}>
             <View style={styles.heading}>
-              <Text style={styles.brand}>TCE-GO STUDY</Text>
+              <Text style={styles.brand}>CONFEF STUDY</Text>
               <Text accessibilityRole="header" style={styles.title}>
                 {title}
               </Text>
