@@ -21,6 +21,7 @@
 !/src/app/(tabs)/edital.tsx
 !/src/app/(tabs)/progresso.tsx
 !/src/app/(tabs)/mais.tsx
+!/src/app/(tabs)/_layout.tsx
 !/src/contests/
 /src/contests/*
 !/src/contests/index.ts

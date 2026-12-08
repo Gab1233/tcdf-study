@@ -1,6 +1,7 @@
-// Cronômetro da aba Hoje: lido e gravado em user_settings ("cronometro"), um por vez.
+// Cronômetro: um por vez, gravado em user_settings ("cronometro"). Hoje e a faixa acima das abas
+// usam o mesmo estado (timer-store), então pausar num lugar aparece no outro na hora.
 import { useFocusEffect } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { Store } from '@/data/v2/store';
 import {
@@ -8,26 +9,19 @@ import {
   pauseTimer,
   resumeTimer,
   startTimer,
-  TIMER_KEY,
   type TimerState,
   type TimerTarget,
 } from '@/domain/v2/timer';
-import { messageOf, useAsync } from '@/features/registrar/use-store';
+import { useAuth } from '@/providers/auth-provider';
 
-export function useTimer(store: Store | null) {
-  const loaded = useAsync(store ? TIMER_KEY : null, () =>
-    store ? store.getSetting<unknown>(TIMER_KEY) : Promise.resolve(null),
-  );
-  const { reload } = loaded;
-  // Outro aparelho pode ter mexido: relê ao voltar para a aba.
-  useFocusEffect(reload);
+import { refreshTimer, saveTimer, sharedTimer, subscribeTimer } from './timer-store';
 
-  // O que acabou de ser gravado aparece na hora; quando o banco responde, vale o do banco.
-  const [override, setOverride] = useState<{ base: unknown; value: TimerState | null } | null>(
-    null,
-  );
-  const timer =
-    override && override.base === loaded.data ? override.value : parseTimer(loaded.data);
+function useTimerState(store: Store | null) {
+  const { user } = useAuth();
+  const owner = user?.id ?? null;
+  const snap = useSyncExternalStore(subscribeTimer, sharedTimer, sharedTimer);
+  const mine = snap.owner === owner;
+  const timer = mine ? parseTimer(snap.data) : null;
 
   const [now, setNow] = useState(() => Date.now());
   const running = Boolean(timer?.runningSince);
@@ -37,26 +31,21 @@ export function useTimer(store: Store | null) {
     return () => clearInterval(id);
   }, [running]);
 
-  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    if (store) void refreshTimer(store, owner);
+  }, [store, owner]);
 
   async function save(next: TimerState | null) {
     if (!store) return;
-    setOverride({ base: loaded.data, value: next });
     setNow(Date.now());
-    setError(null);
-    try {
-      await store.setSetting(TIMER_KEY, next);
-    } catch (e) {
-      setError(messageOf(e));
-    } finally {
-      reload();
-    }
+    await saveTimer(store, owner, next);
   }
 
   return {
     timer,
-    loading: loaded.loading,
-    error: error ?? loaded.error,
+    loading: Boolean(store) && !(mine && snap.loaded),
+    error: mine ? snap.error : null,
+    refresh,
     /** Relógio para a tela (atualiza a cada segundo enquanto corre). */
     now: new Date(Math.max(now, timer?.runningSince ? Date.parse(timer.runningSince) : 0)),
     start: (target: TimerTarget) => save(startTimer(target, new Date())),
@@ -71,4 +60,21 @@ export function useTimer(store: Store | null) {
       return paused;
     },
   };
+}
+
+/** Na aba Hoje: relê ao voltar para a aba. */
+export function useTimer(store: Store | null) {
+  const t = useTimerState(store);
+  useFocusEffect(t.refresh);
+  return t;
+}
+
+/** Na faixa acima das abas: relê a cada troca de aba (`routeKey`). */
+export function useTimerBar(store: Store | null, routeKey: string) {
+  const t = useTimerState(store);
+  const { refresh } = t;
+  useEffect(() => {
+    refresh();
+  }, [refresh, routeKey]);
+  return t;
 }

@@ -35,6 +35,7 @@ import {
 } from '@/ui/kit';
 import { colors, fonts } from '@/ui/theme';
 import { parseTimer, TIMER_KEY } from '@/domain/v2/timer';
+import { refreshTimer } from '@/features/hoje/timer-store';
 import {
   ACTIVITY_LABEL,
   joinPt,
@@ -251,6 +252,8 @@ function StudyBody({
         try {
           const current = parseTimer(await store.getSetting<unknown>(TIMER_KEY));
           if (current?.id === preset.timerId) await store.setSetting(TIMER_KEY, null);
+          // A faixa acima das abas some na hora.
+          void refreshTimer(store);
         } catch {
           // O estudo já foi salvo; o cronômetro pode ser descartado em Hoje.
         }

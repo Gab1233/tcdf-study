@@ -291,5 +291,10 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - Trajetória aspiracional: o valor de cada marco aparece junto do ponto, em cada data, e todas
      as datas aparecem embaixo (a que ficaria colada desce uma linha).
      O Simulado também põe a meta 115 e a superação no lugar do mínimo.
-   - Próxima: a barra de abas nova, com o cronômetro visível em todas as abas.
+   - Barra de abas nova (08/12/2026, aguardando sua aprovação): Hoje, Registrar, Edital,
+     Progresso e Mais com os ícones do esboço; sem login, Edital e Conta. As telas antigas
+     (Plano, Dashboard, Diagnóstico) saíram da barra. Com um cronômetro ativo, uma faixa escura
+     em cima das abas mostra a matéria e o tempo, com pausar/continuar; tocar nela abre Hoje.
+     Na aba Hoje a faixa some, porque o cartão do cronômetro já está lá. Hoje e a faixa usam o
+     mesmo estado, então pausar num lugar aparece no outro na hora.
 8. Publicar Web e gerar APK.

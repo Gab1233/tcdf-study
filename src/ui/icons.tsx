@@ -8,10 +8,15 @@ export type IconName =
   | 'chevron-left'
   | 'clock'
   | 'doc'
+  | 'dots'
+  | 'list'
   | 'pause'
   | 'play'
   | 'plus'
+  | 'plus-circle'
   | 'refresh'
+  | 'bars'
+  | 'user'
   | 'x';
 
 export function Icon({
@@ -73,6 +78,32 @@ export function Icon({
         </>
       )}
       {name === 'x' && <Path d="M6 6l12 12M18 6L6 18" />}
+      {name === 'plus-circle' && (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M12 8v8M8 12h8" />
+        </>
+      )}
+      {name === 'list' && (
+        <>
+          <Rect x={5} y={3} width={14} height={18} rx={2} />
+          <Path d="M9 8h6M9 12h6M9 16h4" />
+        </>
+      )}
+      {name === 'bars' && <Path d="M5 20V11M12 20V5M19 20v-6" />}
+      {name === 'dots' && (
+        <>
+          <Circle cx={5} cy={12} r={1.5} />
+          <Circle cx={12} cy={12} r={1.5} />
+          <Circle cx={19} cy={12} r={1.5} />
+        </>
+      )}
+      {name === 'user' && (
+        <>
+          <Circle cx={12} cy={8} r={4} />
+          <Path d="M4 21a8 8 0 0 1 16 0" />
+        </>
+      )}
     </Svg>
   );
 }
