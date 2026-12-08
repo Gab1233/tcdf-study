@@ -36,7 +36,7 @@ verificador. Zero alteração de código ou de banco.
 | Aba | Mostra |
 | --- | --- |
 | **Hoje** | Folga ou Plantão, ciclo e dia, horas feitas × previstas, cronômetro, frentes do dia (cada uma com ▶) e **estudo extra**: conhecimento → matéria → tópico, para cronometrar fora do roteiro |
-| **Registrar** | Quatro registros manuais: **Estudo** (conhecimento, matéria, tópico/subtópico, minutos, atividade Teoria/Questões/Revisão livre/Misto, questões inéditas/repetidas/IA com certas, erradas e brancos, situação do subtópico), **Revisão** (fila D0→D30 com reteste e veredito), **Simulado** (título livre escrito por você, 120 itens por bloco, causa dos erros) e **Discursiva** (CAC, OT, DLP) |
+| **Registrar** | Quatro registros manuais: **Estudo** (conhecimento, matéria, tópico, os subtópicos que você cobriu com a situação de cada um, minutos, atividade Teoria/Questões/Revisão livre/Misto, questões inéditas/repetidas/IA com certas, erradas e brancos em lotes por subtópico, e "O que você fez" em texto livre), **Revisão** (fila D0→D30 com reteste e veredito), **Simulado** (título livre escrito por você, 120 itens por bloco, causa dos erros) e **Discursiva** (CAC, OT, DLP). O botão **Histórico** lista tudo o que foi registrado, dia a dia |
 | **Edital** | Blocos → matérias → tópicos; toque no tópico para ver os subtópicos. Só leitura |
 | **Progresso** | **Visão geral** (o antigo dashboard: tempo, questões, revisões, simulados, discursivas, trajetória aspiracional, nota líquida por bloco, ritmo, orçamento de horas, cobertura, IPE × tempo), **Por matéria** (frente → tópico → subtópico com situação, acerto e n) e **Diagnóstico** (texto para colar na conversa com a IA, aberto por um botão redondo no topo) |
 | **Mais** | Concurso e datas, Plano A/B, metas e faixas, diário, exportar, conta |
@@ -48,8 +48,15 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
 - O cronômetro fica em **Hoje** (um por vez): ▶ numa frente do dia, num item do plantão ou no
   estudo extra. "Finalizar e registrar" abre Registrar › Estudo com os minutos preenchidos.
   Sem cronômetro, basta digitar os minutos.
-- O **primeiro** registro de um subtópico cria a revisão D1. Registros seguintes do mesmo
-  subtópico não criam revisão nova.
+- Um registro de estudo pode cobrir **vários subtópicos** do mesmo tópico (ex.: 3h de RLM
+  em 1.2, 1.3 e 1.4). Cada subtópico marcado mostra se já está na fila de revisão e recebe a
+  sua situação.
+- As questões entram em **lotes**, cada um ligado a um subtópico (ou "Vários"), para o acerto
+  por subtópico sair certo.
+- **O que você fez**: texto livre opcional (o que estudou, onde travou). Aparece no
+  Histórico e nas anotações do Diagnóstico.
+- A revisão é **por subtópico**, não por frente. O **primeiro** registro de um subtópico cria
+  a revisão D1 (dia seguinte). Registros seguintes do mesmo subtópico não criam revisão nova.
 - **Revisão livre** (em Estudo) soma tempo e questões, mas não cria nem muda revisões. As
   revisões marcadas (D1, D3, D7, D14, D30) se registram em Registrar › Revisão.
 - Estudo extra conta no Progresso e no Diagnóstico como "extra", fora do plano do dia.
@@ -88,8 +95,8 @@ Um único arquivo de migração, oito tabelas, todas com `user_id` e RLS
 | Tabela | Campos principais |
 | --- | --- |
 | `day_log` | data, tipo (`FOLGA`/`PLANTAO`), variante (`A`/`B`) |
-| `study_sessions` | data, frente, subtópico (opcional), minutos, atividade (teoria/questões/revisão/misto), nota |
-| `question_logs` | data, frente, item (opcional), origem (`INEDITA`/`REPETIDA`/`IA`), acertos, erros, brancos, caderno/banca |
+| `study_sessions` | data, frente, tópico, subtópicos cobertos (lista), minutos, atividade (teoria/questões/revisão/misto), extra (sim/não), o que você fez (texto) |
+| `question_logs` | registro de estudo, data, frente, subtópico (um por lote, opcional), origem (`INEDITA`/`REPETIDA`/`IA`), acertos, erros, brancos, caderno/banca |
 | `reviews` | frente, subtópico, intervalo (D0…D30), data prevista, data feita, como revisou, certas/erradas/brancos, explicou a regra, resultado |
 | `mock_exams` | data, título (livre: prova existente ou gerada por IA), minutos, resultados por bloco (C/E/B), líquido, erros por causa |
 | `essays` | data, tema, minutos, linhas, CAC, OT, DLP, nota, quem corrigiu, texto |
