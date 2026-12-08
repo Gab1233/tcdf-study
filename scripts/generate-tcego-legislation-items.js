@@ -131,7 +131,7 @@ end $$;
 commit;
 `;
 for (const [file, contents] of [['src/data/tcego-study-catalog.ts',generated],['supabase/migrations/20260922001300_tcego_legislation_items.sql',sql]]) {
-  if (process.argv.includes('--check')) assert.equal(fs.readFileSync(path.join(root,file),'utf8'),contents,`Regenerate ${file}`);
+  if (process.argv.includes('--check')) assert.equal(fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n'),contents,`Regenerate ${file}`);
   else fs.writeFileSync(path.join(root,file),contents);
 }
 console.log('01300: 10 independent institutional subtopics; 8 parent topics and all 251 previous identities unchanged. 261 total / 255 active.');

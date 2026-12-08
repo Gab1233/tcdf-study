@@ -1,0 +1,11 @@
+# Só o código novo da v2 passa pelo Prettier. O código do app TCE-GO sai nas etapas 6 e 7
+# do PLANO; formatá-lo agora só criaria um diff enorme. Ao criar código novo, libere-o aqui.
+/*
+!/eslint.config.js
+!/vitest.config.mjs
+!/tests/
+!/scripts/
+/scripts/*
+!/scripts/check-contest.mjs
+!/scripts/check-export.mjs
+!/scripts/edital-to-json.mjs

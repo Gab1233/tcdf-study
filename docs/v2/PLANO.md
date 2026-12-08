@@ -200,19 +200,20 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    conta do Claude).
    Visual: fundo cinza-claro, tinta quase preta, verde-petróleo para a Folga A e ações,
    laranja-queimado para a Folga B e alertas; Space Grotesk nos números, Inter no texto.
-4. Exportar e arquivar os dados do TCE-GO. O app atual já exporta tudo (formato 1.2.0,
-   planos arquivados incluídos), então não precisa de código novo de exportação.
-   Feito: verificador `npm run export:check -- <arquivo>`, que confere o formato, o concurso
-   e as contagens por tabela sem mostrar o conteúdo, e regra no `.gitignore` para o arquivo
-   nunca entrar no repositório, que é público.
-   Falta:
-   - no app atual: Conta › Gerar exportação JSON › Baixar arquivo JSON (Web) ou Salvar ou
-     compartilhar (Android);
-   - guardar o arquivo fora do repositório (Drive ou pasta pessoal), conferir com o
-     verificador e anotar o SHA-256 que ele mostra.
-   O banco enxuto (etapa 6) não apaga as tabelas antigas sem essa exportação conferida e
-   sem o seu ok.
-5. Limpeza + ferramentas (lint, Prettier, Vitest, `npm run check`).
+4. ✅ Exportar e arquivar os dados do TCE-GO, concluída em 08/12/2026: exportação gerada
+   no app atual e salva no Android. O app já exportava tudo (formato 1.2.0, planos
+   arquivados incluídos). Ficaram o verificador `npm run export:check -- <arquivo>`, que
+   confere formato, concurso e contagens sem mostrar o conteúdo, e a regra no `.gitignore`
+   para o arquivo nunca entrar no repositório, que é público.
+5. ✅ Limpeza + ferramentas, concluída em 08/12/2026:
+   - `npm run check` (TypeScript, ESLint, Prettier, Vitest e os testes antigos) e `AGENTS.md`
+     com a estrutura e as regras;
+   - removidas as sobras do modelo do Expo, `goal-repository.ts` (sem uso) e `expo-device`;
+   - Prettier só no código novo (`.prettierignore`); as telas antigas têm as regras do React
+     Compiler como aviso até serem refeitas (`LEGACY_SCREENS` no `eslint.config.js`);
+   - os testes antigos (`test-*.js`) saem junto com o código que testam nas etapas 6 e 7;
+   - o catálogo TCDF sai na etapa 6, com o seed do banco;
+   - o nome genérico do app fica para a etapa 8, porque muda o pacote Android.
 6. Banco enxuto (migração única) + camada de dados.
 7. Telas novas, uma aba por vez, cada uma aprovada antes da próxima.
 8. Publicar Web e gerar APK.

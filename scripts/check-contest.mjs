@@ -36,17 +36,37 @@ for (const frente of contest.frentes) {
   const bloco = contest.pontuacao.blocos.find((b) => b.id === frente.bloco);
   assert.ok(bloco, `${frente.id}: bloco ${frente.bloco} inexistente`);
   for (const ref of frente.edital) {
-    assert.ok(bloco.materias.includes(ref.split('/')[0]), `${frente.id}: ${ref} não pertence ao bloco ${bloco.id}`);
+    assert.ok(
+      bloco.materias.includes(ref.split('/')[0]),
+      `${frente.id}: ${ref} não pertence ao bloco ${bloco.id}`,
+    );
   }
 }
 
 // 3. Folgas A e B somam a carga do ciclo; plantões também.
 for (const dia of ['A', 'B']) {
-  const total = contest.frentes.reduce((sum, f) => sum + (f.dia === dia ? f.minutosFolga : 0) + (dia === 'B' ? f.minutosPonteB ?? 0 : 0), 0);
-  assert.equal(total, contest.ciclo.minutosFolga, `Folga ${dia} soma ${total} min, esperado ${contest.ciclo.minutosFolga}`);
+  const total = contest.frentes.reduce(
+    (sum, f) =>
+      sum + (f.dia === dia ? f.minutosFolga : 0) + (dia === 'B' ? (f.minutosPonteB ?? 0) : 0),
+    0,
+  );
+  assert.equal(
+    total,
+    contest.ciclo.minutosFolga,
+    `Folga ${dia} soma ${total} min, esperado ${contest.ciclo.minutosFolga}`,
+  );
   const plantao = contest.ciclo.plantoes[dia].reduce((sum, p) => sum + p.minutos, 0);
-  assert.equal(plantao, contest.ciclo.minutosPlantao, `Plantão ${dia} soma ${plantao} min, esperado ${contest.ciclo.minutosPlantao}`);
-  for (const p of contest.ciclo.plantoes[dia]) for (const id of p.frentes) assert.ok(contest.frentes.some((f) => f.id === id), `plantão ${dia}: frente ${id} inexistente`);
+  assert.equal(
+    plantao,
+    contest.ciclo.minutosPlantao,
+    `Plantão ${dia} soma ${plantao} min, esperado ${contest.ciclo.minutosPlantao}`,
+  );
+  for (const p of contest.ciclo.plantoes[dia])
+    for (const id of p.frentes)
+      assert.ok(
+        contest.frentes.some((f) => f.id === id),
+        `plantão ${dia}: frente ${id} inexistente`,
+      );
 }
 
 // 4. Blocos somam a prova objetiva.
@@ -56,14 +76,26 @@ assert.equal(itens, contest.pontuacao.objetiva.itens, 'blocos não somam o total
 // 5. IPE = 0,50P + 0,25V + 0,25D, com P = itens ÷ 18 × 100, V = volume × 20, D = dificuldade × 20.
 const maxItens = Math.max(...contest.frentes.map((f) => f.ipe.itens));
 for (const f of contest.frentes) {
-  const ipe = 0.5 * (f.ipe.itens / maxItens) * 100 + 0.25 * f.ipe.volume * 20 + 0.25 * f.ipe.dificuldade * 20;
-  assert.ok(Math.abs(ipe - f.ipe.valor) < 0.06, `${f.id}: IPE calculado ${ipe.toFixed(1)} ≠ ${f.ipe.valor}`);
+  const ipe =
+    0.5 * (f.ipe.itens / maxItens) * 100 + 0.25 * f.ipe.volume * 20 + 0.25 * f.ipe.dificuldade * 20;
+  assert.ok(
+    Math.abs(ipe - f.ipe.valor) < 0.06,
+    `${f.id}: IPE calculado ${ipe.toFixed(1)} ≠ ${f.ipe.valor}`,
+  );
 }
 
 // 6. Datas em ordem.
 const dates = contest.avaliacoes.map((a) => a.data);
 assert.deepEqual([...dates].sort(), dates, 'avaliações fora de ordem');
-assert.ok(dates.every((d) => d < contest.datas.prova), 'avaliação depois da prova');
+assert.ok(
+  dates.every((d) => d < contest.datas.prova),
+  'avaliação depois da prova',
+);
 
-const totalItens = edital.materias.reduce((s, m) => s + m.topicos.reduce((t, x) => t + x.itens.length, 0), 0);
-console.log(`OK ${contest.id}: ${contest.frentes.length} frentes, ${topicRefs.length} tópicos, ${totalItens} itens do edital, folgas ${contest.ciclo.minutosFolga} min, plantões ${contest.ciclo.minutosPlantao} min.`);
+const totalItens = edital.materias.reduce(
+  (s, m) => s + m.topicos.reduce((t, x) => t + x.itens.length, 0),
+  0,
+);
+console.log(
+  `OK ${contest.id}: ${contest.frentes.length} frentes, ${topicRefs.length} tópicos, ${totalItens} itens do edital, folgas ${contest.ciclo.minutosFolga} min, plantões ${contest.ciclo.minutosPlantao} min.`,
+);
