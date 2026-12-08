@@ -79,6 +79,24 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
   as datas e o que ela pede. No `contest.json` os nomes ainda seguem o manual A/B (Primeira
   passagem, Transferência); acertar para os do guia quando o código for mexido.
 
+### Tempo e questões por período (só números do plano)
+
+- **Tempo por matéria** (pizza): tudo o que foi registrado no período (folgas, plantões e
+  extra). A cor é o bloco; tocar numa fatia ou matéria mostra horas e %. Cada bloco mostra o
+  seu peso no plano (29%, 24%, 47% = 174, 144 e 282 das 600h).
+- **Orçamento de horas**: feito ÷ previsto no período. Previsto = minutos do Plano A/B nas
+  folgas e plantões do período (os slots de erros antigos do plantão ficam fora dos blocos).
+  Em **Tudo**, previsto = o plano inteiro (174h, 144h, 282h; 600h nas disciplinas).
+- **Questões**, metas que existem no plano:
+  - meta inicial do manual A/B: 150–230 inéditas por ciclo de 4 dias (60–90 por folga,
+    15–25 por plantão). O app mostra a **média por ciclo** do período, sem multiplicar a
+    faixa (o manual pede para não multiplicá-la pelos 90 dias);
+  - plano inteiro: 3.500–4.500 questões distintas (simulados incluídos) e 5.000–7.000
+    tentativas com retestes (aparece em **Tudo**).
+- **Faltam no plano** (a definir por você antes de entrar no app): até quando vale a meta
+  inicial, a meta de questões das fases II, III e IV, se "excelência" é o topo das faixas e
+  se há divisão de questões por bloco ou matéria. Até lá, a fase mostra "meta a definir".
+
 ### Projeção e trajetória
 
 - **Nota líquida projetada** = líquido por questão nas inéditas do período × itens que cada
@@ -94,7 +112,8 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
 - **Bruto** = certas ÷ total; **líquido** = certas − erradas (regra Quadrix).
 - Cada número mostra a base: o período e o **n** (quantas questões respondidas). No
   Progresso › Por matéria, o acerto aparece por frente, por tópico e por subtópico.
-- A meta da fase (75 → 85 → 95 → 98%) é uma linha de referência, não o acerto.
+- Referência de acerto do manual A/B: 75% na aquisição, depois 85 → 95 → 98%+ em inéditas. O
+  manual não amarra cada degrau a uma fase ou data.
 - A **situação** (Iniciado, Consolidado, Dominado) é a sua avaliação, marcada à mão;
   não é calculada a partir do acerto.
 
