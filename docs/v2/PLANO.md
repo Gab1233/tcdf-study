@@ -62,6 +62,18 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
   a revisão D1 (dia seguinte). Registros seguintes do mesmo subtópico não criam revisão nova.
 - **Revisão livre** (em Estudo) soma tempo e questões, mas não cria nem muda revisões. As
   revisões marcadas (D1, D3, D7, D14, D30) se registram em Registrar › Revisão.
+- **Como revisou**: *De memória* (fecha o material, explica a regra, confere na fonte; sem
+  questões), *Questões* (resolve questões do subtópico, de preferência novas, e refaz as que
+  errou; entram em lotes com origem Inéditas/Repetidas/IA) ou *Áudio* (pergunta, pausa,
+  resposta de memória, conferência).
+- **Avaliação** que você dá: Forte (avança um intervalo), Bom (repete o intervalo com outra
+  pergunta), Parcial (volta um intervalo), Fraco (volta para D1). O app sugere pela revisão:
+  85%+ nas novas e explicou = Forte; 85%+ sem explicar, ou só refeitas = Bom; 65–84% =
+  Parcial; abaixo de 65% = Fraco. Base: "se acertar e justificar, amplie o intervalo"; "um
+  acerto por reconhecimento pede outra pergunta"; "falha encurta o intervalo"; "desconhece a
+  regra: reconstrua um exemplo guiado" (manual A/B p. 10, guia pp. 20 e 22). As quatro palavras
+  e o "volta um intervalo" do Parcial são a tradução proposta dessas regras.
+- O Progresso mostra revisões feitas × previstas, a contagem por avaliação e por modo.
 - Estudo extra conta no Progresso e no Diagnóstico como "extra", fora do plano do dia.
 
 ### Período e fases
@@ -74,10 +86,10 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
 - Horas **previstas** = minutos do Plano A/B nas folgas (e plantões) do período; horas
   **feitas** = minutos registrados com dia do estudo dentro do período.
 - O gráfico da trajetória e a barra das fases mostram sempre o plano inteiro (07/12 a 07/03).
-- Fases (nomes do guia): I Aquisição 07/12–16/01 (41 dias), II Consolidação 17/01–05/02
-  (20), III Precisão 06/02–20/02 (15), IV Reta final 21/02–06/03 (14). Tocar numa fase mostra
-  as datas e o que ela pede. No `contest.json` os nomes ainda seguem o manual A/B (Primeira
-  passagem, Transferência); acertar para os do guia quando o código for mexido.
+- Fases (nomes do PDF de metas por fase): I Aquisição 07/12–16/01 (41 dias), II Consolidação e
+  transferência 17/01–05/02 (20), III Saturação adversarial 06/02–20/02 (15), IV Lapidação final
+  21/02–06/03 (14). Tocar numa fase mostra as datas, a estratégia e as metas dela. O
+  `contest.json` ainda usa os nomes do manual A/B; acertar quando o código for mexido.
 
 ### Tempo e questões por período (só números do plano)
 
@@ -87,15 +99,26 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
 - **Orçamento de horas**: feito ÷ previsto no período. Previsto = minutos do Plano A/B nas
   folgas e plantões do período (os slots de erros antigos do plantão ficam fora dos blocos).
   Em **Tudo**, previsto = o plano inteiro (174h, 144h, 282h; 600h nas disciplinas).
-- **Questões**, metas que existem no plano:
-  - meta inicial do manual A/B: 150–230 inéditas por ciclo de 4 dias (60–90 por folga,
-    15–25 por plantão). O app mostra a **média por ciclo** do período, sem multiplicar a
-    faixa (o manual pede para não multiplicá-la pelos 90 dias);
-  - plano inteiro: 3.500–4.500 questões distintas (simulados incluídos) e 5.000–7.000
-    tentativas com retestes (aparece em **Tudo**).
-- **Faltam no plano** (a definir por você antes de entrar no app): até quando vale a meta
-  inicial, a meta de questões das fases II, III e IV, se "excelência" é o topo das faixas e
-  se há divisão de questões por bloco ou matéria. Até lá, a fase mostra "meta a definir".
+- **Questões**: metas do PDF "Metas de Questões e Pontuação por Fase" (07/12/2026), cadastradas
+  como metas iniciais **editáveis** (Mais › Metas):
+
+  | Fase | Inéditas | Repetidas | Resoluções | Líquidos nas inéditas | Acerto | Aproveitamento |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | I Aquisição | 1.600 | 400 | 2.000 | 800 | 75% | 50% |
+  | II Consolidação e transferência | 1.100 | 600 | 1.700 | 770 | 85% | 70% |
+  | III Saturação adversarial | 600 | 500 | 1.100 | 510 | 92,5% | 85% |
+  | IV Lapidação final | 700 | 500 | 1.200 | 665 | 97,5% | 95% |
+  | Total | 4.000 | 2.000 | 6.000 | 2.745 | | |
+
+  Marcos acumulados: 16/01 1.600 inéditas (2.000 resoluções, 800 líquidos); 05/02 2.700
+  (3.700, 1.570); 20/02 3.300 (4.800, 2.080); 06/03 4.000 (6.000, 2.745). Meta imediata: 70
+  inéditas por folga e 20 por plantão (180 por ciclo; 290 em 7 dias com 3 folgas, 340 com 4).
+- Como o Progresso usa as metas: **8 dias** e **Personalizado** somam 70 por folga e 20 por
+  plantão do intervalo, e o líquido esperado = inéditas × aproveitamento da fase (mesma conta
+  do PDF); **Fase** usa a tabela acima; **Tudo** usa o total e mostra o próximo marco.
+- Questões de simulado entram nas inéditas, sem contar duas vezes; o líquido dos simulados fica
+  à parte (trajetória). Questões de IA ficam à parte. Questões novas feitas numa revisão contam
+  como inéditas; refeitas, como repetidas.
 
 ### Projeção e trajetória
 
@@ -112,8 +135,8 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
 - **Bruto** = certas ÷ total; **líquido** = certas − erradas (regra Quadrix).
 - Cada número mostra a base: o período e o **n** (quantas questões respondidas). No
   Progresso › Por matéria, o acerto aparece por frente, por tópico e por subtópico.
-- Referência de acerto do manual A/B: 75% na aquisição, depois 85 → 95 → 98%+ em inéditas. O
-  manual não amarra cada degrau a uma fase ou data.
+- Referências por fase (PDF de metas): acerto 75 / 85 / 92,5 / 97,5% e aproveitamento líquido
+  50 / 70 / 85 / 95%. Aproveitamento líquido = (certas − erradas) ÷ inéditas.
 - A **situação** (Iniciado, Consolidado, Dominado) é a sua avaliação, marcada à mão;
   não é calculada a partir do acerto.
 
@@ -133,8 +156,8 @@ Um único arquivo de migração, oito tabelas, todas com `user_id` e RLS
 | --- | --- |
 | `day_log` | data, tipo (`FOLGA`/`PLANTAO`), variante (`A`/`B`) |
 | `study_sessions` | data, frente, tópico, subtópicos cobertos (lista), minutos, atividade (teoria/questões/revisão/misto), extra (sim/não), o que você fez (texto) |
-| `question_logs` | registro de estudo, data, frente, subtópico (um por lote, opcional), origem (`INEDITA`/`REPETIDA`/`IA`), acertos, erros, brancos, caderno/banca |
-| `reviews` | frente, subtópico, intervalo (D0…D30), data prevista, data feita, como revisou, certas/erradas/brancos, explicou a regra, resultado |
+| `question_logs` | registro de estudo ou revisão, data, frente, subtópico (um por lote, opcional), origem (`INEDITA`/`REPETIDA`/`IA`), acertos, erros, brancos, caderno/banca |
+| `reviews` | frente, subtópico, intervalo (D0…D30), data prevista, data feita, minutos, como revisou (memória/questões/áudio), explicou a regra, avaliação (`FRACO`/`PARCIAL`/`BOM`/`FORTE`), próxima data; as questões vão para `question_logs` ligadas à revisão |
 | `mock_exams` | data, título (livre: prova existente ou gerada por IA), minutos, resultados por bloco (C/E/B), líquido, erros por causa |
 | `essays` | data, tema, minutos, linhas, CAC, OT, DLP, nota, quem corrigiu, texto |
 | `journal` | data, texto livre |
