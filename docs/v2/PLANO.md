@@ -64,6 +64,21 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
   revisões marcadas (D1, D3, D7, D14, D30) se registram em Registrar › Revisão.
 - Estudo extra conta no Progresso e no Diagnóstico como "extra", fora do plano do dia.
 
+### Período e fases
+
+- Progresso e Diagnóstico usam o mesmo seletor de período: **8 dias** (dois ciclos completos:
+  2 folgas A, 2 folgas B e 4 plantões, para A e B pesarem igual), **Fase** (a fase atual, do
+  início dela até ontem), **Tudo** (desde 07/12) e **Personalizado** (campos De e Até).
+- As opções prontas contam só dias fechados, até ontem, para um dia pela metade não puxar a
+  porcentagem para baixo. O dia de hoje aparece na aba Hoje.
+- Horas **previstas** = minutos do Plano A/B nas folgas (e plantões) do período; horas
+  **feitas** = minutos registrados com dia do estudo dentro do período.
+- O gráfico da trajetória e a barra das fases mostram sempre o plano inteiro (07/12 a 07/03).
+- Fases (nomes do guia): I Aquisição 07/12–16/01 (41 dias), II Consolidação 17/01–05/02
+  (20), III Precisão 06/02–20/02 (15), IV Reta final 21/02–06/03 (14). Tocar numa fase mostra
+  as datas e o que ela pede. No `contest.json` os nomes ainda seguem o manual A/B (Primeira
+  passagem, Transferência); acertar para os do guia quando o código for mexido.
+
 ### Projeção e trajetória
 
 - **Nota líquida projetada** = líquido por questão nas inéditas do período × itens que cada
