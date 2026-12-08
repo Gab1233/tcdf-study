@@ -20,6 +20,8 @@ import {
   reviewSummary,
   thousands,
   timeBySubject,
+  totalTargets,
+  weekOf,
   weeklyTrajectory,
   type ProgressData,
 } from '@/features/progresso/logic';
@@ -120,24 +122,50 @@ const data: ProgressData = {
 const R = { from: '2026-12-07', to: '2026-12-10' };
 
 describe('Progresso › períodos', () => {
-  it('as opções prontas contam só dias fechados', () => {
-    expect(periodRange(c, '8d', '2026-12-07')).toBeNull();
-    expect(periodRange(c, '8d', '2026-12-11')).toEqual(R);
-    expect(periodRange(c, '8d', '2026-12-20')).toEqual({ from: '2026-12-12', to: '2026-12-19' });
-    expect(periodRange(c, 'tudo', '2026-12-20')).toEqual({ from: '2026-12-07', to: '2026-12-19' });
-    expect(periodRange(c, 'fase', '2027-01-17')).toBeNull();
-    expect(periodRange(c, 'fase', '2027-01-20')).toEqual({ from: '2027-01-17', to: '2027-01-19' });
+  it('8 dias = semana do plano, de 8 em 8 desde 07/12; as opções prontas vão até hoje', () => {
+    expect(periodRange(c, '8d', '2026-12-06')).toBeNull();
+    expect(periodRange(c, '8d', '2026-12-08')).toEqual({ from: '2026-12-07', to: '2026-12-08' });
+    expect(periodRange(c, '8d', '2026-12-14')).toEqual({ from: '2026-12-07', to: '2026-12-14' });
+    expect(periodRange(c, '8d', '2026-12-15')).toEqual({ from: '2026-12-15', to: '2026-12-15' });
+    expect(weekOf(c, '2026-12-14')).toBe(1);
+    expect(weekOf(c, '2026-12-15')).toBe(2);
+    // Semana anterior escolhida nas setas: inteira. Semana futura: volta para a atual.
+    expect(periodRange(c, '8d', '2026-12-20', null, 1)).toEqual({
+      from: '2026-12-07',
+      to: '2026-12-14',
+    });
+    expect(periodRange(c, '8d', '2026-12-20', null, 5)).toEqual({
+      from: '2026-12-15',
+      to: '2026-12-20',
+    });
+    expect(periodRange(c, 'tudo', '2026-12-20')).toEqual({ from: '2026-12-07', to: '2026-12-20' });
+    expect(periodRange(c, 'fase', '2027-01-17')).toEqual({ from: '2027-01-17', to: '2027-01-17' });
     expect(
       periodRange(c, 'custom', '2026-12-20', { from: '2026-12-10', to: '2026-12-08' }),
     ).toBeNull();
   });
 
-  it('a nota do período conta folgas e plantões', () => {
-    expect(periodNote(c, '8d', R, data.days)).toBe(
-      '07/12 a 10/12 · 4 dias: 2 folgas (1 A, 1 B) e 2 plantões',
+  it('a nota do período mostra a semana e conta folgas e plantões', () => {
+    expect(periodNote(c, '8d', R, data.days, '2026-12-10')).toBe(
+      'Semana 1 · 07/12 a 14/12 · dia 4 de 8, hoje em andamento · 2 folgas (1 A, 1 B) e 2 plantões',
     );
-    expect(periodNote(c, 'tudo', { from: '2026-12-07', to: '2026-12-11' }, data.days)).toMatch(
-      /2 plantões · 1 dia sem marcar$/,
+    expect(
+      periodNote(c, '8d', { from: '2026-12-07', to: '2026-12-14' }, data.days, '2026-12-20'),
+    ).toBe(
+      'Semana 1 · 07/12 a 14/12 · completa · 2 folgas (1 A, 1 B) e 2 plantões · 4 dias sem marcar',
+    );
+    expect(
+      periodNote(c, 'tudo', { from: '2026-12-07', to: '2026-12-11' }, data.days, '2026-12-11'),
+    ).toMatch(/2 plantões · 1 dia sem marcar$/);
+  });
+
+  it('nota total: meta, superação, mínimo e o próximo marco', () => {
+    expect(totalTargets(c, '2026-12-08')).toEqual({
+      goal: 'Meta 115 · superação 117–119 · mínimo 34',
+      mark: 'Próximo marco, 17/01: competitivo 60 · excelência 75',
+    });
+    expect(totalTargets(c, '2027-03-01').mark).toBe(
+      'Último marco, 28/02: competitivo 105 · excelência 118',
     );
   });
 

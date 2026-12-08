@@ -78,17 +78,24 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
 
 ### Período e fases
 
-- Progresso e Diagnóstico usam o mesmo seletor de período: **8 dias** (dois ciclos completos:
-  2 folgas A, 2 folgas B e 4 plantões, para A e B pesarem igual), **Fase** (a fase atual, do
-  início dela até ontem), **Tudo** (desde 07/12) e **Personalizado** (campos De e Até).
-- As opções prontas contam só dias fechados, até ontem, para um dia pela metade não puxar a
-  porcentagem para baixo. O dia de hoje aparece na aba Hoje.
+- Progresso e Diagnóstico usam o mesmo seletor de período (decidido em 08/12/2026):
+  - **8 dias** = a **semana** do plano: blocos fixos de 8 dias contados desde 07/12 (07–14/12,
+    15–22/12…), dois ciclos (2 folgas A, 2 folgas B e 4 plantões). Mostra a semana atual, do
+    1º dia dela até hoje ("Semana 1 · 07/12 a 14/12 · dia 2 de 8, hoje em andamento"). As setas
+    ‹ › mostram as semanas anteriores, inteiras. "Semana" para não confundir com o ciclo de 4
+    dias da aba Hoje.
+  - **Fase** (a fase atual, do início dela até hoje), **Tudo** (desde 07/12, até hoje) e
+    **Personalizado** (campos De e Até).
+- As opções prontas incluem o dia de hoje, em andamento: enquanto o dia não acaba, o tempo
+  feito de hoje ainda puxa a porcentagem para baixo.
 - Horas **previstas** = minutos do Plano A/B nas folgas (e plantões) do período; horas
   **feitas** = minutos registrados com dia do estudo dentro do período.
 - O gráfico da trajetória e a barra das fases mostram sempre o plano inteiro (07/12 a 07/03).
 - Fases (nomes do PDF de metas por fase): I Aquisição 07/12–16/01 (41 dias), II Consolidação e
   transferência 17/01–05/02 (20), III Saturação adversarial 06/02–20/02 (15), IV Lapidação final
-  21/02–06/03 (14). Tocar numa fase mostra as datas, a estratégia e as metas dela. Nomes e
+  21/02–06/03 (14). O cartão das fases fica fixo no topo do Progresso ("onde você está"):
+  dias até a prova, barra das fases e a fase atual com as metas dela. As metas de todas as
+  fases ficam em Mais › Metas e faixas. Nomes e
   metas de cada fase estão no `contest.json` (o verificador confere que somam os totais).
 
 ### Tempo e questões por período (só números do plano)
@@ -264,5 +271,13 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
      subtópicos, com situação, acerto e n das inéditas desde o início do plano e a próxima
      revisão. Diagnóstico (botão redondo no topo): mesmo seletor de período, seções que você
      liga e desliga, pergunta opcional, prévia e botão de copiar; o texto vai sem nome nem e-mail.
-   - Próximas: Mais; depois a barra de abas nova, com o cronômetro visível em todas as abas.
+   - Ajustes do Progresso em 08/12/2026: semana de 8 dias com setas, fases fixas no topo, nota
+     projetada com meta 115, superação 117–119, mínimo 34 e o próximo marco (competitivo e
+     excelência), e o aviso das frentes sem questões no período.
+   - Mais: feita em 08/12/2026, aguardando sua aprovação. Concurso ativo com as datas, Plano A/B
+     (os 4 dias do ciclo, com os minutos), Metas e faixas (fases, faixas de acerto, mínimos e
+     metas, trajetória, com as fontes), Diário (um texto por dia) e Conta (e-mail e sair). Fica
+     em `src/features/mais/`.
+   - Próximas: Mais, 2ª entrega (exportar os dados da v2 e editar as metas); depois a barra de
+     abas nova, com o cronômetro visível em todas as abas.
 8. Publicar Web e gerar APK.

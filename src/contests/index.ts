@@ -109,15 +109,26 @@ export interface Contest {
   cargo: string;
   /** Ex.: "Edital nº 1, de 1º de dezembro de 2026". */
   edital: string;
+  /** Ex.: "Instituto Quadrix". */
+  banca: string;
+  /** De onde vem cada número do pacote (plano, metas, orçamento, trajetória). */
+  fontes: Record<string, string>;
   blocos: Bloco[];
   frentes: Frente[];
   materias: Materia[];
-  objetiva: { itens: number; minimoLiquido: number; alvo: number };
+  objetiva: { itens: number; minimoLiquido: number; alvo: number; superacao: number[] };
   discursiva: Discursiva;
   reviewIntervals: number[];
   faixasAcuracia: FaixaAcuracia[];
-  datas: { inicioPlano: string; prova: string };
+  datas: {
+    inicioPlano: string;
+    fimInscricao: string;
+    pagamento: string;
+    locaisDeProva: string;
+    prova: string;
+  };
   ciclo: {
+    descricao: string;
     minutosFolga: number;
     minutosPlantao: number;
     plantoes: Record<Variant, PlantaoItem[]>;
@@ -199,6 +210,8 @@ export function buildContest(c: ContestJson, e: EditalJson): Contest {
     nome: c.nome,
     cargo: c.cargo,
     edital: c.edital,
+    banca: c.banca,
+    fontes: c.fontes,
     materias,
     blocos: c.pontuacao.blocos.map((b) => ({
       id: b.id,
@@ -223,8 +236,15 @@ export function buildContest(c: ContestJson, e: EditalJson): Contest {
     },
     reviewIntervals: c.revisoes.intervalosDias,
     faixasAcuracia: c.questoes.faixasAcuracia,
-    datas: { inicioPlano: c.datas.inicioPlano, prova: c.datas.prova },
+    datas: {
+      inicioPlano: c.datas.inicioPlano,
+      fimInscricao: c.datas.fimInscricao,
+      pagamento: c.datas.pagamento,
+      locaisDeProva: c.datas.locaisDeProva,
+      prova: c.datas.prova,
+    },
     ciclo: {
+      descricao: c.ciclo.descricao,
       minutosFolga: c.ciclo.minutosFolga,
       minutosPlantao: c.ciclo.minutosPlantao,
       plantoes: c.ciclo.plantoes,

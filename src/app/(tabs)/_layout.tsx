@@ -9,6 +9,7 @@ const tabIcons: Record<string, string> = {
   edital: '▤',
   registrar: '＋',
   progresso: '◔',
+  mais: '⋯',
   dashboard: '▦',
   diagnostico: '◉',
   plano: '✓',
@@ -43,6 +44,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="plano" options={{ title: 'Plano' }} />
         <Tabs.Screen name="registrar" options={{ title: 'Registrar' }} />
         <Tabs.Screen name="progresso" options={{ title: 'Progresso' }} />
+        <Tabs.Screen name="mais" options={{ title: 'Mais' }} />
         <Tabs.Screen name="dashboard" options={{ title: 'Dashboard' }} />
         <Tabs.Screen name="diagnostico" options={{ title: 'Diagnóstico' }} />
       </Tabs.Protected>

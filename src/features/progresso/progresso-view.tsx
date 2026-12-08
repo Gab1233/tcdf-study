@@ -37,6 +37,8 @@ import {
   pace,
   periodNote,
   periodRange,
+  totalTargets,
+  weekOf,
   phaseCells,
   phaseRefs,
   priority,
@@ -88,8 +90,9 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
     from: start > addDays(today, -7) ? start : addDays(today, -7),
     to: today,
   }));
+  /** Semana anterior escolhida nas setas; null = semana atual. */
+  const [week, setWeek] = useState<number | null>(null);
   const phases = phaseCells(contest, today);
-  const [phase, setPhase] = useState(() => phases.find((p) => p.current)?.id ?? phases[0].id);
 
   if (!store) {
     return (
@@ -99,9 +102,10 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
     );
   }
 
-  const range = periodRange(contest, period, today, custom);
+  const range = periodRange(contest, period, today, custom, week);
   const d = data.data;
-  const open = phases.find((p) => p.id === phase) ?? phases[0];
+  const open = phases.find((p) => p.current) ?? null;
+  const currentWeek = weekOf(contest, today);
 
   const picker = (
     <PeriodPicker
@@ -110,7 +114,16 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
       custom={custom}
       onCustom={setCustom}
       today={today}
-      note={range && d ? periodNote(contest, period, range, d.days) : null}
+      note={range && d ? periodNote(contest, period, range, d.days, today) : null}
+      week={
+        range
+          ? {
+              n: weekOf(contest, range.from),
+              current: currentWeek,
+              onChange: (n) => setWeek(n >= currentWeek ? null : n),
+            }
+          : null
+      }
     />
   );
 
@@ -171,8 +184,6 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
         ) : null
       ) : (
         <>
-          {picker}
-
           <Card style={{ gap: 10 }}>
             <View style={s.rowBetween}>
               <T v="strong">{daysBetween(today, contest.datas.prova)} dias até a prova</T>
@@ -180,44 +191,28 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
                 {dayMonth(start)} → {dayMonth(contest.datas.prova)}
               </T>
             </View>
-            <View style={s.phaseRow} role="radiogroup" aria-label="Fases do plano">
-              {phases.map((p) => {
-                const on = p.id === open.id;
-                return (
-                  <Pressable
-                    key={p.id}
-                    role="radio"
-                    aria-checked={on}
-                    aria-label={`Fase ${p.id}`}
-                    onPress={() => setPhase(p.id)}
-                    style={[
-                      s.phase,
-                      { flex: p.days },
-                      on
-                        ? { backgroundColor: colors.ink }
-                        : p.current
-                          ? { backgroundColor: colors.primarySoft }
-                          : null,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        s.phaseText,
-                        { color: on ? '#FFFFFF' : p.current ? colors.primary : colors.muted },
-                      ]}
-                    >
-                      {p.id}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View style={s.phaseRow} aria-label="Fases do plano">
+              {phases.map((p) => (
+                <View
+                  key={p.id}
+                  style={[s.phase, { flex: p.days }, p.current && { backgroundColor: colors.ink }]}
+                >
+                  <Text style={[s.phaseText, { color: p.current ? '#FFFFFF' : colors.muted }]}>
+                    {p.id}
+                  </Text>
+                </View>
+              ))}
             </View>
-            <View style={{ gap: 4 }}>
-              <T v="strong">{open.title}</T>
-              <T v="small">{open.entrega}</T>
-              <T v="small">{open.metas}</T>
-            </View>
+            {open ? (
+              <View style={{ gap: 4 }}>
+                <T v="strong">{open.title}</T>
+                <T v="small">{open.entrega}</T>
+                <T v="small">{open.metas}</T>
+              </View>
+            ) : null}
           </Card>
+
+          {picker}
 
           {d && !range ? <Callout tone="neutral">{emptyPeriodText(period)}</Callout> : null}
           {d && range ? <PeriodCards data={d} range={range} period={period} today={today} /> : null}
@@ -268,9 +263,12 @@ function PeriodCards({
           </View>
         ))}
       </View>
-      <ProjectionCard lots={lots} />
+      <ProjectionCard lots={lots} today={today} />
       <Card>
-        <CardHeader title="Ritmo diário" note="horas feitas × previstas, últimos 8 dias" />
+        <CardHeader
+          title="Ritmo diário"
+          note="horas feitas × previstas por dia; em períodos longos, os 8 últimos dias"
+        />
         <PaceBars
           days={pace(contest, data, range).map((p) => ({ ...p, label: hoursMinutes(p.done) }))}
         />
@@ -287,9 +285,12 @@ function PeriodCards({
   );
 }
 
-function ProjectionCard({ lots }: { lots: ProgressData['lots'] }) {
+function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: string }) {
   const p = projection(contest, lots);
   const [openBloco, setOpenBloco] = useState<string | null>(null);
+  const targets = totalTargets(contest, today);
+  const all = p.blocos.flatMap((b) => b.frentes);
+  const withQuestions = all.filter((f) => f.n > 0).length;
   return (
     <Card>
       <View style={s.rowBetween}>
@@ -299,6 +300,16 @@ function ProjectionCard({ lots }: { lots: ProgressData['lots'] }) {
         <Text style={s.big}>
           {decimalSigned(p.total)} <Text style={s.bigOf}>/ {contest.objetiva.itens}</Text>
         </Text>
+      </View>
+      <View style={{ gap: 2 }}>
+        <T v="strong">{targets.goal}</T>
+        <T v="small">{targets.mark}</T>
+        {withQuestions < all.length ? (
+          <T v="small" style={{ color: colors.orange }}>
+            {withQuestions} de {all.length} frentes com questões no período; as outras contam 0 até
+            terem questões.
+          </T>
+        ) : null}
       </View>
       {p.blocos.map((b) => {
         const on = openBloco === b.id;
@@ -339,7 +350,11 @@ function ProjectionCard({ lots }: { lots: ProgressData['lots'] }) {
                     <View style={{ flex: 1, gap: 4 }}>
                       <View style={s.rowBetween}>
                         <T>{f.name}</T>
-                        <Text style={s.num}>{decimalSigned(f.net)}</Text>
+                        {f.n ? (
+                          <Text style={s.num}>{decimalSigned(f.net)}</Text>
+                        ) : (
+                          <T v="small">sem questões</T>
+                        )}
                       </View>
                       <Meter
                         value={f.net}

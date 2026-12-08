@@ -80,31 +80,50 @@ export function phaseCells(c: Contest, today: string): PhaseCell[] {
 
 // Período ----------------------------------------------------------------------------------------
 
-/** Intervalo do período. As opções prontas contam só dias fechados (até ontem). */
+/** Dias de uma semana do plano: dois ciclos (2 folgas A, 2 folgas B e 4 plantões). */
+export const WEEK_DAYS = 8;
+
+/** Semana do plano (1, 2, …) em que cai o dia. As semanas contam de 8 em 8 desde o início. */
+export function weekOf(c: Contest, day: string): number {
+  return Math.floor(Math.max(0, daysBetween(c.datas.inicioPlano, day)) / WEEK_DAYS) + 1;
+}
+
+export function weekSpan(c: Contest, n: number): Range {
+  const from = addDays(c.datas.inicioPlano, (n - 1) * WEEK_DAYS);
+  return { from, to: addDays(from, WEEK_DAYS - 1) };
+}
+
+/**
+ * Intervalo do período. As opções prontas vão até hoje (o dia em andamento conta). Em 8 dias,
+ * `week` escolhe uma semana anterior, inteira; sem ela, vale a semana atual até hoje.
+ */
 export function periodRange(
   c: Contest,
   id: PeriodId,
   today: string,
   custom?: Range | null,
+  week?: number | null,
 ): Range | null {
   if (id === 'custom') return custom && custom.from <= custom.to ? custom : null;
   const start = c.datas.inicioPlano;
-  const yesterday = addDays(today, -1);
-  if (yesterday < start) return null;
-  if (id === '8d') return { from: max(start, addDays(yesterday, -7)), to: yesterday };
+  if (today < start) return null;
+  if (id === '8d') {
+    const current = weekOf(c, today);
+    const n = week && week < current ? week : current;
+    const w = weekSpan(c, n);
+    return n === current ? { from: w.from, to: today } : w;
+  }
   if (id === 'fase') {
     const p = phaseOf(c.fases, today);
-    const from = max(start, p?.fase.inicio ?? start);
-    return from <= yesterday ? { from, to: yesterday } : null;
+    return { from: max(start, p?.fase.inicio ?? start), to: today };
   }
-  return { from: start, to: yesterday };
+  return { from: start, to: today };
 }
 
-/** Por que não há números: o período ainda não tem dia fechado. */
+/** Por que não há números. */
 export function emptyPeriodText(id: PeriodId): string {
   if (id === 'custom') return 'Escolha a data inicial e a final.';
-  if (id === 'fase') return 'A fase começou hoje: os números aparecem a partir de amanhã.';
-  return 'O plano começou hoje: os números aparecem a partir de amanhã, com o dia fechado.';
+  return 'O plano ainda não começou.';
 }
 
 interface DayCount {
@@ -132,15 +151,29 @@ function daysText(d: DayCount): string {
   return d.unmarked ? `${base} · ${plural(d.unmarked, 'dia sem marcar', 'dias sem marcar')}` : base;
 }
 
-export function periodNote(c: Contest, id: PeriodId, r: Range, days: readonly DayLog[]): string {
+export function periodNote(
+  c: Contest,
+  id: PeriodId,
+  r: Range,
+  days: readonly DayLog[],
+  today: string,
+): string {
   const span = `${dayMonth(r.from)} a ${dayMonth(r.to)}`;
   const d = countDays(days, r);
+  if (id === '8d') {
+    const n = weekOf(c, r.from);
+    const w = weekSpan(c, n);
+    const head = `Semana ${n} · ${dayMonth(w.from)} a ${dayMonth(w.to)}`;
+    return r.to === today
+      ? `${head} · dia ${daysBetween(w.from, today) + 1} de ${WEEK_DAYS}, hoje em andamento · ${daysText(d)}`
+      : `${head} · completa · ${daysText(d)}`;
+  }
   if (id === 'fase') {
     const p = phaseOf(c.fases, r.to);
     const name = p
       ? `Fase ${ROMAN[p.n - 1]} (${dayMonth(p.fase.inicio)} a ${dayMonth(p.fase.fim)})`
       : 'Fase';
-    return `${name} até ontem: ${span} · ${daysText(d)}`;
+    return `${name} até hoje: ${span} · ${daysText(d)}`;
   }
   if (id === 'tudo') return `Desde o início do plano: ${span} · ${daysText(d)}`;
   return `${span} · ${plural(d.total, 'dia', 'dias')}: ${daysText(d)}`;
@@ -267,6 +300,23 @@ export interface PaceDay {
   tag: string;
   done: number;
   planned: number;
+}
+
+/** Meta, superação, mínimo e o próximo marco da trajetória (ou o último, depois de todos). */
+export function totalTargets(c: Contest, today: string): { goal: string; mark: string } {
+  const o = c.objetiva;
+  const t = c.trajetoria;
+  const i = t.marcoCompetitivo.findIndex(([d]) => d >= today);
+  const k = i < 0 ? t.marcoCompetitivo.length - 1 : i;
+  const [date, comp] = t.marcoCompetitivo[k];
+  const exc = t.excelencia.find(([d]) => d === date)?.[1] ?? 0;
+  return {
+    goal:
+      `Meta ${o.alvo}` +
+      (o.superacao.length ? ` · superação ${o.superacao.join('–')}` : '') +
+      ` · mínimo ${o.minimoLiquido}`,
+    mark: `${i < 0 ? 'Último marco' : 'Próximo marco'}, ${dayMonth(date)}: competitivo ${comp} · excelência ${exc}`,
+  };
 }
 
 export function pace(c: Contest, data: ProgressData, r: Range): PaceDay[] {
@@ -460,7 +510,7 @@ export function questions(c: Contest, data: ProgressData, r: Range, id: PeriodId
     const folgas = d.folgasA + d.folgasB;
     const goal = folgas * c.metaDiaria.folga + d.plantoes * c.metaDiaria.plantao;
     const liq = Math.round((goal * ref.aproveitamento) / 100);
-    goalTitle = id === '8d' ? 'META DOS 8 DIAS' : 'META DAS DATAS ESCOLHIDAS';
+    goalTitle = id === '8d' ? 'META DA SEMANA' : 'META DAS DATAS ESCOLHIDAS';
     goals = [row('Inéditas', ined4goal, goal), row('Líquido nas inéditas', net, liq, true)];
     note = `${c.metaDiaria.folga} inéditas por folga e ${c.metaDiaria.plantao} por plantão (${plural(folgas, 'folga', 'folgas')} e ${plural(d.plantoes, 'plantão', 'plantões')} = ${thousands(goal)}). Líquido = ${percent1(ref.aproveitamento)} das inéditas, o aproveitamento de referência da fase ${roman}.`;
   }

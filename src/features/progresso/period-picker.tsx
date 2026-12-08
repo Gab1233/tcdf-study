@@ -1,10 +1,12 @@
 // Seletor de período do Progresso e do Diagnóstico (o mesmo estado para os dois).
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import { addDays, dayTitle } from '@/domain/v2/dates';
 import { DateField } from '@/ui/date-field';
+import { Icon } from '@/ui/icons';
 import { Chips, T } from '@/ui/kit';
+import { colors } from '@/ui/theme';
 
 import type { PeriodId, Range } from './logic';
 
@@ -22,6 +24,7 @@ export function PeriodPicker({
   onCustom,
   today,
   note,
+  week,
 }: {
   period: PeriodId;
   onPeriod: (id: PeriodId) => void;
@@ -29,6 +32,8 @@ export function PeriodPicker({
   onCustom: (r: Range) => void;
   today: string;
   note: string | null;
+  /** Semana mostrada em 8 dias e a atual; as setas trocam de semana. */
+  week: { n: number; current: number; onChange: (n: number) => void } | null;
 }) {
   const start = contest.datas.inicioPlano;
   const year = Number(today.slice(0, 4));
@@ -66,9 +71,62 @@ export function PeriodPicker({
           </View>
         </View>
       ) : null}
-      {note ? <T v="small">{note}</T> : null}
+      {period === '8d' && week ? (
+        <View style={s.week}>
+          <Arrow dir="prev" disabled={week.n <= 1} onPress={() => week.onChange(week.n - 1)} />
+          <T v="small" style={{ flex: 1, textAlign: 'center' }}>
+            {note}
+          </T>
+          <Arrow
+            dir="next"
+            disabled={week.n >= week.current}
+            onPress={() => week.onChange(week.n + 1)}
+          />
+        </View>
+      ) : note ? (
+        <T v="small">{note}</T>
+      ) : null}
     </View>
   );
 }
 
-const s = StyleSheet.create({ dates: { flexDirection: 'row', gap: 10 } });
+function Arrow({
+  dir,
+  disabled,
+  onPress,
+}: {
+  dir: 'prev' | 'next';
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      role="button"
+      aria-label={dir === 'prev' ? 'Semana anterior' : 'Semana seguinte'}
+      aria-disabled={disabled}
+      disabled={disabled}
+      onPress={onPress}
+      style={[s.arrow, disabled && { opacity: 0.3 }]}
+    >
+      <View style={dir === 'next' ? { transform: [{ rotate: '180deg' }] } : null}>
+        <Icon name="chevron-left" size={18} color={colors.primary} />
+      </View>
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  dates: { flexDirection: 'row', gap: 10 },
+  week: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  arrow: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+});

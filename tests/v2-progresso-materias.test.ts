@@ -115,7 +115,7 @@ describe('Diagnóstico', () => {
     const text = diagnosticText({ ...base, sections: all, question: ' O que priorizo? ' });
     expect(text.split('\n').slice(0, 2)).toEqual([
       'Diagnóstico · CONFEF — Controlador (412)',
-      '07/12 a 07/12 · últimos 8 dias fechados · fase aquisição · dia 2 de 90 · prova em 07/03',
+      '07/12 a 07/12 · semana de 8 dias (dois ciclos) · fase aquisição · dia 2 de 90 · prova em 07/03',
     ]);
     expect(text).toContain('- Planejado 12h30 · feito no plano 2h50 (23%) · extra 0h00');
     expect(text).toContain(
