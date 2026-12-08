@@ -99,6 +99,25 @@ contest.fases.forEach((fase, i) => {
 });
 assert.ok(contest.fases.at(-1).fim < contest.datas.prova, 'fase depois da prova');
 
+// 6b. Metas de questões por fase: somam os totais e líquidos = inéditas × aproveitamento.
+const { totais } = contest.questoes;
+for (const campo of ['ineditas', 'repetidas', 'liquidos']) {
+  const soma = contest.fases.reduce((s, f) => s + f.questoes[campo], 0);
+  assert.equal(
+    soma,
+    totais[campo],
+    `metas: ${campo} das fases somam ${soma}, esperado ${totais[campo]}`,
+  );
+}
+for (const f of contest.fases) {
+  const q = f.questoes;
+  assert.equal(
+    Math.round((q.ineditas * q.aproveitamento) / 100),
+    q.liquidos,
+    `fase ${f.nome}: líquidos ≠ inéditas × aproveitamento`,
+  );
+}
+
 // 7. Discursiva: nota máxima pelos critérios = pontos da prova.
 const disc = contest.pontuacao.discursiva;
 const maxNota = disc.criterios.reduce((s, c) => s + c.peso * disc.escala[1], 0) / disc.divisor;

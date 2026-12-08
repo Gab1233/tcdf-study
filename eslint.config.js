@@ -9,7 +9,6 @@ const LEGACY_SCREENS = [
   'src/app/(tabs)/conta.tsx',
   'src/app/(tabs)/dashboard.tsx',
   'src/app/(tabs)/diagnostico.tsx',
-  'src/app/(tabs)/index.tsx',
   'src/app/(tabs)/plano.tsx',
   'src/app/discursivas.tsx',
   'src/app/metas.tsx',

@@ -88,8 +88,8 @@ O cronômetro ativo vira uma barra fixa visível em todas as abas.
 - O gráfico da trajetória e a barra das fases mostram sempre o plano inteiro (07/12 a 07/03).
 - Fases (nomes do PDF de metas por fase): I Aquisição 07/12–16/01 (41 dias), II Consolidação e
   transferência 17/01–05/02 (20), III Saturação adversarial 06/02–20/02 (15), IV Lapidação final
-  21/02–06/03 (14). Tocar numa fase mostra as datas, a estratégia e as metas dela. O
-  `contest.json` ainda usa os nomes do manual A/B; acertar quando o código for mexido.
+  21/02–06/03 (14). Tocar numa fase mostra as datas, a estratégia e as metas dela. Nomes e
+  metas de cada fase estão no `contest.json` (o verificador confere que somam os totais).
 
 ### Tempo e questões por período (só números do plano)
 
@@ -204,8 +204,9 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
 1. ✅ Branch `confef`.
 2. ✅ Pacote CONFEF: edital (75 itens), 12 frentes, ciclo, fases, avaliações + verificador.
    As 7 avaliações saíram do `contest.json` na etapa 7 (os simulados agora têm título livre).
-   Falta: usar os nomes de fase do PDF de metas e cadastrar as metas por fase como valores
-   editáveis.
+   Na etapa 7 o `contest.json` passou a usar os nomes de fase e as metas do PDF de metas
+   (por fase, totais e 70/20 inéditas por folga/plantão). Falta: deixar as metas editáveis
+   (Mais › Metas), junto com a aba Mais.
 3. ✅ Esboço visual das 5 abas e das telas internas, fechado em 08/12/2026:
    [canvas do esboço](https://claude.ai/artifact/LvtdHubDjLjsbfZ7MZCsX1) (privado; abre na
    conta do Claude).
@@ -234,11 +235,18 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - as tabelas e funções antigas do TCE-GO só saem depois, com o seu ok, junto com o catálogo
      TCDF e os testes antigos.
 7. Telas novas, uma aba por vez, cada uma aprovada antes da próxima.
-   - Registrar: feita em 08/12/2026, aguardando sua aprovação. Estudo, Revisão, Simulado,
-     Discursiva e o Histórico (corrigir e apagar registros). Peças de tela em `src/ui/`, a aba
-     em `src/features/registrar/`. Grava nas tabelas da etapa 6, já aplicadas no Supabase.
-   - Ficaram de fora por falta de fonte nos documentos: a trajetória 60/75 do simulado, as
+   - Registrar: feita e aprovada em 08/12/2026. Estudo, Revisão, Simulado, Discursiva e o
+     Histórico (corrigir e apagar registros). Peças de tela em `src/ui/`, a aba em
+     `src/features/registrar/`. Grava nas tabelas da etapa 6, já aplicadas no Supabase.
+     Ficaram de fora por falta de fonte nos documentos: a trajetória 60/75 do simulado, as
      "16h de escrita" e o "tema dos conhecimentos específicos" da discursiva.
-   - Vêm da aba Hoje: os minutos pelo cronômetro e a marca de estudo extra.
-   - Próximas: Hoje, Edital, Progresso e Mais; depois a barra de abas nova.
+   - Hoje: feita em 08/12/2026, aguardando sua aprovação. Folga ou plantão (A/B automático,
+     com "É B? Trocar" para corrigir), ciclo e dia, fase atual, feito × previsto (750 min na
+     folga, 210 no plantão), inéditas do dia × meta 70/20, revisões vencidas, cronômetro (um
+     por vez, pausa, descarte em dois toques) e estudo extra. "Finalizar e registrar" abre
+     Registrar › Estudo com minutos, matéria e tópico; o cronômetro só fecha quando o estudo é
+     salvo. A aba fica em `src/features/hoje/`; o cronômetro, em `src/domain/v2/timer.ts`.
+     O subtítulo do dia mostra a fase atual, porque os subtítulos do esboço não têm fonte.
+   - Próximas: Edital, Progresso e Mais; depois a barra de abas nova, com o cronômetro visível
+     em todas as abas.
 8. Publicar Web e gerar APK.

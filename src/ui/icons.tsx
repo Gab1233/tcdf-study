@@ -2,7 +2,16 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type IconName =
-  'calendar' | 'check' | 'chevron-down' | 'chevron-left' | 'clock' | 'plus' | 'refresh' | 'x';
+  | 'calendar'
+  | 'check'
+  | 'chevron-down'
+  | 'chevron-left'
+  | 'clock'
+  | 'pause'
+  | 'play'
+  | 'plus'
+  | 'refresh'
+  | 'x';
 
 export function Icon({
   name,
@@ -42,6 +51,13 @@ export function Icon({
           <Path d="M12 7v5l3 2" />
         </>
       )}
+      {name === 'pause' && (
+        <>
+          <Rect x={6} y={5} width={4} height={14} rx={1} fill={color} stroke="none" />
+          <Rect x={14} y={5} width={4} height={14} rx={1} fill={color} stroke="none" />
+        </>
+      )}
+      {name === 'play' && <Path d="M7.5 5.25v13.5L19 12z" fill={color} stroke="none" />}
       {name === 'plus' && <Path d="M12 5v14M5 12h14" />}
       {name === 'refresh' && (
         <>

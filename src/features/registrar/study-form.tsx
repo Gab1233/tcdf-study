@@ -34,7 +34,16 @@ import {
   Tick,
 } from '@/ui/kit';
 import { colors, fonts } from '@/ui/theme';
-import { ACTIVITY_LABEL, joinPt, lotText, queueLabel, STATUS_LABEL, studyCallout } from './logic';
+import { parseTimer, TIMER_KEY } from '@/domain/v2/timer';
+import {
+  ACTIVITY_LABEL,
+  joinPt,
+  lotText,
+  queueLabel,
+  STATUS_LABEL,
+  studyCallout,
+  type StudyPreset,
+} from './logic';
 import { messageOf, useAsync } from './use-store';
 
 const VARIOS = 'VARIOS';
@@ -67,13 +76,15 @@ interface Props {
   store: Store;
   /** Estudo a corrigir (vindo do Histórico). */
   editId?: string;
+  /** Estudo vindo do cronômetro da aba Hoje (minutos, matéria, extra). */
+  preset?: StudyPreset | null;
   /** Saiu da correção (salvou, apagou ou cancelou), com a mensagem para mostrar. */
   onDone?: (message: string) => void;
   /** Algo foi gravado: a tela atualiza a contagem de revisões. */
   onSaved?: () => void;
 }
 
-export function StudyForm({ store, editId, onDone, onSaved }: Props) {
+export function StudyForm({ store, editId, preset = null, onDone, onSaved }: Props) {
   const loaded = useAsync(`estudo:${editId ?? ''}`, () =>
     editId ? store.getStudy(editId) : Promise.resolve(null),
   );
@@ -84,9 +95,10 @@ export function StudyForm({ store, editId, onDone, onSaved }: Props) {
   }
   return (
     <StudyBody
-      key={editId ?? 'novo'}
+      key={editId ?? (preset ? `cronometro:${preset.timerId}:${preset.minutes}` : 'novo')}
       store={store}
       initial={loaded.data ?? null}
+      preset={editId ? null : preset}
       onDone={onDone}
       onSaved={onSaved}
     />
@@ -96,20 +108,26 @@ export function StudyForm({ store, editId, onDone, onSaved }: Props) {
 function StudyBody({
   store,
   initial,
+  preset,
   onDone,
   onSaved,
 }: Omit<Props, 'editId'> & { initial: { study: StudyLog; lots: QuestionLot[] } | null }) {
   const today = todayISO();
   const first = initial?.study ?? null;
+  const startFrente = first?.frenteId ?? preset?.frenteId ?? null;
   const [bloco, setBloco] = useState(
-    (first && contest.frente(first.frenteId)?.bloco) || contest.blocos[0].id,
+    (startFrente && contest.frente(startFrente)?.bloco) || contest.blocos[0].id,
   );
-  const [frenteId, setFrenteId] = useState<string | null>(first?.frenteId ?? null);
-  const [topicRef, setTopicRef] = useState<string | null>(first?.topicRef ?? null);
+  const [frenteId, setFrenteId] = useState<string | null>(startFrente);
+  const [topicRef, setTopicRef] = useState<string | null>(
+    first?.topicRef ?? preset?.topicRef ?? null,
+  );
   const [picked, setPicked] = useState<string[]>(first?.subtopicRefs ?? []);
   const [statuses, setStatuses] = useState<Record<string, EditalStatus | null>>({});
   const [date, setDate] = useState(first?.studyDate ?? today);
-  const [minutes, setMinutes] = useState(first ? String(first.minutes) : '');
+  const [minutes, setMinutes] = useState(
+    first ? String(first.minutes) : preset ? String(preset.minutes) : '',
+  );
   const [activity, setActivity] = useState<Activity | null>(first?.activity ?? null);
   const [origin, setOrigin] = useState<QuestionOrigin>('INEDITA');
   const [qsub, setQsub] = useState<string | null>(null);
@@ -206,7 +224,7 @@ function StudyBody({
       subtopicRefs: pickedItems.map((i) => i.ref),
       minutes: m,
       activity,
-      extra: first?.extra ?? false,
+      extra: first?.extra ?? preset?.extra ?? false,
       notes: notes.trim() || null,
     };
     const options = {
@@ -228,6 +246,16 @@ function StudyBody({
           ? ` ${joinPt(created.map((r) => subLabel(r.subtopicRef)))} ${created.length > 1 ? 'entram' : 'entra'} na fila com D${created[0].intervalDays} em ${dayMonth(created[0].dueOn)}.`
           : '');
       onSaved?.();
+      if (preset) {
+        // Estudo do cronômetro salvo: o cronômetro fecha (se ainda for o mesmo).
+        try {
+          const current = parseTimer(await store.getSetting<unknown>(TIMER_KEY));
+          if (current?.id === preset.timerId) await store.setSetting(TIMER_KEY, null);
+        } catch {
+          // O estudo já foi salvo; o cronômetro pode ser descartado em Hoje.
+        }
+        return onDone?.(text);
+      }
       if (first) return onDone?.(text);
       clearPicks();
       setMinutes('');
@@ -517,6 +545,12 @@ function StudyBody({
           <Button kind="quiet" title="Cancelar correção" onPress={() => onDone?.('')} />
           <DeleteButton title="Apagar este estudo" onConfirm={remove} />
         </>
+      ) : preset ? (
+        <Button
+          kind="quiet"
+          title="Agora não (o cronômetro fica pausado em Hoje)"
+          onPress={() => onDone?.('')}
+        />
       ) : null}
     </>
   );

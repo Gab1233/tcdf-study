@@ -7,7 +7,8 @@
   "edital": "Edital nº 1, de 1º de dezembro de 2026",
   "fontes": {
     "edital": "edital-conteudo.txt (itens 18.2.2, 18.2.3.1 e 18.2.5.13)",
-    "plano": "CONFEF — Manual operacional A/B, 07/12/2026"
+    "plano": "CONFEF — Manual operacional A/B, 07/12/2026",
+    "metas": "Metas de Questões e Pontuação por Fase (PDF), 07/12/2026: nomes das fases, questões por fase e meta diária de inéditas"
   },
 
   "datas": {
@@ -93,10 +94,14 @@
   },
 
   "fases": [
-    { "inicio": "2026-12-07", "fim": "2027-01-16", "nome": "Primeira passagem", "entrega": "Primeira passagem desejável; recuperar desde D0." },
-    { "inicio": "2027-01-17", "fim": "2027-02-05", "nome": "Consolidação", "entrega": "Consolidar; fechar pendências até o fim de janeiro." },
-    { "inicio": "2027-02-06", "fim": "2027-02-20", "nome": "Transferência", "entrega": "Transferência, erros residuais e calibração C/E." },
-    { "inicio": "2027-02-21", "fim": "2027-03-06", "nome": "Reta final", "entrega": "Lapidação, validação e redução final. Folgas consecutivas: alternar A/B diariamente." }
+    { "inicio": "2026-12-07", "fim": "2027-01-16", "nome": "Aquisição", "entrega": "Primeira passagem desejável; recuperar desde D0.",
+      "questoes": { "ineditas": 1600, "repetidas": 400, "liquidos": 800, "acerto": 75, "aproveitamento": 50 } },
+    { "inicio": "2027-01-17", "fim": "2027-02-05", "nome": "Consolidação e transferência", "entrega": "Consolidar; fechar pendências até o fim de janeiro.",
+      "questoes": { "ineditas": 1100, "repetidas": 600, "liquidos": 770, "acerto": 85, "aproveitamento": 70 } },
+    { "inicio": "2027-02-06", "fim": "2027-02-20", "nome": "Saturação adversarial", "entrega": "Transferência, erros residuais e calibração C/E.",
+      "questoes": { "ineditas": 600, "repetidas": 500, "liquidos": 510, "acerto": 92.5, "aproveitamento": 85 } },
+    { "inicio": "2027-02-21", "fim": "2027-03-06", "nome": "Lapidação final", "entrega": "Lapidação, validação e redução final. Folgas consecutivas: alternar A/B diariamente.",
+      "questoes": { "ineditas": 700, "repetidas": 500, "liquidos": 665, "acerto": 97.5, "aproveitamento": 95 } }
   ],
 
   "revisoes": {
@@ -113,6 +118,7 @@
       { "ate": 97, "acao": "Eliminar erros residuais e calibrar confiança." },
       { "ate": 100, "acao": "Validar em amostras amplas e espaçadas." }
     ],
-    "metasIniciais": { "porFolga": [60, 90], "porPlantao": [15, 25], "porCiclo": [150, 230] }
+    "metaDiaria": { "folga": 70, "plantao": 20 },
+    "totais": { "ineditas": 4000, "repetidas": 2000, "liquidos": 2745 }
   }
 }

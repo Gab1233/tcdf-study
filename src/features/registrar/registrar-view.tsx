@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import type { Store } from '@/data/v2/store';
-import { todayISO } from '@/domain/v2/dates';
+import { hoursMinutes, todayISO } from '@/domain/v2/dates';
 import { Button, Callout, Screen, Segmented, T } from '@/ui/kit';
 import { EssayForm } from './essay-form';
 import { ExamForm } from './exam-form';
-import type { EditTarget } from './logic';
+import type { EditTarget, StudyPreset } from './logic';
 import { ReviewTab } from './review-tab';
 import { StudyForm } from './study-form';
 import { useAsync } from './use-store';
@@ -20,6 +20,7 @@ export function RegistrarView({
   store,
   error,
   editing,
+  preset = null,
   onHistory,
   onEditEnd,
 }: {
@@ -27,13 +28,15 @@ export function RegistrarView({
   error: string | null;
   /** Registro aberto pelo Histórico para corrigir. */
   editing: EditTarget | null;
+  /** Estudo vindo do cronômetro da aba Hoje. */
+  preset?: StudyPreset | null;
   onHistory: () => void;
-  /** Sai da correção (a rota limpa os parâmetros). */
+  /** Sai da correção ou do estudo do cronômetro (a rota limpa os parâmetros). */
   onEditEnd: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('estudo');
   const [notice, setNotice] = useState<string | null>(null);
-  const shown: Tab = editing ? editing.tipo : tab;
+  const shown: Tab = editing ? editing.tipo : preset ? 'estudo' : tab;
 
   const pending = useAsync(store ? 'pendentes' : null, () =>
     store ? store.listPendingReviews() : Promise.resolve([]),
@@ -47,13 +50,18 @@ export function RegistrarView({
   // Ao abrir ou fechar uma correção, a página volta ao topo, onde ficam o aviso e o formulário.
   const scroll = useRef<ScrollView>(null);
   const toTop = () => scroll.current?.scrollTo({ y: 0, animated: false });
-  const editKey = editing ? `${editing.tipo}:${editing.id}` : null;
+  const editKey = editing
+    ? `${editing.tipo}:${editing.id}`
+    : preset
+      ? `cronometro:${preset.timerId}`
+      : null;
   useEffect(() => {
     if (editKey) scroll.current?.scrollTo({ y: 0, animated: false });
   }, [editKey]);
 
   const leaveEdit = (message: string) => {
     if (editing) setTab(editing.tipo);
+    if (preset) setTab('estudo');
     onEditEnd();
     setNotice(message || null);
     toTop();
@@ -77,7 +85,7 @@ export function RegistrarView({
           { id: 'discursiva', label: 'Discursiva' },
         ]}
         onChange={(id) => {
-          if (editing) onEditEnd();
+          if (editing || preset) onEditEnd();
           setTab(id);
           setNotice(null);
         }}
@@ -85,6 +93,10 @@ export function RegistrarView({
       {editing ? (
         <Callout tone="blue" icon="clock">
           Corrigindo um registro do Histórico. Salve, cancele ou apague no fim da página.
+        </Callout>
+      ) : preset ? (
+        <Callout tone="blue" icon="clock">
+          {`Do cronômetro: ${hoursMinutes(preset.minutes)}${preset.extra ? ' de estudo extra' : ''}. Confira, marque os subtópicos e salve; o cronômetro fecha ao salvar.`}
         </Callout>
       ) : null}
       {notice ? <Callout tone="primary">{notice}</Callout> : null}
@@ -94,6 +106,7 @@ export function RegistrarView({
         <StudyForm
           store={store}
           editId={editing?.tipo === 'estudo' ? editing.id : undefined}
+          preset={preset}
           onDone={leaveEdit}
           onSaved={reload}
         />

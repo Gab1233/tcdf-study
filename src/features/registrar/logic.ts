@@ -203,6 +203,51 @@ export function editTargetOf(tipo: string | undefined, id: string | undefined): 
   return { tipo, id };
 }
 
+/** Estudo que chega do cronômetro da aba Hoje, já com minutos e matéria. */
+export interface StudyPreset {
+  minutes: number;
+  frenteId: string | null;
+  topicRef: string | null;
+  extra: boolean;
+  /** Cronômetro que deu origem; ao salvar, ele é encerrado. */
+  timerId: string;
+}
+
+export type PresetParams = {
+  minutos?: string;
+  frente?: string;
+  topico?: string;
+  extra?: string;
+  cronometro?: string;
+};
+
+/** Parâmetros da rota /registrar para "Finalizar e registrar". */
+export function presetParams(p: StudyPreset): PresetParams {
+  return {
+    minutos: String(p.minutes),
+    cronometro: p.timerId,
+    ...(p.frenteId ? { frente: p.frenteId } : {}),
+    ...(p.topicRef ? { topico: p.topicRef } : {}),
+    ...(p.extra ? { extra: '1' } : {}),
+  };
+}
+
+/** Lê os parâmetros do cronômetro; descarta matéria ou tópico que não existam no concurso. */
+export function presetOf(p: PresetParams, c: Contest): StudyPreset | null {
+  if (!p.cronometro || !p.minutos || !/^\d{1,4}$/.test(p.minutos)) return null;
+  const minutes = Number(p.minutos);
+  if (minutes > 1440) return null;
+  const frente = p.frente ? c.frente(p.frente) : undefined;
+  const topic = frente && p.topico ? frente.topics.find((t) => t.ref === p.topico) : undefined;
+  return {
+    minutes,
+    frenteId: frente?.id ?? null,
+    topicRef: topic?.ref ?? null,
+    extra: p.extra === '1',
+    timerId: p.cronometro,
+  };
+}
+
 export const KIND_LABEL: Record<HistoryKind, string> = {
   estudo: 'Estudo',
   extra: 'Estudo extra',

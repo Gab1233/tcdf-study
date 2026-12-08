@@ -37,6 +37,35 @@ export interface Frente {
   /** Como aparece no seletor de matéria (ex.: "RLM — Raciocínio Lógico e Matemática"). */
   label: string;
   topics: EditalTopic[];
+  /** Folga em que a frente é estudada. */
+  dia: Variant;
+  minutosFolga: number;
+  /** Minutos extras na folga do outro dia (a "ponte"), quando houver. */
+  minutosPonte: number;
+}
+
+export type Variant = 'A' | 'B';
+
+/** Um item do roteiro do plantão (janela do dia, frentes, minutos). */
+export interface PlantaoItem {
+  janela: string;
+  minutos: number;
+  frentes: string[];
+  tarefa: string;
+}
+
+export interface Fase {
+  inicio: string;
+  fim: string;
+  nome: string;
+  entrega: string;
+  questoes: {
+    ineditas: number;
+    repetidas: number;
+    liquidos: number;
+    acerto: number;
+    aproveitamento: number;
+  };
 }
 
 export interface FaixaAcuracia {
@@ -72,6 +101,15 @@ export interface Contest {
   discursiva: Discursiva;
   reviewIntervals: number[];
   faixasAcuracia: FaixaAcuracia[];
+  datas: { inicioPlano: string; prova: string };
+  ciclo: {
+    minutosFolga: number;
+    minutosPlantao: number;
+    plantoes: Record<Variant, PlantaoItem[]>;
+  };
+  fases: Fase[];
+  /** Meta de questões inéditas por dia (PDF de metas). */
+  metaDiaria: { folga: number; plantao: number };
   frente(id: string): Frente | undefined;
   topic(ref: string): EditalTopic | undefined;
   item(ref: string): EditalItem | undefined;
@@ -115,6 +153,9 @@ export function buildContest(c: ContestJson, e: EditalJson): Contest {
     topics: f.edital.flatMap((ref) =>
       ref.includes('/') ? [topicByRef.get(ref)!] : topics.filter((t) => t.materiaRef === ref),
     ),
+    dia: f.dia as Variant,
+    minutosFolga: f.minutosFolga,
+    minutosPonte: ('minutosPonteB' in f ? f.minutosPonteB : 0) ?? 0,
   }));
   const frenteByTopic = new Map(frentes.flatMap((f) => f.topics.map((t) => [t.ref, f] as const)));
 
@@ -145,6 +186,14 @@ export function buildContest(c: ContestJson, e: EditalJson): Contest {
     },
     reviewIntervals: c.revisoes.intervalosDias,
     faixasAcuracia: c.questoes.faixasAcuracia,
+    datas: { inicioPlano: c.datas.inicioPlano, prova: c.datas.prova },
+    ciclo: {
+      minutosFolga: c.ciclo.minutosFolga,
+      minutosPlantao: c.ciclo.minutosPlantao,
+      plantoes: c.ciclo.plantoes,
+    },
+    fases: c.fases,
+    metaDiaria: c.questoes.metaDiaria,
     frente: (id) => frentes.find((f) => f.id === id),
     topic: (ref) => topicByRef.get(ref),
     item: (ref) => itemByRef.get(ref),
