@@ -63,8 +63,8 @@ export function HojeView({
     ]);
     return { days, studies, lots, doneReviews, pending };
   });
-  const { reload, refreshIfStale } = data;
-  useFocusEffect(refreshIfStale);
+  const { reload } = data;
+  useFocusEffect(reload);
   const timer = useTimer(store);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);

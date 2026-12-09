@@ -31,7 +31,9 @@ As decisões e as etapas estão em [`docs/v2/PLANO.md`](docs/v2/PLANO.md): leia 
 - `npm test`: só o Vitest. `npm run lint`: só o ESLint. `npm run format`: formata o código.
 - `npm run contest:build` gera `edital.json` a partir do texto. `npm run contest:check` confere o pacote.
 - `npm run export:check -- <arquivo>` confere uma exportação JSON (v1 ou v2) sem mostrar o conteúdo.
-- `npm run update:android -- --message "..."`: envia atualização OTA pelo EAS Update para o canal `production`.
+- `npm run update:android -- --message "..."`: envia atualização OTA pelo EAS Update para o canal
+  `production` (só Android, com as variáveis do ambiente production do EAS). Só JS: mudança de
+  pacote nativo pede APK novo com outra `version`.
 
 ## Regras
 

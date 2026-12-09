@@ -2,7 +2,7 @@
   "expo": {
     "name": "CONFEF Study",
     "slug": "tcdf-study",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },

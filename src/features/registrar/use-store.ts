@@ -1,10 +1,9 @@
-// Acesso aos registros da v2 a partir das telas, com cache compartilhado e metas por conta.
+// Acesso aos registros da v2 a partir das telas, com as metas da conta conectada.
 import {
   useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -28,35 +27,15 @@ import { useAuth } from '@/providers/auth-provider';
 export const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : 'Algo deu errado. Tente de novo.';
 
-const CACHE_TTL_MS = 60_000;
-const cache = new Map<string, { data: unknown; at: number }>();
-let cacheOwner: string | null = null;
-let cacheVersion = 0;
-const cacheListeners = new Set<() => void>();
-
-const subscribeCache = (l: () => void) => {
-  cacheListeners.add(l);
-  return () => {
-    cacheListeners.delete(l);
-  };
-};
-const getCacheVersion = () => cacheVersion;
-
-/** Limpa o cache de leituras e notifica hooks ativos para recarregar. */
-export function invalidateStoreCache() {
-  cache.clear();
-  cacheVersion += 1;
-  cacheListeners.forEach((l) => l());
-}
-
-/** Conta cujas metas editadas já foram carregadas. */
+/** Conta conectada e conta cujas metas editadas já foram carregadas. */
+let goalsOwner: string | null = null;
 let goalsLoadedFor: string | null = null;
 
+/** Ao trocar de conta, volta às metas do plano até carregar as da conta nova. */
 function switchAccount(userId: string | null) {
-  if (cacheOwner === userId) return;
-  cacheOwner = userId;
+  if (goalsOwner === userId) return;
+  goalsOwner = userId;
   goalsLoadedFor = null;
-  invalidateStoreCache();
   setGoals(PLAN_GOALS);
 }
 
@@ -67,7 +46,7 @@ export function useStore(): { store: Store | null; error: string | null } {
   const value = useMemo(() => {
     if (!userId) return { store: null, error: 'Entre na sua conta para registrar.' };
     try {
-      return { store: openStore(userId, activeContest.id, invalidateStoreCache), error: null };
+      return { store: openStore(userId, activeContest.id), error: null };
     } catch (error) {
       return { store: null, error: messageOf(error) };
     }
@@ -78,13 +57,13 @@ export function useStore(): { store: Store | null; error: string | null } {
     if (!store || !userId) return;
     store.getSetting<unknown>(GOALS_KEY).then(
       (saved) => {
-        if (cacheOwner !== userId) return;
+        if (goalsOwner !== userId) return;
         const goals = checkGoals(saved, activeContest.fases.length);
         setGoals(goals ?? PLAN_GOALS);
         goalsLoadedFor = userId;
       },
       () => {
-        if (cacheOwner === userId) goalsLoadedFor = null;
+        if (goalsOwner === userId) goalsLoadedFor = null;
       },
     );
   }, [store, userId]);
@@ -118,77 +97,42 @@ export function useGoals(): Goals {
 }
 
 interface AsyncState<T> {
-  scopedKey: string | null;
+  key: string | null;
   data: T | undefined;
   error: string | null;
 }
 
 /**
- * Carrega dados assíncronos com cache em memória compartilhado entre abas.
- * Toda mutação via Store invalida o cache automaticamente; `reload()` força nova leitura e
- * `refreshIfStale()` só recarrega se o dado tiver mais de 60s ou não estiver em cache.
+ * Carrega dados assíncronos. `key` descreve o que é carregado (ex.: `fila:${refs}`): quando muda,
+ * carrega de novo e os dados antigos deixam de valer. `null` não carrega nada.
  */
 export function useAsync<T>(key: string | null, load: () => Promise<T>) {
-  const { user } = useAuth();
-  const version = useSyncExternalStore(subscribeCache, getCacheVersion, getCacheVersion);
-  const scopedKey = key === null ? null : `${user?.id ?? ''}:${key}`;
-  const cached = scopedKey
-    ? (cache.get(scopedKey) as { data: T; at: number } | undefined)
-    : undefined;
-
-  const [state, setState] = useState<AsyncState<T>>({
-    scopedKey: null,
-    data: undefined,
-    error: null,
-  });
+  const [state, setState] = useState<AsyncState<T>>({ key: null, data: undefined, error: null });
   const [tick, setTick] = useState(0);
   const start = useEffectEvent(() => load());
-  const forceNext = useRef(false);
 
   useEffect(() => {
-    if (scopedKey === null) return;
-    const hit = cache.get(scopedKey) as { data: T; at: number } | undefined;
-    if (hit && !forceNext.current) return;
-    forceNext.current = false;
+    if (key === null) return;
     let alive = true;
     start().then(
       (data) => {
-        cache.set(scopedKey, { data, at: Date.now() });
-        if (alive) setState({ scopedKey, data, error: null });
+        if (alive) setState({ key, data, error: null });
       },
       (error) => {
-        if (alive) setState({ scopedKey, data: undefined, error: messageOf(error) });
+        if (alive) setState({ key, data: undefined, error: messageOf(error) });
       },
     );
     return () => {
       alive = false;
     };
-  }, [scopedKey, version, tick]);
+  }, [key, tick]);
 
-  const reload = useCallback(() => {
-    if (scopedKey) cache.delete(scopedKey);
-    forceNext.current = true;
-    setTick((t) => t + 1);
-  }, [scopedKey]);
-
-  const refreshIfStale = useCallback(() => {
-    if (!scopedKey) return;
-    const hit = cache.get(scopedKey);
-    if (!hit || Date.now() - hit.at >= CACHE_TTL_MS) {
-      forceNext.current = true;
-      setTick((t) => t + 1);
-    }
-  }, [scopedKey]);
-
-  if (cached) {
-    return { data: cached.data, error: null, loading: false, reload, refreshIfStale };
-  }
-  const current = scopedKey !== null && state.scopedKey === scopedKey;
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+  const current = key !== null && state.key === key;
   return {
     data: current ? state.data : undefined,
     error: current ? state.error : null,
-    loading: scopedKey !== null && !current,
+    loading: key !== null && !current,
     reload,
-    refreshIfStale,
   };
 }

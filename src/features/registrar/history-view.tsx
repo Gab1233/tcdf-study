@@ -87,7 +87,7 @@ export function HistoryView({
     return { items, dayLogs };
   };
   const history = useAsync(store ? `historico:${from}:${today}` : null, load);
-  useFocusEffect(history.refreshIfStale);
+  useFocusEffect(history.reload);
 
   const groups = history.data
     ? groupByDay(

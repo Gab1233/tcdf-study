@@ -90,7 +90,7 @@ export function diagnosticSections(i: DiagnosticInput): { title: string; lines: 
   const planned = plannedIn(c, data.days, r);
   const done = doneIn(data, r);
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '—');
-  const kindBuckets = [
+  const kinds = [
     {
       name: 'Folgas A',
       match: (d: { kind: string; variant: string }) => d.kind === 'FOLGA' && d.variant === 'A',
@@ -100,17 +100,12 @@ export function diagnosticSections(i: DiagnosticInput): { title: string; lines: 
       match: (d: { kind: string; variant: string }) => d.kind === 'FOLGA' && d.variant === 'B',
     },
     { name: 'Plantões', match: (d: { kind: string }) => d.kind === 'PLANTAO' },
-  ];
-  let doneMarked = 0;
-  const kinds = kindBuckets.map((k) => {
+  ].map((k) => {
     const days = data.days.filter((d) => inRange(d.day, r) && k.match(d));
     const p = days.reduce((n, d) => n + plannedIn(c, [d], { from: d.day, to: d.day }).total, 0);
     const f = days.reduce((n, d) => n + doneIn(data, { from: d.day, to: d.day }).plan, 0);
-    doneMarked += f;
     return days.length ? `${k.name} ${hoursMinutes(f)} de ${hoursMinutes(p)}` : null;
   });
-  const unmarkedDone = Math.max(0, done.plan - doneMarked);
-  if (unmarkedDone > 0) kinds.push(`Sem marcação ${hoursMinutes(unmarkedDone)}`);
   add(
     'exec',
     [

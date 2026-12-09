@@ -308,10 +308,10 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - botão redondo no topo da aba Hoje (lua/sol) troca entre claro e escuro; sem modo
      automático, a pedido do dono; começa no claro e a escolha fica guardada no aparelho;
    - cores escuras com os mesmos tons do esboço (`src/ui/palette.ts`), contraste conferido;
-     todas as telas novas leem as cores pelo tema (`themedStyles`/`themed`); avisos e
+     todas as telas leem as cores pelo tema (`useTheme`/`createThemedStyles`); avisos e
      seletores do sistema acompanham o modo;
-   - trocar o modo refaz as telas e volta para a aba Hoje (onde fica o botão);
-   - as telas antigas que ainda existem (Conta sem login, carregamento) continuam claras.
+   - desde a auditoria de 09/12, trocar o modo repinta as telas na hora, sem voltar para Hoje;
+     a tela de login e a de carregamento também seguem o modo.
 
 ## Pendências combinadas e auditoria (09/12/2026)
 
@@ -319,5 +319,23 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - **Banco e segurança (`supabase/migrations/20261209001500_v2_security_rpcs.sql`)**: trigger cross-tenant `v2_spaced_reviews_guard` (impede referenciar `previous_id` ou `source_study_log_id` de outro usuário/concurso), imutabilidade de `user_id`/`contest_id` e 3 RPCs transacionais (`v2_register_study`, `v2_edit_study`, `v2_complete_review`) com fallback seguro no `store.ts`.
    - **Limpeza do legado TCE-GO**: removidas as rotas, catálogos (`17 mil` linhas), repositórios, componentes e scripts antigos; criada a tela v2 de login/cadastro (`src/features/conta/conta-view.tsx`) e `AuthLoadingScreen` v2 (`src/ui/auth-loading-screen.tsx`).
    - **EAS Update (SDK 57)**: `expo-updates` configurado com `runtimeVersion: { policy: "appVersion" }`, `updates.url`, canal `production` no `eas.json` e script `npm run update:android` + botão manual em `Mais › Conta`.
-   - **Tema e cache**: tema migrado para React Context (`ThemeProvider` + `createThemedStyles`, sem Proxy nem desmontar a árvore ao trocar claro/escuro e sem divergence na Web SSR); cache em memória compartilhado entre abas com invalidação automática em toda mutação e reset de metas ao trocar de conta.
+   - **Tema e metas**: tema migrado para React Context (`ThemeProvider` + `createThemedStyles`, sem Proxy nem desmontar a árvore ao trocar claro/escuro e sem divergence na Web SSR); metas voltam às do plano ao trocar de conta. (A memória das telas entre abas que veio junto foi desfeita na etapa 11.)
    - **Correções funcionais**: trajetória semanal alinhada a blocos de 8 dias (`WEEK_DAYS`), consulta de Progresso/Diário incluindo datas anteriores ao `inicioPlano`, cronômetro serializado que bloqueia navegação se falhar offline, reset de `nextDue` ao trocar avaliação na Revisão, remoção de lotes órfãos no Estudo, preservação do valor `0` em Simulado/Discursiva e campo de observações/anotações.
+11. ✅ Revisão da auditoria pelo Claude, com ok do dono (09/12/2026):
+   - desfeito a pedido do dono:
+     - a memória das telas entre abas: cada aba volta a recarregar ao ser aberta (cada toque no
+       cronômetro apagava essa memória inteira, então ela não ajudava);
+     - a atividade volta a ser limpa depois de salvar um estudo;
+     - sai a linha "Sem marcação" do Diagnóstico;
+   - corrigido: estudo novo voltou a tirar a situação do subtópico desmarcado no formulário (a
+     auditoria só fazia isso ao corrigir um estudo);
+   - `npm run update:android` passa a pegar as variáveis do ambiente production do EAS (as mesmas
+     do APK) e a mandar só para Android.
+   - `@expo/ui`, `expo-sharing` e `expo-splash-screen` nas versões esperadas do SDK 57 e versão do
+     app 1.0.1 (runtime novo do EAS Update). O dono não chegou a instalar o APK 6; o APK novo
+     (chamado por ele de 6.1) sai com versionCode 7.
+
+## Pendências combinadas (não esquecer)
+
+- Testar no celular pelo Expo Go antes de publicar.
+- Um comando só para publicar: check, Web e atualização do celular.

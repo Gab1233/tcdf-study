@@ -86,7 +86,7 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
       return { days, studies, lots, doneReviews, pending, exams, essays, edital, journal };
     },
   );
-  useFocusEffect(data.refreshIfStale);
+  useFocusEffect(data.reload);
 
   const [view, setView] = useState<'geral' | 'materias'>('geral');
   const [diag, setDiag] = useState(false);

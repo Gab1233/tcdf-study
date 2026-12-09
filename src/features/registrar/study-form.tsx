@@ -279,6 +279,7 @@ function StudyBody({
       setMinutes('');
       setNotes('');
       setSource('');
+      setActivity(null);
       setMessage({ tone: 'primary', text });
       queue.reload();
       progress.reload();

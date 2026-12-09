@@ -331,21 +331,4 @@ describe('Progresso › prioridade, projeção e trajetória', () => {
     ).toEqual([{ day: '2027-01-17', net: 25 }]);
     expect(thousands(2745)).toBe('2.745');
   });
-
-  it('diagnóstico mostra tempo em dias sem marcação para fechar a soma', () => {
-    const secs = diagnosticSections({
-      c,
-      data: {
-        ...data,
-        studies: [...data.studies, study('2026-12-11', 'rlm', 45)],
-      },
-      journal: [],
-      range: { from: '2026-12-07', to: '2026-12-11' },
-      period: '8d',
-      today: '2026-12-11',
-      sections: new Set(['exec']),
-      question: '',
-    });
-    expect(secs[0].lines[1]).toContain('Sem marcação 0h45');
-  });
 });

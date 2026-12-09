@@ -72,6 +72,15 @@ describe('Registrar > Estudo', () => {
     ]);
   });
 
+  it('estudo novo tira a situação do subtópico desmarcado no formulário', async () => {
+    await store.setEditalStatus('18.2.2.2/1.1', 'INICIADO');
+    await store.registerStudy(rlm(), {
+      reviewIntervals: INTERVALS,
+      clearedStatuses: ['18.2.2.2/1.1'],
+    });
+    expect(await store.listEditalProgress()).toEqual([]);
+  });
+
   it('revisão livre soma tempo e questões mas não cria revisão', async () => {
     const result = await store.registerStudy(rlm({ activity: 'REVISAO_LIVRE' }), {
       reviewIntervals: INTERVALS,
@@ -374,8 +383,7 @@ describe('demais registros', () => {
     expect(after?.lots[0].correct).toBe(7);
   });
 
-  it('isola mutações por contest_id e dispara onMutate', async () => {
-    let mutations = 0;
+  it('isola mutações por contest_id', async () => {
     const otherStore = createStore(fake as unknown as SupabaseClient, {
       userId: USER,
       contestId: 'outro-concurso',
@@ -383,9 +391,6 @@ describe('demais registros', () => {
     const trackedStore = createStore(fake as unknown as SupabaseClient, {
       userId: USER,
       contestId: CONTEST,
-      onMutate: () => {
-        mutations += 1;
-      },
     });
     const otherExam = await otherStore.saveExam({
       examDate: '2026-12-20',
@@ -397,7 +402,6 @@ describe('demais registros', () => {
     });
     await trackedStore.deleteExam(otherExam.id);
     expect(await otherStore.getExam(otherExam.id)).not.toBeNull();
-    expect(mutations).toBe(1);
   });
 
   it('usa RPC transacional quando disponível no banco', async () => {

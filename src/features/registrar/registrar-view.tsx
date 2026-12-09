@@ -42,8 +42,8 @@ export function RegistrarView({
   const pending = useAsync(store ? 'pendentes' : null, () =>
     store ? store.listPendingReviews() : Promise.resolve([]),
   );
-  const { reload, refreshIfStale } = pending;
-  useFocusEffect(refreshIfStale);
+  const { reload } = pending;
+  useFocusEffect(reload);
 
   const today = useToday();
   const due = (pending.data ?? []).filter((r) => r.dueOn <= today).length;
