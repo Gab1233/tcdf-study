@@ -1,20 +1,21 @@
 // Aba Hoje da v2 (esboço Main.dc.html): folga ou plantão, feito × previsto, cronômetro,
 // estudo extra e o roteiro do dia. A rota fica em src/app/(tabs)/index.tsx.
 import { useFocusEffect } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
 import type { DayKind } from '@/data/v2/types';
-import { hoursMinutes, todayISO } from '@/domain/v2/dates';
+import { hoursMinutes } from '@/domain/v2/dates';
 import { clock, elapsedMs, timerMinutes, type TimerTarget } from '@/domain/v2/timer';
 import { presetParams, type PresetParams } from '@/features/registrar/logic';
 import { messageOf, useAsync, useGoals } from '@/features/registrar/use-store';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Card, Chips, Screen, Segmented, Select, T } from '@/ui/kit';
 import { SchemeButton } from '@/ui/scheme-button';
-import { colors, fonts, themedStyles } from '@/ui/theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles } from '@/ui/theme';
+import { useToday } from '@/ui/use-today';
 import {
   cycleOf,
   dayName,
@@ -46,7 +47,9 @@ export function HojeView({
   /** "Finalizar e registrar": abre Registrar › Estudo com os minutos do cronômetro. */
   onRegister: (params: PresetParams) => void;
 }) {
-  const today = todayISO();
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const today = useToday();
   const goals = useGoals();
   const from = contest.datas.inicioPlano < today ? contest.datas.inicioPlano : today;
   const data = useAsync(store ? `hoje:${today}` : null, async () => {
@@ -60,8 +63,8 @@ export function HojeView({
     ]);
     return { days, studies, lots, doneReviews, pending };
   });
-  const { reload } = data;
-  useFocusEffect(reload);
+  const { reload, refreshIfStale } = data;
+  useFocusEffect(refreshIfStale);
   const timer = useTimer(store);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -219,6 +222,7 @@ export function HojeView({
 
       {timer.timer ? (
         <TimerCard
+          key={timer.timer.id}
           state={timer.timer}
           now={timer.now}
           onPause={timer.pause}
@@ -262,6 +266,7 @@ function Bar({
   height?: number;
   label: string;
 }) {
+  const s = useThemedStyles(styles);
   const pct = total > 0 ? Math.min(100, Math.round((100 * value) / total)) : 0;
   return (
     <View
@@ -288,6 +293,8 @@ function PlayButton({
   size?: number;
   disabled?: boolean;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   return (
     <Pressable
       role="button"
@@ -322,7 +329,14 @@ function TimerCard({
   onFinish: () => void;
   onDiscard: () => void;
 }) {
+  const s = useThemedStyles(styles);
   const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const id = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(id);
+  }, [armed]);
+
   const running = Boolean(state.runningSince);
   const topic = state.topicRef ? contest.topic(state.topicRef) : undefined;
   const side = [state.extra ? 'extra' : null, running ? null : 'pausado']
@@ -373,7 +387,14 @@ function TimerCard({
         <Pressable
           role="button"
           aria-label={armed ? 'Toque de novo para descartar' : 'Descartar'}
-          onPress={() => (armed ? onDiscard() : setArmed(true))}
+          onPress={() => {
+            if (armed) {
+              setArmed(false);
+              onDiscard();
+            } else {
+              setArmed(true);
+            }
+          }}
           style={s.discard}
         >
           <Text style={s.discardText}>{armed ? 'Toque de novo para descartar' : 'Descartar'}</Text>
@@ -390,6 +411,8 @@ function ExtraCard({
   locked: boolean;
   onStart: (target: TimerTarget) => void;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const [open, setOpen] = useState(false);
   const [bloco, setBloco] = useState(contest.blocos[0].id);
   const [frenteId, setFrenteId] = useState<string | null>(null);
@@ -486,6 +509,7 @@ function PlanList({
   locked: boolean;
   onStart: (item: PlanItem) => void;
 }) {
+  const s = useThemedStyles(styles);
   const folga = kind === 'FOLGA';
   return (
     <View style={{ gap: 8 }}>
@@ -538,7 +562,7 @@ function PlanList({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   topDate: { fontSize: 13, color: colors.muted },
   topCount: { fontSize: 13, fontFamily: fonts.semibold, color: colors.ink },

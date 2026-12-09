@@ -4,21 +4,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-import type { Scheme } from './theme';
+import { parseScheme, type Scheme } from './palette';
 
-export const SCHEME_KEY = 'tema';
+export { parseScheme };
 
-export const parseScheme = (value: unknown): Scheme => (value === 'dark' ? 'dark' : 'light');
+const SCHEME_KEY = 'tema';
 
-/** Na Web o valor sai na hora do localStorage (sem piscar claro antes do escuro). */
-function readWeb(): Scheme | null {
-  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') {
-    return Platform.OS === 'web' ? 'light' : null;
-  }
-  return parseScheme(localStorage.getItem(SCHEME_KEY));
-}
-
-let chosen: Scheme | null = readWeb();
+// Na Web inicia em 'light' para bater com o HTML estático do SSG e ler o valor salvo após montar.
+let chosen: Scheme | null = Platform.OS === 'web' ? 'light' : null;
 let loading = false;
 const listeners = new Set<() => void>();
 
@@ -35,11 +28,11 @@ const subscribe = (l: () => void) => {
 };
 const snapshot = () => chosen;
 
-/** Modo escolhido; `null` enquanto o aparelho ainda não respondeu. */
+/** Modo escolhido; `null` enquanto o aparelho ainda não respondeu no nativo. */
 export function useChosenScheme(): Scheme | null {
   const value = useSyncExternalStore(subscribe, snapshot, snapshot);
   useEffect(() => {
-    if (chosen !== null || loading) return;
+    if (loading) return;
     loading = true;
     AsyncStorage.getItem(SCHEME_KEY).then(
       (v) => publish(parseScheme(v)),
@@ -51,6 +44,7 @@ export function useChosenScheme(): Scheme | null {
 
 /** Troca o modo e guarda no aparelho. */
 export function setChosenScheme(next: Scheme) {
+  loading = true;
   publish(next);
   void AsyncStorage.setItem(SCHEME_KEY, next).catch(() => undefined);
 }

@@ -3,6 +3,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import MIGRATION from '../supabase/migrations/20261208001400_v2_registros.sql?raw';
+import MIGRATION_SECURITY from '../supabase/migrations/20261209001500_v2_security_rpcs.sql?raw';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
@@ -47,6 +48,7 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(SUPABASE_STUB);
   await db.exec(MIGRATION);
+  await db.exec(MIGRATION_SECURITY);
 });
 
 describe('migração v2 (registros)', () => {
@@ -220,5 +222,257 @@ describe('migração v2 (registros)', () => {
         `insert into edital_progress (contest_id, subtopic_ref, status) values ('CONFEF 412', 'x', 'INICIADO')`,
       ),
     ).rejects.toThrow(/check/);
+  });
+
+  it('bloqueia previous_id e source_study_log_id de outro usuário ou concurso sem DoS', async () => {
+    const studyA = await newStudy(A, '2026-12-08', 'rlm');
+    const revA = (
+      await as(
+        A,
+        `insert into spaced_reviews (contest_id, frente_id, subtopic_ref, interval_days, due_on, source_study_log_id)
+         values ($1, 'rlm', '18.2.2.2/8.1', 1, '2026-12-09', $2) returning id`,
+        [C, studyA],
+      )
+    ).rows[0].id as string;
+
+    // B tenta apontar previous_id para a revisão de A (e depois source_study_log_id para o estudo de A).
+    await expect(
+      as(
+        B,
+        `insert into spaced_reviews (contest_id, frente_id, subtopic_ref, interval_days, due_on, previous_id)
+         values ($1, 'rlm', '18.2.2.2/8.1', 3, '2026-12-12', $2)`,
+        [C, revA],
+      ),
+    ).rejects.toThrow(/Revisão anterior não encontrada/);
+
+    await expect(
+      as(
+        B,
+        `insert into spaced_reviews (contest_id, frente_id, subtopic_ref, interval_days, due_on, previous_id)
+         values ($1, 'rlm', '18.2.2.2/8.1', 3, '2026-12-12', '00000000-0000-4000-8000-999999999999')`,
+        [C],
+      ),
+    ).rejects.toThrow(/Revisão anterior não encontrada/);
+
+    await expect(
+      as(
+        B,
+        `insert into spaced_reviews (contest_id, frente_id, subtopic_ref, interval_days, due_on, source_study_log_id)
+         values ($1, 'rlm', '18.2.2.2/8.2', 1, '2026-12-09', $2)`,
+        [C, studyA],
+      ),
+    ).rejects.toThrow(/Estudo de origem não encontrado/);
+
+    // A continua podendo concluir sua revisão e criar a próxima normalmente (sem DoS no UNIQUE).
+    await as(
+      A,
+      `update spaced_reviews set done_on = '2026-12-09', mode = 'MEMORIA', rating = 'FORTE' where id = $1`,
+      [revA],
+    );
+    const nextA = await as(
+      A,
+      `insert into spaced_reviews (contest_id, frente_id, subtopic_ref, interval_days, due_on, previous_id, source_study_log_id)
+       values ($1, 'rlm', '18.2.2.2/8.1', 3, '2026-12-12', $2, $3) returning id`,
+      [C, revA, studyA],
+    );
+    expect(nextA.rows).toHaveLength(1);
+  });
+
+  it('impede alterar contest_id após a criação em study_logs, question_logs e spaced_reviews', async () => {
+    const studyId = await newStudy(A, '2026-12-08', 'rlm');
+    const lotId = (
+      await as(
+        A,
+        `insert into question_logs (contest_id, study_log_id, origin, correct) values ($1, $2, 'INEDITA', 3) returning id`,
+        [C, studyId],
+      )
+    ).rows[0].id;
+    const revId = (
+      await as(
+        A,
+        `insert into spaced_reviews (contest_id, frente_id, subtopic_ref, interval_days, due_on, source_study_log_id)
+         values ($1, 'rlm', '18.2.2.2/9.1', 1, '2026-12-09', $2) returning id`,
+        [C, studyId],
+      )
+    ).rows[0].id;
+
+    await expect(
+      as(A, `update study_logs set contest_id = 'outro' where id = $1`, [studyId]),
+    ).rejects.toThrow(/não pode ser alterado/);
+    await expect(
+      as(A, `update question_logs set contest_id = 'outro' where id = $1`, [lotId]),
+    ).rejects.toThrow(/outro usuário ou concurso|não pode ser alterado/);
+    await expect(
+      as(A, `update spaced_reviews set contest_id = 'outro' where id = $1`, [revId]),
+    ).rejects.toThrow(/não pode ser alterado/);
+  });
+
+  it('RPCs transacionais salvam e fazem rollback atômico sem perder dados', async () => {
+    const reg = await as(
+      A,
+      `select public.v2_register_study($1, $2::jsonb, $3::jsonb, $4::jsonb, 1) as res`,
+      [
+        C,
+        JSON.stringify({
+          study_date: '2026-12-10',
+          frente_id: 'afo',
+          topic_ref: '18.2.5.13/1',
+          subtopic_refs: ['18.2.5.13/1.1'],
+          minutes: 60,
+          activity: 'QUESTOES',
+          extra: false,
+          notes: 'ok',
+        }),
+        JSON.stringify([
+          {
+            subtopic_ref: '18.2.5.13/1.1',
+            origin: 'INEDITA',
+            correct: 8,
+            wrong: 2,
+            blank: 0,
+            source: null,
+          },
+        ]),
+        JSON.stringify({ '18.2.5.13/1.1': 'INICIADO' }),
+      ],
+    );
+    const created = reg.rows[0].res;
+    expect(created.study.minutes).toBe(60);
+    expect(created.lots).toHaveLength(1);
+    expect(created.reviews).toHaveLength(1);
+
+    // Se v2_edit_study falhar no insert do novo lote (0/0/0), os lotes antigos NÃO se perdem.
+    await expect(
+      as(
+        A,
+        `select public.v2_edit_study($1, $2::uuid, $3::jsonb, $4::jsonb, $5::jsonb, $6::text[], 1)`,
+        [
+          C,
+          created.study.id,
+          JSON.stringify({
+            study_date: '2026-12-10',
+            frente_id: 'afo',
+            topic_ref: '18.2.5.13/1',
+            subtopic_refs: ['18.2.5.13/1.1'],
+            minutes: 90,
+            activity: 'QUESTOES',
+            extra: false,
+            notes: 'falha',
+          }),
+          JSON.stringify([
+            {
+              subtopic_ref: '18.2.5.13/1.1',
+              origin: 'INEDITA',
+              correct: 0,
+              wrong: 0,
+              blank: 0,
+              source: null,
+            },
+          ]),
+          '{}',
+          [],
+        ],
+      ),
+    ).rejects.toThrow(/question_logs_not_empty/);
+
+    const intactStudy = await as(A, `select minutes from study_logs where id = $1`, [
+      created.study.id,
+    ]);
+    const intactLots = await as(A, `select correct from question_logs where study_log_id = $1`, [
+      created.study.id,
+    ]);
+    expect(intactStudy.rows[0].minutes).toBe(60);
+    expect(intactLots.rows.map((r) => r.correct)).toEqual([8]);
+
+    // Edição válida substitui lote, limpa status removido e retorna tudo consistente.
+    const edited = await as(
+      A,
+      `select public.v2_edit_study($1, $2::uuid, $3::jsonb, $4::jsonb, '{}'::jsonb, $5::text[], 1) as res`,
+      [
+        C,
+        created.study.id,
+        JSON.stringify({
+          study_date: '2026-12-10',
+          frente_id: 'afo',
+          topic_ref: '18.2.5.13/1',
+          subtopic_refs: ['18.2.5.13/1.1'],
+          minutes: 90,
+          activity: 'MISTO',
+          extra: false,
+          notes: 'corrigido',
+        }),
+        JSON.stringify([
+          {
+            subtopic_ref: '18.2.5.13/1.1',
+            origin: 'INEDITA',
+            correct: 9,
+            wrong: 1,
+            blank: 0,
+            source: null,
+          },
+        ]),
+        ['18.2.5.13/1.1'],
+      ],
+    );
+    expect(edited.rows[0].res.study.minutes).toBe(90);
+    expect(edited.rows[0].res.lots[0].correct).toBe(9);
+    const progAfter = await as(
+      A,
+      `select 1 from edital_progress where contest_id = $1 and subtopic_ref = '18.2.5.13/1.1'`,
+      [C],
+    );
+    expect(progAfter.rows).toHaveLength(0);
+
+    // Concluir revisão via RPC com lote inválido faz rollback completo (revisão segue pendente).
+    const revId = created.reviews[0].id as string;
+    await expect(
+      as(
+        A,
+        `select public.v2_complete_review($1, $2::uuid, '2026-12-11', 20, 'QUESTOES', true, 'FORTE', null, $3::jsonb, 3, null)`,
+        [
+          C,
+          revId,
+          JSON.stringify([
+            {
+              subtopic_ref: '18.2.5.13/1.1',
+              origin: 'INEDITA',
+              correct: 0,
+              wrong: 0,
+              blank: 0,
+              source: null,
+            },
+          ]),
+        ],
+      ),
+    ).rejects.toThrow(/question_logs_not_empty/);
+    const stillPending = await as(A, `select done_on from spaced_reviews where id = $1`, [revId]);
+    expect(stillPending.rows[0].done_on).toBeNull();
+
+    // Conclusão válida via RPC.
+    const doneRes = (
+      await as(
+        A,
+        `select public.v2_complete_review($1, $2::uuid, '2026-12-11', 20, 'QUESTOES', true, 'FORTE', 'boa', $3::jsonb, 3, null) as res`,
+        [
+          C,
+          revId,
+          JSON.stringify([
+            {
+              subtopic_ref: '18.2.5.13/1.1',
+              origin: 'INEDITA',
+              correct: 9,
+              wrong: 1,
+              blank: 0,
+              source: null,
+            },
+          ]),
+        ],
+      )
+    ).rows[0].res;
+    expect(doneRes.review.done_on).toBe('2026-12-11');
+    expect(doneRes.review.notes).toBe('boa');
+    expect(doneRes.lots).toHaveLength(1);
+    expect(doneRes.next.interval_days).toBe(3);
+    expect(doneRes.next.due_on).toBe('2026-12-14');
   });
 });

@@ -12,8 +12,11 @@ import type {
   StudyInput,
   StudyLog,
 } from '@/data/v2/types';
-import { addDays, dayMonth, dayTitle, todayISO } from '@/domain/v2/dates';
+import { addDays, dayMonth, dayTitle } from '@/domain/v2/dates';
 import { accuracy, band, bandRange, gross, net, percent, signed, sum } from '@/domain/v2/questions';
+import { parseTimer, TIMER_KEY } from '@/domain/v2/timer';
+import { refreshTimer } from '@/features/hoje/timer-store';
+import { useAuth } from '@/providers/auth-provider';
 import { DateField } from '@/ui/date-field';
 import { Icon } from '@/ui/icons';
 import {
@@ -33,9 +36,8 @@ import {
   T,
   Tick,
 } from '@/ui/kit';
-import { colors, fonts, themedStyles } from '@/ui/theme';
-import { parseTimer, TIMER_KEY } from '@/domain/v2/timer';
-import { refreshTimer } from '@/features/hoje/timer-store';
+import { createThemedStyles, fonts, useTheme, useThemedStyles } from '@/ui/theme';
+import { useToday } from '@/ui/use-today';
 import {
   ACTIVITY_LABEL,
   joinPt,
@@ -62,6 +64,7 @@ const STATUSES = (['INICIADO', 'CONSOLIDADO', 'DOMINADO'] as const).map((id) => 
   id,
   label: STATUS_LABEL[id],
 }));
+const BANCA = contest.banca.replace(/^Instituto\s+/, '');
 
 interface Draft {
   subtopicRef: string | null;
@@ -86,6 +89,7 @@ interface Props {
 }
 
 export function StudyForm({ store, editId, preset = null, onDone, onSaved }: Props) {
+  const { colors } = useTheme();
   const loaded = useAsync(`estudo:${editId ?? ''}`, () =>
     editId ? store.getStudy(editId) : Promise.resolve(null),
   );
@@ -113,7 +117,10 @@ function StudyBody({
   onDone,
   onSaved,
 }: Omit<Props, 'editId'> & { initial: { study: StudyLog; lots: QuestionLot[] } | null }) {
-  const today = todayISO();
+  const { colors } = useTheme();
+  const { user } = useAuth();
+  const s = useThemedStyles(styles);
+  const today = useToday();
   const first = initial?.study ?? null;
   const startFrente = first?.frenteId ?? preset?.frenteId ?? null;
   const [bloco, setBloco] = useState(
@@ -210,6 +217,15 @@ function StudyBody({
       return setMessage({ tone: 'danger', text: 'Marque ao menos um subtópico que você cobriu.' });
     }
     const src = source.trim() || null;
+    if (src && src.length > 200) {
+      return setMessage({
+        tone: 'danger',
+        text: 'A fonte das questões pode ter até 200 caracteres.',
+      });
+    }
+    if (notes.trim().length > 10000) {
+      return setMessage({ tone: 'danger', text: 'As anotações podem ter até 10.000 caracteres.' });
+    }
     const statusSet: Record<string, EditalStatus> = {};
     const cleared: string[] = [];
     for (const i of pickedItems) {
@@ -232,6 +248,7 @@ function StudyBody({
       reviewIntervals: contest.reviewIntervals,
       lots: all.map((l) => ({ ...l, source: src })),
       statuses: statusSet,
+      clearedStatuses: cleared,
     };
     setBusy(true);
     setMessage(null);
@@ -239,7 +256,6 @@ function StudyBody({
       const result = first
         ? await store.editStudy(first.id, input, options)
         : await store.registerStudy(input, options);
-      for (const ref of cleared) await store.setEditalStatus(ref, null);
       const created = result.reviews;
       const text =
         (first ? 'Correção salva.' : 'Registro salvo.') +
@@ -252,8 +268,7 @@ function StudyBody({
         try {
           const current = parseTimer(await store.getSetting<unknown>(TIMER_KEY));
           if (current?.id === preset.timerId) await store.setSetting(TIMER_KEY, null);
-          // A faixa acima das abas some na hora.
-          void refreshTimer(store);
+          await refreshTimer(store, user?.id ?? null);
         } catch {
           // O estudo já foi salvo; o cronômetro pode ser descartado em Hoje.
         }
@@ -264,10 +279,9 @@ function StudyBody({
       setMinutes('');
       setNotes('');
       setSource('');
-      setActivity(null);
+      setMessage({ tone: 'primary', text });
       queue.reload();
       progress.reload();
-      setMessage({ tone: 'primary', text });
     } catch (error) {
       setMessage({ tone: 'danger', text: messageOf(error) });
     } finally {
@@ -345,9 +359,14 @@ function StudyBody({
                     role="checkbox"
                     aria-label={`${i.n} ${i.text}`}
                     aria-checked={on}
-                    onPress={() =>
-                      setPicked(on ? picked.filter((r) => r !== i.ref) : [...picked, i.ref])
-                    }
+                    onPress={() => {
+                      if (on) {
+                        setPicked(picked.filter((r) => r !== i.ref));
+                        setLots((prev) => prev.filter((l) => l.subtopicRef !== i.ref));
+                      } else {
+                        setPicked([...picked, i.ref]);
+                      }
+                    }}
                     style={s.subRow}
                   >
                     <Tick on={on} />
@@ -422,7 +441,7 @@ function StudyBody({
       </Card>
 
       <Card>
-        <CardHeader title="Questões" note="Certo/Errado · Quadrix" />
+        <CardHeader title="Questões" note={`Certo/Errado · ${BANCA}`} />
         <Segmented
           label="Origem das questões"
           options={ORIGINS}
@@ -438,23 +457,28 @@ function StudyBody({
               onChange={setQsub}
             />
           ) : (
-            <T v="small">Marque acima os subtópicos que você cobriu.</T>
+            <T v="small" style={{ color: colors.orangeInk }}>
+              Marque ao menos um subtópico acima para lançar questões.
+            </T>
           )}
         </Field>
         <Row style={{ gap: 8 }}>
           <Counter
             label="Certas"
             value={counts.correct}
+            disabled={pickedItems.length === 0}
             onChange={(n) => setCounts({ ...counts, correct: n })}
           />
           <Counter
             label="Erradas"
             value={counts.wrong}
+            disabled={pickedItems.length === 0}
             onChange={(n) => setCounts({ ...counts, wrong: n })}
           />
           <Counter
             label="Brancos"
             value={counts.blank}
+            disabled={pickedItems.length === 0}
             onChange={(n) => setCounts({ ...counts, blank: n })}
           />
         </Row>
@@ -507,9 +531,10 @@ function StudyBody({
         </T>
         <Field label="CADERNO OU FONTE">
           <Input
+            maxLength={200}
             value={source}
             onChangeText={setSource}
-            placeholder="Ex.: Quadrix · caderno de RLM básica"
+            placeholder={`Ex.: ${BANCA} · caderno de RLM básica`}
             aria-label="Caderno ou fonte"
             style={{ fontFamily: fonts.regular, fontSize: 15 }}
           />
@@ -526,6 +551,7 @@ function StudyBody({
         </View>
         <Input
           multiline
+          maxLength={10000}
           value={notes}
           onChangeText={setNotes}
           aria-label="O que você fez"
@@ -546,7 +572,7 @@ function StudyBody({
       {first ? (
         <>
           <Button kind="quiet" title="Cancelar correção" onPress={() => onDone?.('')} />
-          <DeleteButton title="Apagar este estudo" onConfirm={remove} />
+          <DeleteButton title="Apagar este estudo" disabled={busy} onConfirm={remove} />
         </>
       ) : preset ? (
         <Button
@@ -559,7 +585,7 @@ function StudyBody({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   sub: {
     gap: 8,
     padding: 10,

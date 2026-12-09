@@ -6,7 +6,7 @@ import { addDays, dayTitle } from '@/domain/v2/dates';
 import { DateField } from '@/ui/date-field';
 import { Icon } from '@/ui/icons';
 import { Chips, T } from '@/ui/kit';
-import { colors, themedStyles } from '@/ui/theme';
+import { createThemedStyles, useTheme, useThemedStyles } from '@/ui/theme';
 
 import type { PeriodId, Range } from './logic';
 
@@ -34,6 +34,7 @@ export function PeriodPicker({
   /** Semana mostrada em 8 dias e a atual; as setas trocam de semana. */
   week: { n: number; current: number; onChange: (n: number) => void } | null;
 }) {
+  const s = useThemedStyles(styles);
   const start = contest.datas.inicioPlano;
   const year = Number(today.slice(0, 4));
   return (
@@ -48,7 +49,6 @@ export function PeriodPicker({
               onChange={(from) => onCustom({ ...custom, from })}
               display={(iso) => dayTitle(iso, today)}
               presets={[{ label: 'Início do plano', value: start }]}
-              min={start}
               max={today}
               referenceYear={year}
             />
@@ -63,7 +63,6 @@ export function PeriodPicker({
                 { label: 'Hoje', value: today },
                 { label: 'Ontem', value: addDays(today, -1) },
               ]}
-              min={start}
               max={today}
               referenceYear={year}
             />
@@ -100,6 +99,8 @@ export function Arrow({
   onPress: () => void;
   label?: string;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   return (
     <Pressable
       role="button"
@@ -116,7 +117,7 @@ export function Arrow({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   dates: { flexDirection: 'row', gap: 10 },
   week: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   arrow: {

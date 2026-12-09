@@ -5,12 +5,13 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-nativ
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
 import type { PracticeExam } from '@/data/v2/types';
-import { addDays, dayTitle, todayISO } from '@/domain/v2/dates';
+import { addDays, dayTitle } from '@/domain/v2/dates';
 import { blockProblem, ERROR_CAUSES, examTotals } from '@/domain/v2/exams';
 import { signed } from '@/domain/v2/questions';
 import { DateField } from '@/ui/date-field';
 import { Button, Callout, Card, CardHeader, DeleteButton, Field, Input, Row, T } from '@/ui/kit';
-import { colors, fonts, themedStyles } from '@/ui/theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles } from '@/ui/theme';
+import { useToday } from '@/ui/use-today';
 import type { Message } from './study-form';
 import { messageOf, useAsync } from './use-store';
 
@@ -30,6 +31,7 @@ interface Props {
 }
 
 export function ExamForm({ store, editId, onDone }: Props) {
+  const { colors } = useTheme();
   const loaded = useAsync(`simulado:${editId ?? ''}`, () =>
     editId ? store.getExam(editId) : Promise.resolve(null),
   );
@@ -48,10 +50,12 @@ function ExamBody({
   initial,
   onDone,
 }: Omit<Props, 'editId'> & { initial: PracticeExam | null }) {
-  const today = todayISO();
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const today = useToday();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [date, setDate] = useState(initial?.examDate ?? today);
-  const [minutes, setMinutes] = useState(initial?.minutes ? String(initial.minutes) : '');
+  const [minutes, setMinutes] = useState(initial?.minutes != null ? String(initial.minutes) : '');
   const [cells, setCells] = useState<Record<string, Record<Cell, string>>>(() =>
     Object.fromEntries(
       contest.blocos.map((b) => {
@@ -68,6 +72,7 @@ function ExamBody({
     ),
   );
   const [causes, setCauses] = useState<Record<string, number>>(initial?.errorCauses ?? {});
+  const [notes, setNotes] = useState(initial?.notes ?? '');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
 
@@ -84,6 +89,19 @@ function ExamBody({
 
   async function save() {
     if (!title.trim()) return setMessage({ tone: 'danger', text: 'Dê um título ao simulado.' });
+    if (title.trim().length > 200) {
+      return setMessage({ tone: 'danger', text: 'O título pode ter até 200 caracteres.' });
+    }
+    const m = minutes ? Number(minutes) : null;
+    if (m !== null && (!Number.isInteger(m) || m < 0 || m > 1440)) {
+      return setMessage({ tone: 'danger', text: 'Os minutos ficam entre 0 e 1440.' });
+    }
+    if (notes.trim().length > 10000) {
+      return setMessage({
+        tone: 'danger',
+        text: 'As observações podem ter até 10.000 caracteres.',
+      });
+    }
     const problem = contest.blocos
       .map((b, i) => {
         const p = blockProblem(blocks[i], b.itens);
@@ -94,7 +112,6 @@ function ExamBody({
     if (totals.answered === 0) {
       return setMessage({ tone: 'danger', text: 'Lance o resultado de ao menos um bloco.' });
     }
-    const m = minutes ? Number(minutes) : null;
     setBusy(true);
     setMessage(null);
     try {
@@ -105,7 +122,7 @@ function ExamBody({
           minutes: m,
           blocks: blocks.filter((b) => b.correct + b.wrong + b.blank > 0),
           errorCauses: Object.fromEntries(Object.entries(causes).filter(([, n]) => n > 0)),
-          notes: initial?.notes ?? null,
+          notes: notes.trim() || null,
         },
         initial?.id,
       );
@@ -118,6 +135,7 @@ function ExamBody({
         ),
       );
       setCauses({});
+      setNotes('');
       setMessage({ tone: 'primary', text: `Simulado salvo: líquido ${signed(totals.net)}.` });
     } catch (error) {
       setMessage({ tone: 'danger', text: messageOf(error) });
@@ -143,6 +161,7 @@ function ExamBody({
       <Card>
         <Field label="TÍTULO DO SIMULADO">
           <Input
+            maxLength={200}
             value={title}
             onChangeText={setTitle}
             placeholder="Ex.: IA nº 3 · AFO e Auditoria"
@@ -291,6 +310,23 @@ function ExamBody({
         </Text>
       </Card>
 
+      <Card style={{ gap: 8 }}>
+        <View style={{ gap: 2 }}>
+          <T v="h2">Observações</T>
+          <T v="small">
+            Opcional. Gestão de tempo, matérias que pesaram ou ajustes para o próximo.
+          </T>
+        </View>
+        <Input
+          multiline
+          maxLength={10000}
+          value={notes}
+          onChangeText={setNotes}
+          aria-label="Observações do simulado"
+          placeholder="Ex.: perdi tempo na parte de contabilidade; acertei a estratégia de chute."
+        />
+      </Card>
+
       {message ? <Callout tone={message.tone}>{message.text}</Callout> : null}
       <Button
         title={busy ? 'Salvando…' : initial ? 'Salvar correção' : 'Salvar simulado'}
@@ -300,14 +336,14 @@ function ExamBody({
       {initial ? (
         <>
           <Button kind="quiet" title="Cancelar correção" onPress={() => onDone?.('')} />
-          <DeleteButton title="Apagar este simulado" onConfirm={remove} />
+          <DeleteButton title="Apagar este simulado" disabled={busy} onConfirm={remove} />
         </>
       ) : null}
     </>
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   tableHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   th: { fontFamily: fonts.bold, fontSize: 11, color: colors.muted, textAlign: 'center' },
   cellW: { width: 46 },

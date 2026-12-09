@@ -10,17 +10,23 @@ import { useStore } from '@/features/registrar/use-store';
 
 import { Icon } from './icons';
 import { visibleTabs } from './tabs';
-import { colors, fonts, themedStyles } from './theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles } from './theme';
 
 export function AppTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const current = state.routes[state.index];
   const tabs = visibleTabs(state.routes.map((r) => r.name));
 
   const go = (name: string) => {
     const route = state.routes.find((r) => r.name === name);
     if (!route) return;
-    const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    const event = navigation.emit({
+      type: 'tabPress',
+      target: route.key,
+      canPreventDefault: true,
+    });
     if (route.key !== current.key && !event.defaultPrevented) {
       navigation.navigate(route.name, route.params);
     }
@@ -60,6 +66,8 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
 
 /** Faixa fixa do cronômetro: toque abre Hoje; o botão pausa ou continua. */
 function TimerStrip({ routeKey, onOpen }: { routeKey: string; onOpen: () => void }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const { store } = useStore();
   const t = useTimerBar(store, routeKey);
   if (!t.timer) return null;
@@ -97,7 +105,7 @@ function TimerStrip({ routeKey, onOpen }: { routeKey: string; onOpen: () => void
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   bar: {
     backgroundColor: colors.surface,
     borderTopWidth: 1,

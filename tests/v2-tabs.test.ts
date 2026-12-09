@@ -75,4 +75,21 @@ describe('cronômetro compartilhado', () => {
     await Promise.all([reading, writing]);
     expect(sharedTimer().data).toEqual({ id: 'novo' });
   });
+
+  it('se gravar falhar, devolve false, relê o banco e mantém a mensagem de erro', async () => {
+    let saved: unknown = { id: 'servidor' };
+    const failing = {
+      getSetting: async () => saved,
+      setSetting: async () => {
+        throw new Error('sem conexão');
+      },
+    } as unknown as Store;
+    const ok = await saveTimer(failing, 'u3', { id: 'local' });
+    expect(ok).toBe(false);
+    expect(sharedTimer()).toMatchObject({
+      owner: 'u3',
+      data: { id: 'servidor' },
+      error: 'sem conexão',
+    });
+  });
 });

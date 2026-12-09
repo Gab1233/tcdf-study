@@ -3,7 +3,7 @@
 import { todayISO } from '@/domain/v2/dates';
 
 /** Tabelas da v2, na ordem do arquivo, com o nome que aparece na tela. */
-export const EXPORT_TABLES = [
+const EXPORT_TABLES = [
   { table: 'day_log', label: 'Dias marcados' },
   { table: 'study_logs', label: 'Estudos' },
   { table: 'question_logs', label: 'Lotes de questões' },

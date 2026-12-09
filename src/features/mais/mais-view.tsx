@@ -1,6 +1,7 @@
 // Aba Mais: concurso ativo e as seções Plano A/B, Metas e faixas, Diário, Exportar e Conta.
+import * as Updates from 'expo-updates';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import { PLAN_GOALS, sameGoals } from '@/contests/goals';
@@ -9,7 +10,7 @@ import { useGoals } from '@/features/registrar/use-store';
 import { useAuth } from '@/providers/auth-provider';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Card, CardHeader, Screen, T } from '@/ui/kit';
-import { colors, fonts, themedStyles } from '@/ui/theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles } from '@/ui/theme';
 
 import { BackLink } from './back-link';
 import { DiarioView } from './diario-view';
@@ -18,6 +19,8 @@ import { contestCard, links, metas, planoAB, type SectionId } from './logic';
 import { GoalsEditor } from './metas-edit';
 
 export function MaisView({ store, error }: { store: Store | null; error: string | null }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const [section, setSection] = useState<SectionId | null>(null);
   const back = () => setSection(null);
 
@@ -73,6 +76,7 @@ export function MaisView({ store, error }: { store: Store | null; error: string 
 }
 
 function PlanoView({ onBack }: { onBack: () => void }) {
+  const s = useThemedStyles(styles);
   return (
     <Screen>
       <BackLink onBack={onBack} />
@@ -103,6 +107,8 @@ function PlanoView({ onBack }: { onBack: () => void }) {
 }
 
 function MetasView({ store, onBack }: { store: Store | null; onBack: () => void }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const goals = useGoals();
   const [editing, setEditing] = useState(false);
   if (editing) {
@@ -205,13 +211,37 @@ function MetasView({ store, onBack }: { store: Store | null; onBack: () => void 
 function ContaView({ onBack }: { onBack: () => void }) {
   const { user, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
   const leave = async () => {
     setBusy(true);
     const r = await signOut();
     setBusy(false);
     setError(r.error);
   };
+
+  const checkUpdate = async () => {
+    setCheckingUpdate(true);
+    setError(null);
+    setUpdateMsg(null);
+    try {
+      const check = await Updates.checkForUpdateAsync();
+      if (!check.isAvailable) {
+        setUpdateMsg('Você já está na versão mais recente.');
+        return;
+      }
+      setUpdateMsg('Baixando atualização…');
+      await Updates.fetchUpdateAsync();
+      await Updates.reloadAsync();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível verificar atualizações.');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
   return (
     <Screen>
       <BackLink onBack={onBack} />
@@ -223,6 +253,21 @@ function ContaView({ onBack }: { onBack: () => void }) {
           Seus registros ficam salvos na sua conta e aparecem iguais no celular e na Web.
         </T>
       </Card>
+      {Platform.OS !== 'web' && Updates.isEnabled ? (
+        <Card style={{ gap: 8 }}>
+          <T v="label">ATUALIZAÇÕES DO APP</T>
+          <T v="small">
+            Canal {Updates.channel ?? 'padrão'} · runtime {Updates.runtimeVersion ?? '—'}
+          </T>
+          <Button
+            kind="pill"
+            title={checkingUpdate ? 'Verificando…' : 'Verificar atualização'}
+            disabled={checkingUpdate}
+            onPress={() => void checkUpdate()}
+          />
+          {updateMsg ? <T v="small">{updateMsg}</T> : null}
+        </Card>
+      ) : null}
       {error ? (
         <Callout tone="danger" icon="x">
           {error}
@@ -238,7 +283,7 @@ function ContaView({ onBack }: { onBack: () => void }) {
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   dates: { flexDirection: 'row', gap: 6 },
   date: {
     flex: 1,

@@ -6,7 +6,14 @@ import { activeContest as contest } from '@/contests';
 import type { EditalStatus } from '@/data/v2/types';
 import { Icon } from '@/ui/icons';
 import { Card, Chips, T } from '@/ui/kit';
-import { colors, currentScheme, fonts, themed, themedStyles } from '@/ui/theme';
+import {
+  createThemedStyles,
+  fonts,
+  useTheme,
+  useThemedStyles,
+  type Palette,
+  type Scheme,
+} from '@/ui/theme';
 
 import type { ProgressData } from './logic';
 import { byMateria, LEGEND, type FrenteRow, type SortId, type TopicRow } from './materias';
@@ -16,17 +23,18 @@ const SORTS: { id: SortId; label: string }[] = [
   { id: 'acc', label: 'Pior acerto' },
 ];
 
-const STATUS_TONE: Record<EditalStatus | 'NENHUM', { bg: string; fg: string }> = themed(() => ({
+const statusTonesFor = (
+  colors: Palette,
+  scheme: Scheme,
+): Record<EditalStatus | 'NENHUM', { bg: string; fg: string }> => ({
   NENHUM: { bg: colors.divider, fg: colors.muted },
-  INICIADO:
-    currentScheme() === 'dark'
-      ? { bg: '#1C2925', fg: '#8FC3B5' }
-      : { bg: '#E8F1EE', fg: '#3D6E62' },
+  INICIADO: scheme === 'dark' ? { bg: '#1C2925', fg: '#8FC3B5' } : { bg: '#E8F1EE', fg: '#3D6E62' },
   CONSOLIDADO: { bg: colors.primarySoft, fg: colors.primary },
   DOMINADO: { bg: colors.primary, fg: colors.onPrimary },
-}));
+});
 
 function Chevron({ open, size = 18 }: { open: boolean; size?: number }) {
+  const { colors } = useTheme();
   return (
     <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
       <Icon name="chevron-down" size={size} color={colors.muted} />
@@ -35,6 +43,7 @@ function Chevron({ open, size = 18 }: { open: boolean; size?: number }) {
 }
 
 export function PorMateria({ data, today }: { data: ProgressData; today: string }) {
+  const s = useThemedStyles(styles);
   const [sort, setSort] = useState<SortId>('ipe');
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
@@ -81,6 +90,7 @@ function FrenteCard({
   openMap: Record<string, boolean>;
   onToggle: (key: string) => void;
 }) {
+  const s = useThemedStyles(styles);
   return (
     <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
       <Pressable
@@ -124,6 +134,9 @@ function FrenteCard({
 }
 
 function TopicBlock({ t, open, onToggle }: { t: TopicRow; open: boolean; onToggle: () => void }) {
+  const { colors, scheme } = useTheme();
+  const s = useThemedStyles(styles);
+  const statusTones = statusTonesFor(colors, scheme);
   return (
     <View style={[s.topic, open && { backgroundColor: colors.primaryWash }]}>
       <Pressable
@@ -147,7 +160,7 @@ function TopicBlock({ t, open, onToggle }: { t: TopicRow; open: boolean; onToggl
       {open ? (
         <View style={s.subs}>
           {t.subs.map((x) => {
-            const tone = STATUS_TONE[x.status ?? 'NENHUM'];
+            const tone = statusTones[x.status ?? 'NENHUM'];
             return (
               <View key={x.ref} style={s.sub}>
                 <T>
@@ -176,7 +189,7 @@ function TopicBlock({ t, open, onToggle }: { t: TopicRow; open: boolean; onToggl
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   term: { fontFamily: fonts.bold, color: colors.ink },
   head: {
     flexDirection: 'row',

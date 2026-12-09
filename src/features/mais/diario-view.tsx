@@ -2,13 +2,14 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
-import { addDays, dayTitle, todayISO } from '@/domain/v2/dates';
+import type { JournalEntry } from '@/data/v2/types';
+import { addDays, dayTitle } from '@/domain/v2/dates';
 import { useAsync } from '@/features/registrar/use-store';
 import { DateField } from '@/ui/date-field';
 import { Button, Callout, Card, CardHeader, Input, Screen, T } from '@/ui/kit';
-import { colors, themedStyles } from '@/ui/theme';
+import { createThemedStyles, useTheme, useThemedStyles } from '@/ui/theme';
+import { useToday } from '@/ui/use-today';
 
 import { BackLink } from './back-link';
 import { journalList } from './logic';
@@ -22,23 +23,35 @@ export function DiarioView({
   error: string | null;
   onBack: () => void;
 }) {
-  const today = todayISO();
-  const start = contest.datas.inicioPlano;
-  const list = useAsync(store ? `diario:${today}` : null, () => store!.listJournal(start, today));
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const today = useToday();
+  const list = useAsync(store ? `diario:${today}` : null, () =>
+    store!.listJournal('2000-01-01', today),
+  );
   const [date, setDate] = useState(today);
   const [draft, setDraft] = useState<string | null>(null);
+  const [override, setOverride] = useState<{
+    date: string;
+    body: string;
+    entries: readonly JournalEntry[] | undefined;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   const entries = list.data ?? [];
-  const saved = entries.find((e) => e.entryDate === date)?.body ?? '';
-  const body = draft ?? saved;
-  const changed = draft !== null && draft !== saved;
+  const baseSaved =
+    override && override.entries === list.data && override.date === date
+      ? override.body
+      : (entries.find((e) => e.entryDate === date)?.body ?? '');
+  const body = draft ?? baseSaved;
+  const changed = draft !== null && draft !== baseSaved;
 
   const pick = (iso: string) => {
     setDate(iso);
     setDraft(null);
+    setOverride(null);
     setNote(null);
   };
   const save = async () => {
@@ -47,6 +60,7 @@ export function DiarioView({
     setFailure(null);
     try {
       await store.saveJournal(date, body);
+      setOverride({ date, body: body.trim() ? body : '', entries: list.data });
       setDraft(null);
       setNote(body.trim() ? 'Salvo.' : 'Apagado.');
       list.reload();
@@ -80,12 +94,12 @@ export function DiarioView({
             { label: 'Hoje', value: today },
             { label: 'Ontem', value: addDays(today, -1) },
           ]}
-          min={start}
           max={today}
           referenceYear={Number(today.slice(0, 4))}
         />
         <Input
           multiline
+          maxLength={50000}
           value={body}
           onChangeText={(v) => {
             setDraft(v);
@@ -128,7 +142,7 @@ export function DiarioView({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   entry: {
     gap: 2,
     paddingVertical: 10,

@@ -2,16 +2,17 @@
 import { Pressable } from 'react-native';
 
 import { Icon } from './icons';
-import { setChosenScheme } from './scheme';
-import { colors, currentScheme, themedStyles } from './theme';
+import { createThemedStyles, useTheme, useThemedStyles } from './theme';
 
 export function SchemeButton() {
-  const dark = currentScheme() === 'dark';
+  const { colors, scheme, setScheme } = useTheme();
+  const s = useThemedStyles(styles);
+  const dark = scheme === 'dark';
   return (
     <Pressable
       role="button"
       aria-label={dark ? 'Mudar para o modo claro' : 'Mudar para o modo escuro'}
-      onPress={() => setChosenScheme(dark ? 'light' : 'dark')}
+      onPress={() => setScheme(dark ? 'light' : 'dark')}
       hitSlop={6}
       style={({ pressed }) => [s.round, pressed && { opacity: 0.7 }]}
     >
@@ -20,7 +21,7 @@ export function SchemeButton() {
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   round: {
     width: 36,
     height: 36,

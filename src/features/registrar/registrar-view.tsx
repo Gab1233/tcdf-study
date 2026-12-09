@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import type { Store } from '@/data/v2/store';
-import { hoursMinutes, todayISO } from '@/domain/v2/dates';
+import { hoursMinutes } from '@/domain/v2/dates';
 import { Button, Callout, Screen, Segmented, T } from '@/ui/kit';
+import { useToday } from '@/ui/use-today';
 import { EssayForm } from './essay-form';
 import { ExamForm } from './exam-form';
 import type { EditTarget, StudyPreset } from './logic';
@@ -41,10 +42,10 @@ export function RegistrarView({
   const pending = useAsync(store ? 'pendentes' : null, () =>
     store ? store.listPendingReviews() : Promise.resolve([]),
   );
-  const { reload } = pending;
-  useFocusEffect(reload);
+  const { reload, refreshIfStale } = pending;
+  useFocusEffect(refreshIfStale);
 
-  const today = todayISO();
+  const today = useToday();
   const due = (pending.data ?? []).filter((r) => r.dueOn <= today).length;
 
   // Ao abrir ou fechar uma correção, a página volta ao topo, onde ficam o aviso e o formulário.

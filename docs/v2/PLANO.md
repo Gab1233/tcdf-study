@@ -313,13 +313,11 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - trocar o modo refaz as telas e volta para a aba Hoje (onde fica o botão);
    - as telas antigas que ainda existem (Conta sem login, carregamento) continuam claras.
 
-## Pendências combinadas (não esquecer)
+## Pendências combinadas e auditoria (09/12/2026)
 
-- Melhorias de publicação propostas em 08/12/2026; o dono manteve o APK 5 sem elas. Fazem
-  sentido quando ele quiser:
-  - EAS Update: mudanças chegam ao app instalado em minutos, sem APK novo (precisa de um APK 6
-    com `expo-updates`);
-  - testar no celular pelo Expo Go antes de publicar;
-  - um comando só para publicar (check, Web e atualização do celular).
-- Limpeza: tirar as telas antigas do TCE-GO que ainda existem (Plano, Dashboard, Diagnóstico,
-  metas, questões, revisões, simulados, discursivas, Conta antiga) e o catálogo TCE-GO.
+10. ✅ **Auditoria técnica, limpeza do legado e EAS Update** (`09/12/2026`, branch `confef`):
+   - **Banco e segurança (`supabase/migrations/20261209001500_v2_security_rpcs.sql`)**: trigger cross-tenant `v2_spaced_reviews_guard` (impede referenciar `previous_id` ou `source_study_log_id` de outro usuário/concurso), imutabilidade de `user_id`/`contest_id` e 3 RPCs transacionais (`v2_register_study`, `v2_edit_study`, `v2_complete_review`) com fallback seguro no `store.ts`.
+   - **Limpeza do legado TCE-GO**: removidas as rotas, catálogos (`17 mil` linhas), repositórios, componentes e scripts antigos; criada a tela v2 de login/cadastro (`src/features/conta/conta-view.tsx`) e `AuthLoadingScreen` v2 (`src/ui/auth-loading-screen.tsx`).
+   - **EAS Update (SDK 57)**: `expo-updates` configurado com `runtimeVersion: { policy: "appVersion" }`, `updates.url`, canal `production` no `eas.json` e script `npm run update:android` + botão manual em `Mais › Conta`.
+   - **Tema e cache**: tema migrado para React Context (`ThemeProvider` + `createThemedStyles`, sem Proxy nem desmontar a árvore ao trocar claro/escuro e sem divergence na Web SSR); cache em memória compartilhado entre abas com invalidação automática em toda mutação e reset de metas ao trocar de conta.
+   - **Correções funcionais**: trajetória semanal alinhada a blocos de 8 dias (`WEEK_DAYS`), consulta de Progresso/Diário incluindo datas anteriores ao `inicioPlano`, cronômetro serializado que bloqueia navegação se falhar offline, reset de `nextDue` ao trocar avaliação na Revisão, remoção de lotes órfãos no Estudo, preservação do valor `0` em Simulado/Discursiva e campo de observações/anotações.

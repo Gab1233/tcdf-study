@@ -81,14 +81,14 @@ export function phaseCells(c: Contest, today: string): PhaseCell[] {
 // Período ----------------------------------------------------------------------------------------
 
 /** Dias de uma semana do plano: dois ciclos (2 folgas A, 2 folgas B e 4 plantões). */
-export const WEEK_DAYS = 8;
+const WEEK_DAYS = 8;
 
 /** Semana do plano (1, 2, …) em que cai o dia. As semanas contam de 8 em 8 desde o início. */
 export function weekOf(c: Contest, day: string): number {
   return Math.floor(Math.max(0, daysBetween(c.datas.inicioPlano, day)) / WEEK_DAYS) + 1;
 }
 
-export function weekSpan(c: Contest, n: number): Range {
+function weekSpan(c: Contest, n: number): Range {
   const from = addDays(c.datas.inicioPlano, (n - 1) * WEEK_DAYS);
   return { from, to: addDays(from, WEEK_DAYS - 1) };
 }
@@ -588,7 +588,7 @@ export interface ReviewSummary {
 
 export function reviewSummary(data: ProgressData, r: Range, today: string): ReviewSummary {
   const done = data.doneReviews.filter((v) => v.doneOn && inRange(v.doneOn, r));
-  const open = data.pending.filter((v) => v.dueOn <= r.to);
+  const open = data.pending.filter((v) => v.dueOn >= r.from && v.dueOn <= r.to);
   const ratings = { FRACO: 0, PARCIAL: 0, BOM: 0, FORTE: 0 };
   const modes = { MEMORIA: 0, QUESTOES: 0, AUDIO: 0 };
   for (const v of done) {
@@ -618,12 +618,13 @@ export function coverage(c: Contest, edital: readonly EditalProgress[]): Coverag
     (n, m) => n + m.topics.reduce((k, t) => k + t.items.length, 0),
     0,
   );
-  const count = (s: EditalProgress['status']) => edital.filter((e) => e.status === s).length;
+  const valid = edital.filter((e) => c.item(e.subtopicRef) !== undefined);
+  const count = (s: EditalProgress['status']) => valid.filter((e) => e.status === s).length;
   const ini = count('INICIADO');
   const con = count('CONSOLIDADO');
   const dom = count('DOMINADO');
   return [
-    { id: 'NENHUM', label: 'Não iniciado', n: total - ini - con - dom },
+    { id: 'NENHUM', label: 'Não iniciado', n: Math.max(0, total - ini - con - dom) },
     { id: 'INICIADO', label: 'Iniciado', n: ini },
     { id: 'CONSOLIDADO', label: 'Consolidado', n: con },
     { id: 'DOMINADO', label: 'Dominado', n: dom },
@@ -735,8 +736,8 @@ export function weeklyTrajectory(
   today: string,
 ): TrajectoryPoint[] {
   const out: TrajectoryPoint[] = [];
-  for (let from = c.datas.inicioPlano; from <= today; from = addDays(from, 7)) {
-    const to = addDays(from, 6);
+  for (let from = c.datas.inicioPlano; from <= today; from = addDays(from, WEEK_DAYS)) {
+    const to = addDays(from, WEEK_DAYS - 1);
     const week = lots.filter((l) => l.origin === 'INEDITA' && l.logDate >= from && l.logDate <= to);
     if (!week.length) continue;
     out.push({ day: to < today ? to : today, net: Math.round(projection(c, week).total) });

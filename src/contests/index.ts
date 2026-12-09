@@ -161,7 +161,7 @@ const shortBloco = (nome: string) => {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 };
 
-export function buildContest(c: ContestJson, e: EditalJson): Contest {
+function buildContest(c: ContestJson, e: EditalJson): Contest {
   const topics: EditalTopic[] = e.materias.flatMap((m) =>
     m.topicos.map((t) => ({
       ref: t.ref,

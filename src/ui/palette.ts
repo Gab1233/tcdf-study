@@ -79,39 +79,28 @@ const dark: Palette = {
 };
 
 export type Scheme = 'light' | 'dark';
-let scheme: Scheme = 'light';
 
-/** Modo em vigor. */
-export const currentScheme = () => scheme;
+export const parseScheme = (value: unknown): Scheme => (value === 'dark' ? 'dark' : 'light');
 
-/**
- * Troca as cores do app. As telas leem as cores ao desenhar; quem chama refaz a árvore (key no
- * layout raiz) para todas desenharem de novo.
- */
-export function applyScheme(next: Scheme) {
-  scheme = next;
-}
+export const palettes: Record<Scheme, Palette> = { light, dark };
 
-/**
- * Valor que depende do modo (objeto de cores, tabela de tons…): `make` roda uma vez por modo,
- * na primeira leitura.
- */
-export function themed<T extends object>(make: () => T): T {
+export const paletteOf = (scheme: Scheme): Palette => palettes[scheme];
+
+/** Cacheia um objeto derivado da paleta (ex.: StyleSheet) uma vez por modo. */
+export function themedCache<T>(
+  make: (colors: Palette, scheme: Scheme) => T,
+): (scheme: Scheme) => T {
   const cache: Partial<Record<Scheme, T>> = {};
-  return new Proxy({} as T, {
-    get: (_, key) => Reflect.get((cache[scheme] ??= make()), key),
-  });
+  return (scheme: Scheme) => (cache[scheme] ??= make(paletteOf(scheme), scheme));
 }
-
-/** Cores em vigor (claro ou escuro). */
-export const colors: Palette = themed(() => (scheme === 'dark' ? dark : light));
 
 /** Cor do botão de avaliação escolhido (Fraco, Parcial, Bom, Forte). */
-export const ratingColors = themed(() => ({
-  FRACO: { bg: '#c2410c', fg: '#FFFFFF' },
-  PARCIAL: scheme === 'dark' ? { bg: '#3A2416', fg: '#F2A774' } : { bg: '#FDEBDD', fg: '#8A3A0C' },
-  BOM: scheme === 'dark' ? { bg: '#1A2B42', fg: '#AFCDF4' } : { bg: '#E3EEFC', fg: '#1b4f94' },
-  FORTE: { bg: '#1b64be', fg: '#FFFFFF' },
-}));
-
-/** Com fonte própria, o peso vem da família (fontWeight não troca o arquivo no Android). */
+export function ratingColorsOf(scheme: Scheme) {
+  return {
+    FRACO: { bg: '#c2410c', fg: '#FFFFFF' },
+    PARCIAL:
+      scheme === 'dark' ? { bg: '#3A2416', fg: '#F2A774' } : { bg: '#FDEBDD', fg: '#8A3A0C' },
+    BOM: scheme === 'dark' ? { bg: '#1A2B42', fg: '#AFCDF4' } : { bg: '#E3EEFC', fg: '#1b4f94' },
+    FORTE: { bg: '#1b64be', fg: '#FFFFFF' },
+  };
+}

@@ -3,6 +3,12 @@
     "name": "CONFEF Study",
     "slug": "tcdf-study",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/2b371eb5-6dfd-437d-aee9-d371e57bde65"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "tcdfstudy",

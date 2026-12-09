@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
 import type { QuestionOrigin, ReviewMode, ReviewRating, SpacedReview } from '@/data/v2/types';
-import { addDays, dayMonth, dayTitle, dueLabel, todayISO } from '@/domain/v2/dates';
+import { addDays, dayMonth, dayTitle, dueLabel } from '@/domain/v2/dates';
 import { RATING_LABEL, ratingVerdict, reviewSteps, suggestRating } from '@/domain/v2/reviews';
 import { DateField } from '@/ui/date-field';
 import { Icon } from '@/ui/icons';
@@ -21,7 +21,15 @@ import {
   T,
   toneOf,
 } from '@/ui/kit';
-import { colors, fonts, ratingColors, themedStyles, themed } from '@/ui/theme';
+import {
+  createThemedStyles,
+  fonts,
+  ratingColorsOf,
+  useTheme,
+  useThemedStyles,
+  type Palette,
+} from '@/ui/theme';
+import { useToday } from '@/ui/use-today';
 import {
   frenteShort,
   lotText,
@@ -48,12 +56,12 @@ const RATINGS = (['FRACO', 'PARCIAL', 'BOM', 'FORTE'] as const).map((id) => ({
   id,
   label: RATING_LABEL[id],
 }));
-const VERDICT_TONE: Record<ReviewRating, { bg: string; fg: string }> = themed(() => ({
+const verdictTonesFor = (colors: Palette): Record<ReviewRating, { bg: string; fg: string }> => ({
   FORTE: { bg: colors.blueSoft, fg: colors.blueInk },
   BOM: { bg: colors.blueWash, fg: colors.ink },
   PARCIAL: { bg: colors.orangeWash, fg: colors.orangeInk },
   FRACO: { bg: colors.orangeSoft, fg: colors.orangeInk },
-}));
+});
 
 export function ReviewTab({
   store,
@@ -66,7 +74,9 @@ export function ReviewTab({
   error: string | null;
   onSaved: () => void;
 }) {
-  const today = todayISO();
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const today = useToday();
   const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const due = (pending ?? []).filter((r) => r.dueOn <= today);
@@ -176,6 +186,10 @@ function ReviewForm({
   today: string;
   onSaved: (message: string) => void;
 }) {
+  const { colors, scheme } = useTheme();
+  const s = useThemedStyles(styles);
+  const ratingColors = ratingColorsOf(scheme);
+  const verdictTones = verdictTonesFor(colors);
   const [mode, setMode] = useState<ReviewMode | null>(null);
   const [minutes, setMinutes] = useState('');
   const [origin, setOrigin] = useState<QuestionOrigin>('INEDITA');
@@ -184,6 +198,7 @@ function ReviewForm({
   const [explained, setExplained] = useState(false);
   const [chosen, setChosen] = useState<ReviewRating | null>(null);
   const [nextDue, setNextDue] = useState<string | null>(null);
+  const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
 
@@ -197,7 +212,7 @@ function ReviewForm({
     : null;
   const computedDue = verdict?.next ? addDays(today, verdict.next) : null;
   const due = verdict?.next ? (nextDue ?? computedDue) : null;
-  const tone = rating ? VERDICT_TONE[rating] : toneOf('neutral');
+  const tone = rating ? verdictTones[rating] : toneOf('neutral', scheme);
 
   async function save() {
     if (!mode) return setMessage({ tone: 'danger', text: 'Escolha como você revisou.' });
@@ -205,6 +220,9 @@ function ReviewForm({
     const m = minutes ? Number(minutes) : null;
     if (m !== null && (m < 1 || m > 1440)) {
       return setMessage({ tone: 'danger', text: 'Os minutos ficam entre 1 e 1440.' });
+    }
+    if (notes.trim().length > 10000) {
+      return setMessage({ tone: 'danger', text: 'As anotações podem ter até 10.000 caracteres.' });
     }
     setBusy(true);
     setMessage(null);
@@ -217,7 +235,7 @@ function ReviewForm({
           mode,
           explained,
           rating,
-          notes: null,
+          notes: notes.trim() || null,
           lots: all.map((l) => ({ ...l, subtopicRef: review.subtopicRef, source: null })),
           nextDueOn: nextDue,
         },
@@ -246,6 +264,7 @@ function ReviewForm({
           onChange={(id) => {
             setMode(id);
             setChosen(null);
+            setNextDue(null);
           }}
         />
         {mode ? <T v="small">{MODE_HINT[mode]}</T> : null}
@@ -332,7 +351,10 @@ function ReviewForm({
           value={rating}
           height={38}
           colorOf={(id) => ratingColors[id]}
-          onChange={setChosen}
+          onChange={(next) => {
+            setChosen(next);
+            setNextDue(null);
+          }}
         />
         <T v="small">
           {suggestion.rating
@@ -361,6 +383,16 @@ function ReviewForm({
           />
         </Field>
       ) : null}
+      <Field label="ANOTAÇÃO (OPCIONAL)">
+        <Input
+          multiline
+          maxLength={10000}
+          value={notes}
+          onChangeText={setNotes}
+          placeholder="Ex.: errei exceção do prazo; revisar artigo 12."
+          aria-label="Anotação da revisão"
+        />
+      </Field>
       {message ? <Callout tone={message.tone}>{message.text}</Callout> : null}
       <Button
         title={busy ? 'Salvando…' : 'Salvar revisão'}
@@ -372,7 +404,7 @@ function ReviewForm({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   summary: {
     flexDirection: 'row',
     justifyContent: 'space-between',

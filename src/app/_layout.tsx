@@ -1,62 +1,66 @@
 import { useFonts } from 'expo-font';
-import { useEffect } from 'react';
-import { Appearance } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { Appearance, Platform } from 'react-native';
 
-import { AuthLoadingScreen } from '@/components/auth-loading-screen';
+import { activeContest } from '@/contests';
+import { cleanupExpiredExportFiles } from '@/lib/data-export-file';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
-import { ContestProvider } from '@/providers/contest-provider';
-import { useChosenScheme } from '@/ui/scheme';
-import { applyScheme, colors, currentScheme, fontAssets } from '@/ui/theme';
+import { AuthLoadingScreen } from '@/ui/auth-loading-screen';
+import { setChosenScheme, useChosenScheme } from '@/ui/scheme';
+import { fontAssets, ThemeProvider, useTheme } from '@/ui/theme';
 
 export default function RootLayout() {
   // Fontes do esboço da v2 (Inter e Space Grotesk). Se falharem, fica a fonte do sistema.
   const [fontsLoaded, fontError] = useFonts(fontAssets);
-  // Modo claro/escuro escolhido no topo da aba Hoje. Trocar refaz as telas (key) com as cores novas.
+  // Modo claro/escuro escolhido no topo da aba Hoje.
   const scheme = useChosenScheme();
-  if (scheme) applyScheme(scheme);
+
   useEffect(() => {
     // Avisos e seletores do sistema acompanham o modo do app.
     if (scheme) Appearance.setColorScheme?.(scheme);
   }, [scheme]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') cleanupExpiredExportFiles();
+  }, []);
+
   if ((!fontsLoaded && !fontError) || !scheme) return null;
 
   return (
     <AuthProvider>
-      <ContestProvider><RootNavigator key={scheme} /></ContestProvider>
+      <ThemeProvider scheme={scheme} setScheme={setChosenScheme}>
+        <RootNavigator />
+      </ThemeProvider>
     </AuthProvider>
   );
 }
 
 function RootNavigator() {
   const { isLoading, session } = useAuth();
+  const { colors, scheme } = useTheme();
 
   if (isLoading) return <AuthLoadingScreen />;
 
   return (
     <>
-      <StatusBar style={currentScheme() === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
-        key={`${session?.user.id ?? 'guest'}:TCEGO_A01_2026`}
+        key={`${session?.user.id ?? 'guest'}:${activeContest.id}`}
         screenOptions={{
           contentStyle: { backgroundColor: colors.bg },
           headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.surface },
           headerTintColor: colors.ink,
           headerTitleStyle: { fontWeight: '700' },
-        }}>
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Protected guard={Boolean(session)}>
-          <Stack.Screen name="metas" options={{ title: 'Diário geral' }} />
-          <Stack.Screen name="questoes" options={{ title: 'Baterias de questões' }} />
-          <Stack.Screen name="revisoes" options={{ title: 'Revisões' }} />
-          <Stack.Screen name="simulados" options={{ title: 'Simulados' }} />
-          <Stack.Screen name="discursivas" options={{ title: 'Redação' }} />
           <Stack.Screen name="historico" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
     </>
   );
 }
-

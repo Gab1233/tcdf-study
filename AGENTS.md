@@ -15,23 +15,23 @@ As decisões e as etapas estão em [`docs/v2/PLANO.md`](docs/v2/PLANO.md): leia 
 
 | Pasta | O que tem |
 | --- | --- |
-| `src/app` | Rotas (Expo Router). `(tabs)/` são as abas; as telas soltas viram seções na etapa 7. Nas telas da v2 a rota é fina e chama `src/features`. |
-| `src/features/<aba>/` | Telas da v2 por aba (ex.: `registrar/`): componentes e um `logic.ts` só com regras de texto, testado em `tests/`. |
-| `src/ui` | Peças de tela da v2 (`kit.tsx`, `date-field.tsx`, `icons.tsx`) e o tema (`theme.ts`: cores, fontes). |
+| `src/app` | Rotas (Expo Router). `(tabs)/` são as abas e `historico.tsx` é o histórico de registros. As rotas chamam `src/features`. |
+| `src/features/<aba>/` | Telas da v2 por aba (`hoje`, `registrar`, `edital`, `progresso`, `mais`, `conta`): componentes e `logic.ts` com regras de texto, testado em `tests/`. |
+| `src/ui` | Peças de tela da v2 (`kit.tsx`, `date-field.tsx`, `icons.tsx`, `auth-loading-screen.tsx`) e o tema por React Context (`theme.ts`, `palette.ts`, `scheme.ts`). |
 | `src/contests/` | `index.ts` monta o concurso ativo (frentes, tópicos, itens, pontuação). Em `<id>/`: `edital-conteudo.txt` (fonte), `edital.json` (gerado), `contest.json` (frentes, ciclo, fases, pontuação). |
-| `src/domain` | Regras sem interface. As da v2 ficam em `src/domain/v2/` (ex.: intervalos de revisão). |
-| `src/data` | Acesso ao Supabase. A v2 usa só `src/data/v2/` (`createStore`/`openStore`); `repositories/` é do app TCE-GO. |
-| `src/constants/design.ts` | Paleta e medidas das telas antigas (as da v2 usam `src/ui/theme.ts`). |
-| `supabase/migrations` | Banco. As tabelas da v2 estão em `20261208001400_v2_registros.sql`; as anteriores são do TCE-GO. |
-| `scripts` | Verificadores (`check-*.mjs`), gerador do edital e testes antigos (`test-*.js`). |
+| `src/domain` | Regras sem interface (`v2/` para a v2 e `auth-initial-state.ts` para o boot de autenticação). |
+| `src/data` | Acesso ao Supabase em `src/data/v2/` (`createStore`/`openStore` e paginação). |
+| `supabase/migrations` | Banco. As tabelas e RPCs da v2 estão em `20261208001400_v2_registros.sql` e `20261209001500_v2_security_rpcs.sql`. |
+| `scripts` | Verificadores (`check-*.mjs`, `validate-*.js`, `test-*.js`) e gerador do edital (`edital-to-json.mjs`). |
 | `tests` | Testes com Vitest. Todo teste novo vai aqui. Mudança no banco: teste no PGlite como `tests/v2-migration.test.ts`. |
 
 ## Comandos
 
-- `npm run check`: TypeScript, ESLint, Prettier, Vitest e os testes antigos. Rode antes de cada commit.
-- `npm test`: só o Vitest. `npm run lint`: só o ESLint. `npm run format`: formata o código novo.
+- `npm run check`: TypeScript, ESLint, Prettier, Vitest, integridade do pacote e verificadores de build/export Web. Rode antes de cada commit.
+- `npm test`: só o Vitest. `npm run lint`: só o ESLint. `npm run format`: formata o código.
 - `npm run contest:build` gera `edital.json` a partir do texto. `npm run contest:check` confere o pacote.
-- `npm run export:check -- <arquivo>` confere uma exportação JSON sem mostrar o conteúdo.
+- `npm run export:check -- <arquivo>` confere uma exportação JSON (v1 ou v2) sem mostrar o conteúdo.
+- `npm run update:android -- --message "..."`: envia atualização OTA pelo EAS Update para o canal `production`.
 
 ## Regras
 
@@ -44,6 +44,6 @@ As decisões e as etapas estão em [`docs/v2/PLANO.md`](docs/v2/PLANO.md): leia 
   ou chaves. O `.env` só leva valores públicos do cliente.
 - Código novo:
   - é liberado no `.prettierignore` e passa no Prettier;
-  - passa no ESLint sem erros. Ao reescrever uma tela antiga, tire-a de `LEGACY_SCREENS` no `eslint.config.js`;
+  - passa no ESLint sem erros nem avisos;
   - tem testes em `tests/`.
 - Não apague tabelas nem dados do Supabase sem exportação conferida e ok do dono.

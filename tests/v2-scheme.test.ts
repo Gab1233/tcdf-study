@@ -1,34 +1,31 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyScheme, colors, currentScheme, ratingColors, themed } from '@/ui/palette';
+import { paletteOf, parseScheme, ratingColorsOf, themedCache } from '@/ui/palette';
 
 describe('modo claro e escuro', () => {
   it('as cores acompanham o modo escolhido', () => {
-    applyScheme('light');
-    expect(colors.surface).toBe('#FFFFFF');
-    expect(colors.panel).toBe('#17211E');
-    applyScheme('dark');
-    expect(currentScheme()).toBe('dark');
-    expect(colors.surface).toBe('#161C1A');
-    expect(colors.ink).toBe('#E6EBE8');
-    expect(ratingColors.BOM.fg).toBe('#AFCDF4');
-    applyScheme('light');
-    expect(ratingColors.BOM.fg).toBe('#1b4f94');
+    const light = paletteOf('light');
+    const dark = paletteOf('dark');
+    expect(light.surface).toBe('#FFFFFF');
+    expect(light.panel).toBe('#17211E');
+    expect(dark.surface).toBe('#161C1A');
+    expect(dark.ink).toBe('#E6EBE8');
+    expect(ratingColorsOf('dark').BOM.fg).toBe('#AFCDF4');
+    expect(ratingColorsOf('light').BOM.fg).toBe('#1b4f94');
+    expect(parseScheme('dark')).toBe('dark');
+    expect(parseScheme('qualquer')).toBe('light');
   });
 
-  it('valores feitos com themed são refeitos uma vez por modo', () => {
+  it('themedCache faz cache uma vez por modo', () => {
     let calls = 0;
-    const tone = themed(() => {
+    const styles = themedCache((colors) => {
       calls++;
-      return { bg: colors.bg };
+      return { box: { backgroundColor: colors.bg } };
     });
-    applyScheme('light');
-    expect(tone.bg).toBe('#F4F5F2');
-    expect(tone.bg).toBe('#F4F5F2');
-    applyScheme('dark');
-    expect(tone.bg).toBe('#0E1311');
-    applyScheme('light');
-    expect(tone.bg).toBe('#F4F5F2');
+    expect(styles('light').box.backgroundColor).toBe('#F4F5F2');
+    expect(styles('light').box.backgroundColor).toBe('#F4F5F2');
+    expect(styles('dark').box.backgroundColor).toBe('#0E1311');
+    expect(styles('light').box.backgroundColor).toBe('#F4F5F2');
     expect(calls).toBe(2);
   });
 });

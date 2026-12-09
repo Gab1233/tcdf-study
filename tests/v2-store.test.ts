@@ -356,6 +356,67 @@ describe('demais registros', () => {
     expect(await store.getSetting('metas')).toBeNull();
   });
 
+  it('fallback de editStudy restaura os lotes antigos se inserir os novos falhar', async () => {
+    const created = await store.registerStudy(rlm(), {
+      reviewIntervals: INTERVALS,
+      lots: [lot(7, 3)],
+      statuses: { '18.2.2.2/1.1': 'INICIADO' },
+    });
+    fake.failNext('question_logs', 'insert');
+    await expect(
+      store.editStudy(created.study.id, rlm({ minutes: 120 }), {
+        reviewIntervals: INTERVALS,
+        lots: [lot(9, 1)],
+      }),
+    ).rejects.toThrow();
+    const after = await store.getStudy(created.study.id);
+    expect(after?.lots).toHaveLength(1);
+    expect(after?.lots[0].correct).toBe(7);
+  });
+
+  it('isola mutações por contest_id e dispara onMutate', async () => {
+    let mutations = 0;
+    const otherStore = createStore(fake as unknown as SupabaseClient, {
+      userId: USER,
+      contestId: 'outro-concurso',
+    });
+    const trackedStore = createStore(fake as unknown as SupabaseClient, {
+      userId: USER,
+      contestId: CONTEST,
+      onMutate: () => {
+        mutations += 1;
+      },
+    });
+    const otherExam = await otherStore.saveExam({
+      examDate: '2026-12-20',
+      title: 'Outro concurso',
+      minutes: 60,
+      blocks: [{ bloco: 'basicos', correct: 10, wrong: 0, blank: 0 }],
+      errorCauses: {},
+      notes: null,
+    });
+    await trackedStore.deleteExam(otherExam.id);
+    expect(await otherStore.getExam(otherExam.id)).not.toBeNull();
+    expect(mutations).toBe(1);
+  });
+
+  it('usa RPC transacional quando disponível no banco', async () => {
+    fake.mockRpc('v2_register_study', async (args) => ({
+      data: {
+        study: {
+          id: 'rpc-study-1',
+          created_at: '2026-12-08T10:00:00Z',
+          ...args.p_study,
+        },
+        lots: [],
+        reviews: [],
+      },
+      error: null,
+    }));
+    const res = await store.registerStudy(rlm(), { reviewIntervals: INTERVALS });
+    expect(res.study.id).toBe('rpc-study-1');
+  });
+
   it('avisa quando a migração ainda não foi aplicada', async () => {
     fake.failNext(
       'study_logs',

@@ -36,11 +36,13 @@ function unavailableResult(): AuthResult {
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState(() => shouldInitiallyRestoreSession({
-    clientAvailable: Boolean(supabase),
-    configurationError: supabaseConfigurationError,
-    isStaticWebRendering: Platform.OS === 'web' && typeof window === 'undefined',
-  }));
+  const [isLoading, setIsLoading] = useState(() =>
+    shouldInitiallyRestoreSession({
+      clientAvailable: Boolean(supabase),
+      configurationError: supabaseConfigurationError,
+      isStaticWebRendering: Platform.OS === 'web' && typeof window === 'undefined',
+    }),
+  );
   const [initializationError, setInitializationError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,11 +57,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     });
 
-    void client.auth.getSession()
+    void client.auth
+      .getSession()
       .then(({ data, error }) => {
         if (!isMounted) return;
         setSession(error ? null : data.session);
-        setInitializationError(error ? 'Não foi possível restaurar a sessão. Tente novamente.' : null);
+        setInitializationError(
+          error ? 'Não foi possível restaurar a sessão. Tente novamente.' : null,
+        );
         setIsLoading(false);
       })
       .catch(() => {
@@ -69,15 +74,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setIsLoading(false);
       });
 
-    const appStateSubscription = Platform.OS === 'web'
-      ? null
-      : AppState.addEventListener('change', (state) => {
-          if (state === 'active') {
-            client.auth.startAutoRefresh();
-          } else {
-            client.auth.stopAutoRefresh();
-          }
-        });
+    const appStateSubscription =
+      Platform.OS === 'web'
+        ? null
+        : AppState.addEventListener('change', (state) => {
+            if (state === 'active') {
+              client.auth.startAutoRefresh();
+            } else {
+              client.auth.stopAutoRefresh();
+            }
+          });
 
     if (Platform.OS !== 'web' && AppState.currentState === 'active') {
       client.auth.startAutoRefresh();
@@ -99,7 +105,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         ? { error: translateAuthError(error.message), message: null }
         : { error: null, message: 'Login realizado com sucesso.' };
     } catch {
-      return { error: 'Não foi possível conectar ao serviço. Verifique sua conexão.', message: null };
+      return {
+        error: 'Não foi possível conectar ao serviço. Verifique sua conexão.',
+        message: null,
+      };
     }
   }, []);
 
@@ -110,9 +119,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (error) return { error: translateAuthError(error.message), message: null };
       return data.session
         ? { error: null, message: 'Conta criada e login realizado com sucesso.' }
-        : { error: null, message: 'Conta criada. Verifique seu email para confirmar o cadastro antes de entrar.' };
+        : {
+            error: null,
+            message: 'Conta criada. Verifique seu email para confirmar o cadastro antes de entrar.',
+          };
     } catch {
-      return { error: 'Não foi possível conectar ao serviço. Verifique sua conexão.', message: null };
+      return {
+        error: 'Não foi possível conectar ao serviço. Verifique sua conexão.',
+        message: null,
+      };
     }
   }, []);
 
@@ -124,19 +139,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
         ? { error: translateAuthError(error.message), message: null }
         : { error: null, message: 'Você saiu da sua conta.' };
     } catch {
-      return { error: 'Não foi possível conectar ao serviço. Verifique sua conexão.', message: null };
+      return {
+        error: 'Não foi possível conectar ao serviço. Verifique sua conexão.',
+        message: null,
+      };
     }
   }, []);
 
-  const value = useMemo<AuthContextValue>(() => ({
-    configurationError: supabaseConfigurationError ?? initializationError,
-    isLoading,
-    session,
-    user: session?.user ?? null,
-    signIn,
-    signUp,
-    signOut,
-  }), [initializationError, isLoading, session, signIn, signOut, signUp]);
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      configurationError: supabaseConfigurationError ?? initializationError,
+      isLoading,
+      session,
+      user: session?.user ?? null,
+      signIn,
+      signUp,
+      signOut,
+    }),
+    [initializationError, isLoading, session, signIn, signOut, signUp],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -152,8 +173,10 @@ function translateAuthError(message: string) {
   if (normalized.includes('invalid login credentials')) return 'Email ou senha inválidos.';
   if (normalized.includes('email not confirmed')) return 'Confirme seu email antes de entrar.';
   if (normalized.includes('user already registered')) return 'Já existe uma conta com este email.';
-  if (normalized.includes('password should be at least')) return 'A senha deve ter pelo menos 6 caracteres.';
+  if (normalized.includes('password should be at least'))
+    return 'A senha deve ter pelo menos 6 caracteres.';
   if (normalized.includes('valid email')) return 'Informe um endereço de email válido.';
-  if (normalized.includes('rate limit')) return 'Muitas tentativas. Aguarde um pouco e tente novamente.';
+  if (normalized.includes('rate limit'))
+    return 'Muitas tentativas. Aguarde um pouco e tente novamente.';
   return 'Não foi possível concluir a autenticação. Tente novamente.';
 }

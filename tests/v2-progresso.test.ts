@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { activeContest as c } from '@/contests';
 import type { DayLog, QuestionLot, SpacedReview, StudyLog } from '@/data/v2/types';
+import { diagnosticSections } from '@/features/progresso/diagnostico';
 import {
   budget,
   coverage,
@@ -80,6 +81,8 @@ const review = (over: Partial<SpacedReview>): SpacedReview => ({
   ...over,
 });
 
+const realRefs = c.frente('rlm')!.topics[0].items.map((i) => i.ref);
+
 const data: ProgressData = {
   days: [
     day('2026-12-07', 'FOLGA', 'A'),
@@ -114,9 +117,9 @@ const data: ProgressData = {
   exams: [],
   essays: [],
   edital: [
-    { subtopicRef: 'a', status: 'INICIADO', markedAt: '' },
-    { subtopicRef: 'b', status: 'INICIADO', markedAt: '' },
-    { subtopicRef: 'c', status: 'DOMINADO', markedAt: '' },
+    { subtopicRef: realRefs[0], status: 'INICIADO', markedAt: '' },
+    { subtopicRef: realRefs[1] ?? '18.2.2.2/1.2', status: 'INICIADO', markedAt: '' },
+    { subtopicRef: '18.2.5.13/1.1', status: 'DOMINADO', markedAt: '' },
   ],
 };
 const R = { from: '2026-12-07', to: '2026-12-10' };
@@ -274,6 +277,21 @@ describe('Progresso › questões, revisões e cobertura', () => {
     expect(r.ratings).toEqual({ FRACO: 1, PARCIAL: 0, BOM: 1, FORTE: 0 });
     expect(r.weak).toEqual(['18.2.2.2/2.1']);
     expect(coverage(c, data.edital).map((x) => x.n)).toEqual([72, 2, 0, 1]);
+    // Subtópico órfão fora do edital não entra nem deixa "Não iniciado" negativo.
+    expect(
+      coverage(c, [
+        ...data.edital,
+        { subtopicRef: 'orfao-inexistente', status: 'DOMINADO', markedAt: '' },
+      ]).map((x) => x.n),
+    ).toEqual([72, 2, 0, 1]);
+
+    // Revisão atrasada de uma semana anterior não infla a meta prevista da semana seguinte.
+    const nextWeek = { from: '2026-12-15', to: '2026-12-22' };
+    expect(reviewSummary(data, nextWeek, '2026-12-20')).toMatchObject({
+      done: 0,
+      expected: 0,
+      late: 2,
+    });
   });
 });
 
@@ -294,9 +312,9 @@ describe('Progresso › prioridade, projeção e trajetória', () => {
     );
   });
 
-  it('trajetória: um ponto por semana com questões; simulados à parte', () => {
+  it('trajetória: um ponto por semana de 8 dias com questões; simulados à parte', () => {
     const pts = weeklyTrajectory(c, [...data.lots, lot('2026-12-15', 'rlm', 10, 0)], '2026-12-16');
-    expect(pts.map((p) => p.day)).toEqual(['2026-12-13', '2026-12-16']);
+    expect(pts.map((p) => p.day)).toEqual(['2026-12-14', '2026-12-16']);
     expect(pts[1].net).toBe(12);
     expect(
       examPoints([
@@ -312,5 +330,22 @@ describe('Progresso › prioridade, projeção e trajetória', () => {
       ]),
     ).toEqual([{ day: '2027-01-17', net: 25 }]);
     expect(thousands(2745)).toBe('2.745');
+  });
+
+  it('diagnóstico mostra tempo em dias sem marcação para fechar a soma', () => {
+    const secs = diagnosticSections({
+      c,
+      data: {
+        ...data,
+        studies: [...data.studies, study('2026-12-11', 'rlm', 45)],
+      },
+      journal: [],
+      range: { from: '2026-12-07', to: '2026-12-11' },
+      period: '8d',
+      today: '2026-12-11',
+      sections: new Set(['exec']),
+      question: '',
+    });
+    expect(secs[0].lines[1]).toContain('Sem marcação 0h45');
   });
 });

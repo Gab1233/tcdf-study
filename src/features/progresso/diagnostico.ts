@@ -47,7 +47,7 @@ export const SECTIONS: { id: SectionId; label: string; title: string }[] = [
 ];
 
 /** Abaixo disso o acerto de um subtópico é pista, não conclusão. */
-export const MIN_N_WEAK = 5;
+const MIN_N_WEAK = 5;
 
 const inRange = (d: string, r: Range) => d >= r.from && d <= r.to;
 const short = (s: string, max = 48) => {
@@ -90,7 +90,7 @@ export function diagnosticSections(i: DiagnosticInput): { title: string; lines: 
   const planned = plannedIn(c, data.days, r);
   const done = doneIn(data, r);
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '—');
-  const kinds = [
+  const kindBuckets = [
     {
       name: 'Folgas A',
       match: (d: { kind: string; variant: string }) => d.kind === 'FOLGA' && d.variant === 'A',
@@ -100,12 +100,17 @@ export function diagnosticSections(i: DiagnosticInput): { title: string; lines: 
       match: (d: { kind: string; variant: string }) => d.kind === 'FOLGA' && d.variant === 'B',
     },
     { name: 'Plantões', match: (d: { kind: string }) => d.kind === 'PLANTAO' },
-  ].map((k) => {
+  ];
+  let doneMarked = 0;
+  const kinds = kindBuckets.map((k) => {
     const days = data.days.filter((d) => inRange(d.day, r) && k.match(d));
     const p = days.reduce((n, d) => n + plannedIn(c, [d], { from: d.day, to: d.day }).total, 0);
     const f = days.reduce((n, d) => n + doneIn(data, { from: d.day, to: d.day }).plan, 0);
+    doneMarked += f;
     return days.length ? `${k.name} ${hoursMinutes(f)} de ${hoursMinutes(p)}` : null;
   });
+  const unmarkedDone = Math.max(0, done.plan - doneMarked);
+  if (unmarkedDone > 0) kinds.push(`Sem marcação ${hoursMinutes(unmarkedDone)}`);
   add(
     'exec',
     [
@@ -136,7 +141,7 @@ export function diagnosticSections(i: DiagnosticInput): { title: string; lines: 
   const lowest = p.blocos
     .flatMap((b) => b.frentes)
     .filter((f) => f.n > 0)
-    .sort((a, b) => a.net / a.itens - b.net / b.itens)
+    .sort((a, b) => (a.itens ? a.net / a.itens : 0) - (b.itens ? b.net / b.itens : 0))
     .slice(0, 3)
     .map((f) => `${f.name} ${decimalSigned(f.net)} de ~${f.itens}`);
   const nextMark = c.trajetoria.marcoCompetitivo.find(([d]) => d >= today);
