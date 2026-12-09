@@ -17,6 +17,7 @@ let shared: SharedTimer = { owner: null, data: null, loaded: false, error: null 
 const listeners = new Set<() => void>();
 /** Cada gravação ou leitura nova invalida as leituras que ainda estão a caminho. */
 let seq = 0;
+let writeChain: Promise<unknown> = Promise.resolve();
 
 const messageOf = (e: unknown) =>
   e instanceof Error ? e.message : 'Algo deu errado. Tente de novo.';
@@ -56,15 +57,29 @@ export async function refreshTimer(
   }
 }
 
-/** Mostra na hora o que vai ser gravado, grava e relê. */
-export async function saveTimer(store: Store, owner: string | null, next: unknown): Promise<void> {
-  ++seq;
+/** Mostra na hora o que vai ser gravado, serializa escritas e relê no fim. Retorna false se falhar. */
+export async function saveTimer(
+  store: Store,
+  owner: string | null,
+  next: unknown,
+): Promise<boolean> {
+  const id = ++seq;
   update({ owner, data: next, loaded: true, error: null });
-  try {
-    await store.setSetting(TIMER_KEY, next);
-  } catch (e) {
-    update({ ...shared, error: messageOf(e) });
-    return refreshTimer(store, owner).then(() => update({ ...shared, error: messageOf(e) }));
-  }
-  return refreshTimer(store, owner);
+  const runWrite = async (): Promise<boolean> => {
+    try {
+      await store.setSetting(TIMER_KEY, next);
+      if (id === seq) await refreshTimer(store, owner);
+      return true;
+    } catch (e) {
+      const msg = messageOf(e);
+      if (id === seq) {
+        await refreshTimer(store, owner);
+        update({ ...shared, error: msg });
+      }
+      return false;
+    }
+  };
+  const pending = writeChain.then(runWrite, runWrite);
+  writeChain = pending.catch(() => undefined);
+  return pending;
 }

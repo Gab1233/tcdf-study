@@ -8,7 +8,7 @@ import type { Store } from '@/data/v2/store';
 import { messageOf } from '@/features/registrar/use-store';
 import { saveOrShareExport } from '@/lib/data-export-file';
 import { Button, Callout, Card, CardHeader, Screen, T } from '@/ui/kit';
-import { colors, fonts, themedStyles } from '@/ui/theme';
+import { createThemedStyles, fonts, useThemedStyles } from '@/ui/theme';
 
 import { BackLink } from './back-link';
 import { buildExport } from './export';
@@ -22,6 +22,7 @@ export function ExportarView({
   error: string | null;
   onBack: () => void;
 }) {
+  const s = useThemedStyles(styles);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [done, setDone] = useState<{
@@ -98,7 +99,7 @@ export function ExportarView({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',

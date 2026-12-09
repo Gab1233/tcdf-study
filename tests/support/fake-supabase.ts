@@ -8,7 +8,29 @@ type Failure = { table: string; op: Op; error: { code: string; message: string }
 export class FakeSupabase {
   tables = new Map<string, Row[]>();
   failures: Failure[] = [];
+  rpcs = new Map<
+    string,
+    (args: Row) => Promise<{ data: any; error: any }> | { data: any; error: any }
+  >();
   private seq = 0;
+
+  mockRpc(
+    name: string,
+    fn: (args: Row) => Promise<{ data: any; error: any }> | { data: any; error: any },
+  ) {
+    this.rpcs.set(name, fn);
+  }
+
+  async rpc(name: string, args: Row): Promise<{ data: any; error: any }> {
+    const handler = this.rpcs.get(name);
+    if (!handler) {
+      return {
+        data: null,
+        error: { code: 'PGRST202', message: `Could not find the function public.${name}` },
+      };
+    }
+    return await handler(args);
+  }
 
   rows(table: string): Row[] {
     if (!this.tables.has(table)) this.tables.set(table, []);

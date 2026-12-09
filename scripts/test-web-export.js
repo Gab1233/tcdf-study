@@ -133,14 +133,14 @@ function fakeExpoCliSource() {
   return `const fs=require('node:fs'),path=require('node:path');const trace=process.env.TCDF_WEB_EXPORT_TEST_TRACE;
 fs.appendFileSync(trace,JSON.stringify({step:'expo',args:process.argv.slice(2),url:process.env.EXPO_PUBLIC_SUPABASE_URL,key:process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,extra:process.env.EXPO_PUBLIC_UNUSED_FIXTURE||null,dotenvDisabled:process.env.EXPO_NO_DOTENV||null})+'\\n');
 if(process.env.FAKE_EXPO_FAIL)process.exit(23);const dist=path.resolve('dist');fs.mkdirSync(path.join(dist,'_expo','static'),{recursive:true});
-for(const route of ['', 'conta','edital','metas','diagnostico','dashboard','plano','registrar','questoes','revisoes','simulados','discursivas'])fs.writeFileSync(path.join(dist,route?route+'.html':'index.html'),'Restaurando sua sessão…<script src="/_expo/static/app.js"></script>');
+for(const route of ['', 'conta','edital','registrar','progresso','mais','historico'])fs.writeFileSync(path.join(dist,route?route+'.html':'index.html'),'Restaurando sua sessão…<script src="/_expo/static/app.js"></script>');
 fs.writeFileSync(path.join(dist,'_expo','static','app.js'),'console.log("fixture")');fs.writeFileSync(path.join(dist,'metadata.json'),'{}');`;
 }
 
 function testPublishedTextValidation(root) {
   const output = path.join(root, 'validator fixture');
   mkdirSync(path.join(output, '_expo'), { recursive: true });
-  for (const route of ['', 'conta','edital','metas','diagnostico','dashboard','plano','registrar','questoes','revisoes','simulados','discursivas']) {
+  for (const route of ['', 'conta', 'edital', 'registrar', 'progresso', 'mais', 'historico']) {
     writeFileSync(path.join(output, route ? `${route}.html` : 'index.html'), 'Restaurando sua sessão…<script src="/_expo/app.js"></script>');
   }
   const bundle = path.join(output, '_expo', 'app.js');

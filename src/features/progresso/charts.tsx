@@ -6,12 +6,12 @@ import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-
 
 import type { Contest } from '@/contests';
 import { dayMonth, daysBetween } from '@/domain/v2/dates';
-import { colors, fonts, themedStyles, themed } from '@/ui/theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles, type Palette } from '@/ui/theme';
 
 import type { TrajectoryPoint } from './logic';
 
 /** Uma cor por bloco, na ordem dos blocos do concurso (nunca reciclada). */
-export const BLOCO_COLORS = ['#257de0', '#f47230', '#00b894'] as const;
+const BLOCO_COLORS = ['#257de0', '#f47230', '#00b894'] as const;
 export const blocoColor = (c: Contest, blocoId: string) =>
   BLOCO_COLORS[
     Math.max(
@@ -24,7 +24,7 @@ export function Meter({
   value,
   total,
   label,
-  color = colors.primary,
+  color,
   height = 8,
   marks = [],
 }: {
@@ -36,6 +36,9 @@ export function Meter({
   /** Linha vertical (padrão) ou ponto; `label` vai pequeno embaixo da barra, na mesma posição. */
   marks?: { at: number; color: string; kind?: 'line' | 'dot'; label?: string }[];
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const fill = color ?? colors.primary;
   const pct = total > 0 ? Math.max(0, Math.min(100, (100 * value) / total)) : 0;
   const pos = (at: number) => (total > 0 ? Math.max(0, Math.min(100, (100 * at) / total)) : 0);
   const labeled = marks.filter((m) => m.label);
@@ -54,15 +57,15 @@ export function Meter({
             style={{
               width: `${value > 0 ? Math.max(2, pct) : 0}%`,
               height: '100%',
-              backgroundColor: color,
+              backgroundColor: fill,
               borderRadius: 99,
             }}
           />
         </View>
-        {marks.map((m) =>
+        {marks.map((m, idx) =>
           m.kind === 'dot' ? (
             <View
-              key={`${m.at}-${m.color}-dot`}
+              key={`${idx}-${m.at}-${m.color}-dot`}
               style={[
                 s.dot,
                 { left: `${pos(m.at)}%`, top: (height - 5) / 2, backgroundColor: m.color },
@@ -70,7 +73,7 @@ export function Meter({
             />
           ) : (
             <View
-              key={`${m.at}-${m.color}`}
+              key={`${idx}-${m.at}-${m.color}`}
               style={[
                 s.mark,
                 { left: `${pos(m.at)}%`, top: -3, height: height + 6, backgroundColor: m.color },
@@ -81,7 +84,7 @@ export function Meter({
       </View>
       {labeled.length ? (
         <View style={s.markLabels}>
-          {labeled.map((m) => {
+          {labeled.map((m, idx) => {
             const p = pos(m.at);
             const place =
               p > 88
@@ -95,7 +98,10 @@ export function Meter({
                       textAlign: 'center' as const,
                     };
             return (
-              <Text key={`${m.at}-${m.label}`} style={[s.markLabel, { color: m.color }, place]}>
+              <Text
+                key={`${idx}-${m.at}-${m.label}`}
+                style={[s.markLabel, { color: m.color }, place]}
+              >
                 {m.label}
               </Text>
             );
@@ -113,7 +119,7 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number) {
   return `M ${x0} ${y0} A ${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}`;
 }
 
-/** Rosca: uma fatia por item, com 2px de folga entre elas. */
+/** Rosca: uma fatia por item positivo, com 2px de folga entre elas. */
 export function Donut({
   slices,
   selected,
@@ -125,18 +131,21 @@ export function Donut({
   size?: number;
   children?: React.ReactNode;
 }) {
-  const total = slices.reduce((n, x) => n + x.value, 0);
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const visible = slices.filter((x) => x.value > 0);
+  const total = visible.reduce((n, x) => n + x.value, 0);
   const stroke = 26;
   const r = (size - stroke) / 2;
   const c = size / 2;
-  const gap = slices.length > 1 ? 2 / r : 0;
+  const gap = visible.length > 1 ? 2 / r : 0;
   let a = 0;
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
         <Circle cx={c} cy={c} r={r} stroke={colors.track} strokeWidth={stroke} fill="none" />
         {total > 0
-          ? slices.map((x) => {
+          ? visible.map((x) => {
               const sweep = (2 * Math.PI * x.value) / total;
               const a0 = a + gap / 2;
               const a1 = a + sweep - gap / 2;
@@ -163,20 +172,20 @@ export function Donut({
   );
 }
 
-const TRAJ = themed(() => ({
+const trajColorsFor = (colors: Palette) => ({
   mine: colors.ink,
   exam: colors.blue,
   excelencia: colors.primary,
   marco: colors.orange,
   meta: colors.faint,
-}));
+});
 
 /** Cores das linhas de referência nas barras: as mesmas da trajetória. */
-export const MARK_COLORS = themed(() => ({
-  competitivo: TRAJ.marco,
-  excelencia: TRAJ.excelencia,
+export const markColorsFor = (colors: Palette) => ({
+  competitivo: colors.orange,
+  excelencia: colors.primary,
   alvo: colors.ink,
-}));
+});
 
 /** Trajetória aspiracional: o plano inteiro, de 0 a 120 pontos líquidos. */
 export function Trajectory({
@@ -190,13 +199,17 @@ export function Trajectory({
   mine: TrajectoryPoint[];
   exams: TrajectoryPoint[];
 }) {
+  const { colors } = useTheme();
+  const traj = trajColorsFor(colors);
   const [width, setWidth] = useState(0);
   const height = 200;
   const pad = { l: 28, r: 10, t: 18, b: 32 };
-  const span = daysBetween(c.datas.inicioPlano, c.datas.prova);
+  const span = Math.max(1, daysBetween(c.datas.inicioPlano, c.datas.prova));
   const max = c.objetiva.itens;
-  const x = (d: string) =>
-    pad.l + ((width - pad.l - pad.r) * daysBetween(c.datas.inicioPlano, d)) / span;
+  const x = (d: string) => {
+    const offset = Math.max(0, Math.min(span, daysBetween(c.datas.inicioPlano, d)));
+    return pad.l + ((width - pad.l - pad.r) * offset) / span;
+  };
   const y = (v: number) =>
     pad.t + (height - pad.t - pad.b) * (1 - Math.max(0, Math.min(max, v)) / max);
   const pts = (list: readonly (readonly [string, number])[]) =>
@@ -262,7 +275,7 @@ export function Trajectory({
             x2={width - pad.r}
             y1={y(c.objetiva.alvo)}
             y2={y(c.objetiva.alvo)}
-            stroke={TRAJ.meta}
+            stroke={traj.meta}
             strokeDasharray="4 4"
             strokeWidth={1.5}
           />
@@ -278,20 +291,20 @@ export function Trajectory({
           ) : null}
           <Polyline
             points={pts(c.trajetoria.marcoCompetitivo)}
-            stroke={TRAJ.marco}
+            stroke={traj.marco}
             strokeWidth={2}
             fill="none"
           />
           <Polyline
             points={pts(c.trajetoria.excelencia)}
-            stroke={TRAJ.excelencia}
+            stroke={traj.excelencia}
             strokeWidth={2}
             fill="none"
           />
           {(
             [
-              [c.trajetoria.excelencia, TRAJ.excelencia, -7],
-              [c.trajetoria.marcoCompetitivo, TRAJ.marco, 13],
+              [c.trajetoria.excelencia, traj.excelencia, -7],
+              [c.trajetoria.marcoCompetitivo, traj.marco, 13],
             ] as const
           ).flatMap(([list, color, dy]) =>
             list.map(([d, v]) => [
@@ -318,28 +331,28 @@ export function Trajectory({
             ]),
           )}
           {minePts.length > 1 ? (
-            <Polyline points={pts(minePts)} stroke={TRAJ.mine} strokeWidth={2} fill="none" />
+            <Polyline points={pts(minePts)} stroke={traj.mine} strokeWidth={2} fill="none" />
           ) : null}
-          {minePts.map(([d, v]) => (
+          {minePts.map(([d, v], idx) => (
             <Circle
-              key={d}
+              key={`${d}-${idx}`}
               cx={x(d)}
               cy={y(v)}
               r={4}
-              fill={TRAJ.mine}
+              fill={traj.mine}
               stroke={colors.surface}
               strokeWidth={2}
             />
           ))}
-          {exams.map((p) => (
+          {exams.map((p, idx) => (
             <Rect
-              key={`${p.day}-${p.net}`}
+              key={`${p.day}-${p.net}-${idx}`}
               x={x(p.day) - 4.5}
               y={y(p.net) - 4.5}
               width={9}
               height={9}
               rx={2}
-              fill={TRAJ.exam}
+              fill={traj.exam}
               stroke={colors.surface}
               strokeWidth={2}
             />
@@ -351,21 +364,24 @@ export function Trajectory({
 }
 
 export function TrajectoryLegend({ c }: { c: Contest }) {
-  const first = (l: [string, number][]) => `${l[0][1]} → ${l.at(-1)![1]}`;
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const traj = trajColorsFor(colors);
+  const first = (l: [string, number][]) => (l.length ? `${l[0][1]} → ${l.at(-1)![1]}` : '—');
   const items = [
-    { color: TRAJ.mine, label: 'Sua trajetória (por semana)', shape: 'dot' },
-    { color: TRAJ.exam, label: 'Simulado', shape: 'square' },
+    { color: traj.mine, label: 'Sua trajetória (por semana)', shape: 'dot' },
+    { color: traj.exam, label: 'Simulado', shape: 'square' },
     {
-      color: TRAJ.excelencia,
+      color: traj.excelencia,
       label: `Excelência ${first(c.trajetoria.excelencia)}`,
       shape: 'line',
     },
     {
-      color: TRAJ.marco,
+      color: traj.marco,
       label: `Marco competitivo ${first(c.trajetoria.marcoCompetitivo)}`,
       shape: 'line',
     },
-    { color: TRAJ.meta, label: `Meta ${c.objetiva.alvo}`, shape: 'dash' },
+    { color: traj.meta, label: `Meta ${c.objetiva.alvo}`, shape: 'dash' },
   ];
   return (
     <View style={s.legend}>
@@ -398,6 +414,8 @@ export function PaceBars({
 }: {
   days: { day: string; tag: string; done: number; planned: number; label: string }[];
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const top = Math.max(1, ...days.map((d) => Math.max(d.done, d.planned)));
   return (
     <View style={s.pace}>
@@ -430,6 +448,7 @@ export function PaceBars({
 
 /** Barra empilhada (cobertura do edital). */
 export function StackBar({ parts }: { parts: { key: string; n: number; color: string }[] }) {
+  const s = useThemedStyles(styles);
   return (
     <View style={s.stack}>
       {parts
@@ -441,7 +460,7 @@ export function StackBar({ parts }: { parts: { key: string; n: number; color: st
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   track: { backgroundColor: colors.track, borderRadius: 99, overflow: 'hidden' },
   // Linha de 2px com 1px de folga clara de cada lado, para aparecer também sobre o preenchimento.
   mark: {

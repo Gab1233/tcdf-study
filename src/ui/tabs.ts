@@ -7,7 +7,7 @@ export interface TabItem {
   icon: IconName;
 }
 
-export const TABS: readonly TabItem[] = [
+const TABS: readonly TabItem[] = [
   { name: 'index', title: 'Hoje', icon: 'calendar' },
   { name: 'registrar', title: 'Registrar', icon: 'plus-circle' },
   { name: 'edital', title: 'Edital', icon: 'list' },

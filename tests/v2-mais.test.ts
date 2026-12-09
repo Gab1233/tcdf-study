@@ -97,6 +97,7 @@ describe('Mais', () => {
     expect(parseGoalsDraft({ ...draft, 'f1.acerto': '120' }, 4).error).toMatch(/de 0 a 100/);
     expect(parseGoalsDraft({ ...draft, 'f1.repetidas': '' }, 4).error).not.toBeNull();
     expect(parseGoalsDraft({ ...draft, folga: '7,5' }, 4).error).not.toBeNull();
+    expect(parseGoalsDraft({ ...draft, 'f0.liquidos': '9999' }, 4).error).not.toBeNull();
     expect(checkGoals({ fases: [] }, 4)).toBeNull();
 
     const other = { ...c }; // cópia rasa: applyGoals troca os campos sem mexer no ativo

@@ -1,5 +1,5 @@
 // Peças de tela da v2, no visual do esboço aprovado.
-import { useState, type PropsWithChildren, type ReactNode, type Ref } from 'react';
+import { useEffect, useState, type PropsWithChildren, type ReactNode, type Ref } from 'react';
 import {
   Modal,
   Pressable,
@@ -16,14 +16,23 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from './icons';
-import { colors, fonts, themedStyles, themed } from './theme';
+import {
+  createThemedStyles,
+  fonts,
+  paletteOf,
+  useTheme,
+  useThemedStyles,
+  type Palette,
+  type Scheme,
+} from './theme';
 
 // Texto ------------------------------------------------------------------------------------------
 
 type Variant = 'h1' | 'h2' | 'label' | 'body' | 'strong' | 'small' | 'number';
 
 export function T({ v = 'body', style, ...rest }: TextProps & { v?: Variant }) {
-  return <Text {...rest} style={[text[v], style]} />;
+  const tx = useThemedStyles(textStyles);
+  return <Text {...rest} style={[tx[v], style]} />;
 }
 
 // Estrutura --------------------------------------------------------------------------------------
@@ -32,6 +41,7 @@ export function Screen({
   children,
   scrollRef,
 }: PropsWithChildren<{ scrollRef?: Ref<ScrollView> }>) {
+  const s = useThemedStyles(styles);
   return (
     <SafeAreaView edges={['top']} style={s.safe}>
       <ScrollView
@@ -47,10 +57,12 @@ export function Screen({
 }
 
 export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  const s = useThemedStyles(styles);
   return <View style={[s.card, style]}>{children}</View>;
 }
 
 export function CardHeader({ title, note }: { title: string; note?: string }) {
+  const s = useThemedStyles(styles);
   return (
     <View style={s.cardHeader}>
       <T v="h2" role="heading">
@@ -67,6 +79,7 @@ export function Field({
   children,
   style,
 }: PropsWithChildren<{ label: string; hint?: string; style?: StyleProp<ViewStyle> }>) {
+  const s = useThemedStyles(styles);
   return (
     <View style={[s.field, style]}>
       <T v="label">{label}</T>
@@ -77,6 +90,7 @@ export function Field({
 }
 
 export function Row({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  const s = useThemedStyles(styles);
   return <View style={[s.row, style]}>{children}</View>;
 }
 
@@ -107,6 +121,7 @@ export function Segmented<K extends string>({
   /** Cor do escolhido, quando não é o branco padrão. */
   colorOf?: (id: K) => { bg: string; fg: string };
 }) {
+  const s = useThemedStyles(styles);
   const rows: Option<K>[][] = [];
   for (let i = 0; i < options.length; i += columns) rows.push(options.slice(i, i + columns));
   return (
@@ -162,6 +177,7 @@ export function Chips<K extends string>({
   onChange: (id: K) => void;
   label: string;
 }) {
+  const s = useThemedStyles(styles);
   return (
     <View role="radiogroup" aria-label={label} style={s.chips}>
       {options.map((o) => {
@@ -184,6 +200,8 @@ export function Chips<K extends string>({
 }
 
 export function Tick({ on }: { on: boolean }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   return (
     <View style={[s.tick, on && s.tickOn]}>
       {on ? <Icon name="check" size={14} color={colors.onPrimary} width={3} /> : null}
@@ -200,6 +218,7 @@ export function CheckRow({
   onToggle: () => void;
   label: string;
 }) {
+  const s = useThemedStyles(styles);
   return (
     <Pressable
       role="checkbox"
@@ -227,18 +246,24 @@ export function Counter({
   value,
   onChange,
   compact = false,
+  disabled = false,
 }: {
   label: string;
   value: number;
   onChange: (n: number) => void;
   compact?: boolean;
+  disabled?: boolean;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const minus = (
     <Pressable
       role="button"
       aria-label={`Menos ${label}`}
+      aria-disabled={disabled}
+      disabled={disabled}
       onPress={() => onChange(Math.max(0, value - 1))}
-      style={compact ? s.stepSmall : s.stepMinus}
+      style={[compact ? s.stepSmall : s.stepMinus, disabled && { opacity: 0.4 }]}
     >
       <Text style={[s.stepText, compact && { color: colors.muted }]}>−</Text>
     </Pressable>
@@ -247,8 +272,10 @@ export function Counter({
     <Pressable
       role="button"
       aria-label={`Mais ${label}`}
+      aria-disabled={disabled}
+      disabled={disabled}
       onPress={() => onChange(value + 1)}
-      style={compact ? s.stepSmall : s.stepPlus}
+      style={[compact ? s.stepSmall : s.stepPlus, disabled && { opacity: 0.4 }]}
     >
       <Text style={[s.stepText, { color: colors.primary }]}>+</Text>
     </Pressable>
@@ -256,14 +283,15 @@ export function Counter({
   const input = (
     <TextInput
       aria-label={label}
+      editable={!disabled}
       // Zero fica como dica, para o número digitado substituir em vez de somar ao "0".
       value={value ? String(value) : ''}
       placeholder="0"
-      placeholderTextColor={colors.ink}
+      placeholderTextColor={disabled ? colors.faint : colors.ink}
       onChangeText={(t) => onChange(toInt(t))}
       keyboardType="number-pad"
       selectTextOnFocus
-      style={[s.counterValue, compact && s.counterValueSmall]}
+      style={[s.counterValue, compact && s.counterValueSmall, disabled && { color: colors.faint }]}
     />
   );
   if (compact) {
@@ -291,6 +319,7 @@ export function Counter({
 }
 
 export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+  const s = useThemedStyles(styles);
   return (
     <View style={s.stat}>
       <T style={s.statLabel}>{label}</T>
@@ -303,6 +332,8 @@ export function Stat({ label, value, note }: { label: string; value: string; not
 // Campos -----------------------------------------------------------------------------------------
 
 export function Input({ style, multiline, ...rest }: TextInputProps) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   return (
     <TextInput
       placeholderTextColor={colors.faint}
@@ -333,6 +364,8 @@ export function Select<K extends string>({
   onChange: (id: K) => void;
   placeholder?: string;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.id === value);
   return (
@@ -384,6 +417,8 @@ export function Sheet({
   onClose,
   children,
 }: PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={s.backdrop}>
@@ -425,14 +460,12 @@ export function Button({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const kinds = useThemedStyles(buttonKindStyles);
+  const texts = useThemedStyles(buttonTextStyles);
   const fg =
-    kind === 'primary'
-      ? colors.onPrimary
-      : kind === 'danger'
-        ? colors.danger
-        : kind === 'pill'
-          ? colors.primary
-          : colors.primary;
+    kind === 'primary' ? colors.onPrimary : kind === 'danger' ? colors.danger : colors.primary;
   return (
     <Pressable
       role="button"
@@ -442,39 +475,63 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
-        buttonKinds[kind],
+        kinds[kind],
         disabled && { opacity: 0.5 },
         pressed && { opacity: 0.75 },
         style,
       ]}
     >
       {icon ? <Icon name={icon} color={fg} width={kind === 'dashed' ? 2.4 : 2} /> : null}
-      <Text style={[s.buttonText, buttonTexts[kind]]}>{title}</Text>
+      <Text style={[s.buttonText, texts[kind]]}>{title}</Text>
     </Pressable>
   );
 }
 
 /** Apagar pede um segundo toque (o Alert do React Native não funciona na Web). */
-export function DeleteButton({ title, onConfirm }: { title: string; onConfirm: () => void }) {
+export function DeleteButton({
+  title,
+  onConfirm,
+  disabled = false,
+}: {
+  title: string;
+  onConfirm: () => void;
+  disabled?: boolean;
+}) {
   const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed || disabled) return;
+    const id = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(id);
+  }, [armed, disabled]);
   return (
     <Button
       kind="danger"
+      disabled={disabled}
       title={armed ? 'Toque de novo para apagar' : title}
-      onPress={() => (armed ? onConfirm() : setArmed(true))}
+      onPress={() => {
+        if (disabled) return;
+        if (armed) {
+          setArmed(false);
+          onConfirm();
+        } else {
+          setArmed(true);
+        }
+      }}
     />
   );
 }
 
 type Tone = 'primary' | 'orange' | 'blue' | 'neutral' | 'danger';
 
-const tones: Record<Tone, { bg: string; fg: string }> = themed(() => ({
-  primary: { bg: colors.primarySoft, fg: colors.primaryDark },
-  orange: { bg: colors.orangeSoft, fg: colors.orangeInk },
-  blue: { bg: colors.blueSoft, fg: colors.blueInk },
-  neutral: { bg: colors.bg, fg: colors.ink },
-  danger: { bg: colors.dangerSoft, fg: colors.danger },
-}));
+const tonesFor = (c: Palette): Record<Tone, { bg: string; fg: string }> => ({
+  primary: { bg: c.primarySoft, fg: c.primaryDark },
+  orange: { bg: c.orangeSoft, fg: c.orangeInk },
+  blue: { bg: c.blueSoft, fg: c.blueInk },
+  neutral: { bg: c.bg, fg: c.ink },
+  danger: { bg: c.dangerSoft, fg: c.danger },
+});
+
+export const toneOf = (tone: Tone, scheme: Scheme = 'light') => tonesFor(paletteOf(scheme))[tone];
 
 export function Callout({
   tone = 'primary',
@@ -487,7 +544,9 @@ export function Callout({
   lead?: string;
   children?: ReactNode;
 }) {
-  const t = tones[tone];
+  const { scheme } = useTheme();
+  const s = useThemedStyles(styles);
+  const t = toneOf(tone, scheme);
   return (
     <View style={[s.callout, { backgroundColor: t.bg }]}>
       {icon ? <Icon name={icon} size={18} color={t.fg} /> : null}
@@ -499,13 +558,11 @@ export function Callout({
   );
 }
 
-export const toneOf = (tone: Tone) => tones[tone];
-
 // Estilos ----------------------------------------------------------------------------------------
 
 const lift = { boxShadow: '0 1px 2px rgba(23,33,30,0.12)' } as const;
 
-const text = themedStyles(() => ({
+const textStyles = createThemedStyles((colors) => ({
   h1: {
     fontFamily: fonts.display,
     fontSize: 34,
@@ -521,7 +578,7 @@ const text = themedStyles(() => ({
   number: { fontFamily: fonts.numbers, fontSize: 20, color: colors.ink },
 }));
 
-const buttonKinds = themedStyles(() => ({
+const buttonKindStyles = createThemedStyles((colors) => ({
   primary: { minHeight: 52, borderRadius: 12, backgroundColor: colors.primary },
   dashed: {
     minHeight: 44,
@@ -549,7 +606,7 @@ const buttonKinds = themedStyles(() => ({
   },
 }));
 
-const buttonTexts = themedStyles(() => ({
+const buttonTextStyles = createThemedStyles((colors) => ({
   primary: { color: colors.onPrimary, fontSize: 16 },
   dashed: { color: colors.primary, fontSize: 14 },
   pill: { color: colors.primary, fontSize: 14, fontFamily: fonts.semibold },
@@ -557,7 +614,7 @@ const buttonTexts = themedStyles(() => ({
   danger: { color: colors.danger, fontSize: 14 },
 }));
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.bg },
   scroll: { flexGrow: 1 },
   content: {

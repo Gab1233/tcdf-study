@@ -181,7 +181,7 @@ export function parseGoalsDraft(
     : {
         goals: null,
         error:
-          'Confira os números: quantidades inteiras, sem sinal; acerto e aproveitamento de 0 a 100.',
+          'Confira os números: quantidades inteiras, sem sinal (líquidos até o total de inéditas); acerto e aproveitamento de 0 a 100.',
       };
 }
 

@@ -42,7 +42,7 @@ describe('verificador da exportação (check-export)', () => {
   });
 
   it.each([
-    ['contagem diferente', (d) => (d.counts_by_type.study_sessions = 5), /counts_by_type diz 5/],
+    ['contagem diferente', (d) => (d.counts_by_type.study_sessions = 5), /contagem diz 5/],
     ['exportação sem fim', (d) => delete d.export_completed_at, /export_completed_at/],
     ['outro concurso', (d) => (d.scope.contest = 'OUTRO'), /concurso/],
     ['tabela faltando', (d) => delete d.records.reviews, /reviews/],
@@ -93,5 +93,52 @@ describe('verificador da exportação (check-export)', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('aceita exportação v2 (study-v2) e recusa tabela ou contagem divergente', () => {
+    const v2 = {
+      formato: 'study-v2',
+      versao: 1,
+      geradoEm: '2026-12-09T03:00:00.000Z',
+      app: '1.0.0',
+      concurso: { id: 'confef-412-2026', nome: 'CONFEF — Controlador (412)' },
+      contagem: {
+        day_log: 1,
+        study_logs: 0,
+        question_logs: 0,
+        spaced_reviews: 0,
+        practice_exams: 0,
+        essays: 0,
+        journal: 0,
+        edital_progress: 0,
+        user_settings: 0,
+      },
+      tabelas: {
+        day_log: [{ day: '2026-12-08', kind: 'FOLGA', variant: 'A' }],
+        study_logs: [],
+        question_logs: [],
+        spaced_reviews: [],
+        practice_exams: [],
+        essays: [],
+        journal: [],
+        edital_progress: [],
+        user_settings: [],
+      },
+    };
+    const ok = check(v2);
+    expect(ok.ok).toBe(true);
+    expect(ok.total).toBe(1);
+    expect(ok.tables.find((t) => t.name === 'day_log')).toMatchObject({
+      first: '2026-12-08',
+      last: '2026-12-08',
+    });
+
+    const broken = structuredClone(v2);
+    broken.contagem.day_log = 9;
+    delete broken.tabelas.journal;
+    const bad = check(broken);
+    expect(bad.ok).toBe(false);
+    expect(bad.problems.join('\n')).toMatch(/day_log: contagem diz 9/);
+    expect(bad.problems.join('\n')).toMatch(/tabela journal ausente/);
   });
 });

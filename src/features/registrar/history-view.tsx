@@ -5,10 +5,11 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
-import { addDays, todayISO } from '@/domain/v2/dates';
+import { addDays } from '@/domain/v2/dates';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Chips, Screen, T } from '@/ui/kit';
-import { colors, fonts, themedStyles, themed } from '@/ui/theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles, type Palette } from '@/ui/theme';
+import { useToday } from '@/ui/use-today';
 import {
   buildHistory,
   groupByDay,
@@ -29,13 +30,15 @@ const FILTERS = [
   { id: 'discursiva', label: 'Discursiva' },
 ] as const;
 
-const KIND_STYLE: Record<HistoryKind, { edge: string; bg: string; fg: string }> = themed(() => ({
+const kindStylesFor = (
+  colors: Palette,
+): Record<HistoryKind, { edge: string; bg: string; fg: string }> => ({
   estudo: { edge: colors.primary, bg: colors.primarySoft, fg: colors.primary },
   extra: { edge: colors.orangeEdge, bg: colors.orangeSoft, fg: colors.orangeInk },
   revisao: { edge: colors.muted, bg: colors.divider, fg: colors.ink },
   simulado: { edge: colors.blue, bg: colors.blueSoft, fg: colors.blueInk },
   discursiva: { edge: colors.blueInk, bg: colors.blueWash, fg: colors.blueInk },
-}));
+});
 
 export function HistoryView({
   store,
@@ -49,7 +52,10 @@ export function HistoryView({
   /** Abre um estudo, simulado ou discursiva para corrigir. */
   onOpen: (target: EditTarget) => void;
 }) {
-  const today = todayISO();
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const kindStyle = kindStylesFor(colors);
+  const today = useToday();
   const [days, setDays] = useState(PAGE_DAYS);
   const [filter, setFilter] = useState<HistoryFilter>('tudo');
   const from = addDays(today, -(days - 1));
@@ -81,7 +87,7 @@ export function HistoryView({
     return { items, dayLogs };
   };
   const history = useAsync(store ? `historico:${from}:${today}` : null, load);
-  useFocusEffect(history.reload);
+  useFocusEffect(history.refreshIfStale);
 
   const groups = history.data
     ? groupByDay(
@@ -132,7 +138,7 @@ export function HistoryView({
             </T>
           </View>
           {g.items.map((it) => {
-            const k = KIND_STYLE[it.kind];
+            const k = kindStyle[it.kind];
             return (
               <Pressable
                 key={it.key}
@@ -178,7 +184,7 @@ export function HistoryView({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   back: {
     flexDirection: 'row',
     alignItems: 'center',

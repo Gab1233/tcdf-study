@@ -1,8 +1,8 @@
 // Acesso aos registros da v2 no Supabase. Não importa o cliente global: recebe-o pronto,
 // para poder ser testado sem rede (tests/v2-store.test.ts). No app, use openStore().
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readAllPages } from '@/data/repositories/pagination';
-import { addDays, firstReviewInterval, nextReviewInterval } from '@/domain/v2/reviews';
+import { readAllPages } from './pagination';
+import { addDays, firstReviewInterval, nextReviewInterval, reviewSteps } from '@/domain/v2/reviews';
 import type {
   DayKind,
   DayLog,
@@ -45,6 +45,9 @@ function fail(error: any, action: string): never {
       'As tabelas novas ainda não existem neste Supabase. Aplique a migração 20261208001400_v2_registros.sql.',
       error,
     );
+  }
+  if (code === 'P0002') {
+    throw new StoreError(error.message ?? `Não foi possível ${action}.`, error);
   }
   if (code === '23505') {
     throw new StoreError(`Não foi possível ${action}: já existe um registro igual.`, error);
@@ -196,7 +199,10 @@ function checkLots(lots: QuestionLotInput[]) {
 export interface StoreContext {
   userId: string;
   contestId: string;
+  onMutate?: () => void;
 }
+
+const isMissingRpc = (error: any) => error?.code === 'PGRST202' || error?.code === '42883';
 
 export interface CompleteReviewInput {
   reviewId: string;
@@ -215,6 +221,7 @@ export interface StudyOptions {
   reviewIntervals: readonly number[];
   lots?: QuestionLotInput[];
   statuses?: Record<string, EditalStatus>;
+  clearedStatuses?: string[];
 }
 
 /** Tabelas da v2 e a coluna que ordena cada uma na exportação. */
@@ -337,6 +344,7 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
           .upsert({ ...owner, day, kind, variant }, { onConflict: 'user_id,contest_id,day' }),
         'salvar o dia',
       );
+      ctx.onMutate?.();
     },
     async listDays(from: ISODate, to: ISODate): Promise<DayLog[]> {
       const rows = await inPeriod('day_log', 'day', from, to, 'carregar os dias');
@@ -364,6 +372,26 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
       options: StudyOptions,
     ): Promise<{ study: StudyLog; lots: QuestionLot[]; reviews: SpacedReview[] }> {
       const clean = checkStudy(input, options);
+      const first = firstReviewInterval(options.reviewIntervals);
+      const rpc = (db as any).rpc;
+      if (typeof rpc === 'function') {
+        const res = await rpc.call(db, 'v2_register_study', {
+          p_contest_id: ctx.contestId,
+          p_study: studyRow(clean),
+          p_lots: (options.lots ?? []).map(lotRow),
+          p_statuses: options.statuses ?? {},
+          p_first_interval: first,
+        });
+        if (!res.error && res.data) {
+          ctx.onMutate?.();
+          return {
+            study: study(res.data.study),
+            lots: (res.data.lots ?? []).map(lot),
+            reviews: (res.data.reviews ?? []).map(review),
+          };
+        }
+        if (res.error && !isMissingRpc(res.error)) fail(res.error, 'salvar o estudo');
+      }
       const saved = study(
         await run(
           db
@@ -378,9 +406,19 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
         const lots = await insertLots({ study_log_id: saved.id }, options.lots ?? []);
         await markStatuses(options.statuses);
         const reviews = await createFirstReviews(saved, options.reviewIntervals);
+        ctx.onMutate?.();
         return { study: saved, lots, reviews };
       } catch (error) {
-        await db.from('study_logs').delete().eq('id', saved.id);
+        try {
+          await db
+            .from('study_logs')
+            .delete()
+            .eq('id', saved.id)
+            .eq('user_id', ctx.userId)
+            .eq('contest_id', ctx.contestId);
+        } catch {
+          // Não mascarar o erro original.
+        }
         throw error;
       }
     },
@@ -407,34 +445,86 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
       options: StudyOptions,
     ): Promise<{ study: StudyLog; lots: QuestionLot[]; reviews: SpacedReview[] }> {
       const clean = checkStudy(input, options);
+      const first = firstReviewInterval(options.reviewIntervals);
+      const rpc = (db as any).rpc;
+      if (typeof rpc === 'function') {
+        const res = await rpc.call(db, 'v2_edit_study', {
+          p_contest_id: ctx.contestId,
+          p_study_id: id,
+          p_study: studyRow(clean),
+          p_lots: (options.lots ?? []).map(lotRow),
+          p_statuses: options.statuses ?? {},
+          p_cleared_refs: options.clearedStatuses ?? [],
+          p_first_interval: first,
+        });
+        if (!res.error && res.data) {
+          ctx.onMutate?.();
+          return {
+            study: study(res.data.study),
+            lots: (res.data.lots ?? []).map(lot),
+            reviews: (res.data.reviews ?? []).map(review),
+          };
+        }
+        if (res.error && !isMissingRpc(res.error)) fail(res.error, 'corrigir o estudo');
+      }
+      const prevLots = (
+        (await run(
+          mine('question_logs').eq('study_log_id', id).order('created_at').order('id'),
+          'carregar as questões anteriores',
+        )) as Row[]
+      ).map(lot);
       const saved = study(
         await run(
-          db.from('study_logs').update(studyRow(clean)).eq('id', id).select().single(),
+          db
+            .from('study_logs')
+            .update(studyRow(clean))
+            .eq('id', id)
+            .eq('user_id', ctx.userId)
+            .eq('contest_id', ctx.contestId)
+            .select()
+            .single(),
           'corrigir o estudo',
         ),
       );
-      await run(db.from('question_logs').delete().eq('study_log_id', id), 'trocar as questões');
-      const lots = await insertLots({ study_log_id: id }, options.lots ?? []);
-      await markStatuses(options.statuses);
-      const reviews = await createFirstReviews(saved, options.reviewIntervals);
-      return { study: saved, lots, reviews };
-    },
-    async updateStudy(id: string, input: StudyInput): Promise<StudyLog> {
-      return study(
-        await run(
-          db.from('study_logs').update(studyRow(input)).eq('id', id).select().single(),
-          'atualizar o estudo',
-        ),
-      );
-    },
-    /** Troca todos os lotes de questões de um estudo pelos informados. */
-    async replaceStudyLots(studyLogId: string, lots: QuestionLotInput[]): Promise<QuestionLot[]> {
-      checkLots(lots);
       await run(
-        db.from('question_logs').delete().eq('study_log_id', studyLogId),
+        db
+          .from('question_logs')
+          .delete()
+          .eq('study_log_id', id)
+          .eq('user_id', ctx.userId)
+          .eq('contest_id', ctx.contestId),
         'trocar as questões',
       );
-      return insertLots({ study_log_id: studyLogId }, lots);
+      let lots: QuestionLot[];
+      try {
+        lots = await insertLots({ study_log_id: id }, options.lots ?? []);
+      } catch (error) {
+        if (prevLots.length > 0) {
+          try {
+            await db
+              .from('question_logs')
+              .insert(prevLots.map((l) => ({ ...owner, study_log_id: id, ...lotRow(l) })));
+          } catch {
+            // Melhor esforço para restaurar os lotes anteriores.
+          }
+        }
+        throw error;
+      }
+      await markStatuses(options.statuses);
+      if (options.clearedStatuses?.length) {
+        await run(
+          db
+            .from('edital_progress')
+            .delete()
+            .eq('user_id', ctx.userId)
+            .eq('contest_id', ctx.contestId)
+            .in('subtopic_ref', options.clearedStatuses),
+          'tirar a situação',
+        );
+      }
+      const reviews = await createFirstReviews(saved, options.reviewIntervals);
+      ctx.onMutate?.();
+      return { study: saved, lots, reviews };
     },
     /** Apaga o estudo, os lotes dele e a D1 que ele criou, se ainda não foi feita. */
     async deleteStudy(id: string): Promise<void> {
@@ -443,11 +533,22 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
           .from('spaced_reviews')
           .delete()
           .eq('source_study_log_id', id)
+          .eq('user_id', ctx.userId)
+          .eq('contest_id', ctx.contestId)
           .is('done_on', null)
           .is('previous_id', null),
         'apagar a revisão criada pelo estudo',
       );
-      await run(db.from('study_logs').delete().eq('id', id), 'apagar o estudo');
+      await run(
+        db
+          .from('study_logs')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', ctx.userId)
+          .eq('contest_id', ctx.contestId),
+        'apagar o estudo',
+      );
+      ctx.onMutate?.();
     },
 
     // Registrar > Revisão.
@@ -491,6 +592,45 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
       options: { reviewIntervals: readonly number[] },
     ): Promise<{ review: SpacedReview; lots: QuestionLot[]; next: SpacedReview | null }> {
       checkLots(input.lots ?? []);
+      reviewSteps(options.reviewIntervals);
+      const rpc = (db as any).rpc;
+      if (typeof rpc === 'function') {
+        const cur = await run<Row | null>(
+          mine('spaced_reviews', 'interval_days')
+            .eq('id', input.reviewId)
+            .is('done_on', null)
+            .maybeSingle(),
+          'registrar a revisão',
+        );
+        if (!cur) throw new StoreError('Esta revisão já foi registrada ou não existe mais.');
+        const nextInterval = nextReviewInterval(
+          options.reviewIntervals,
+          cur.interval_days,
+          input.rating,
+        );
+        const res = await rpc.call(db, 'v2_complete_review', {
+          p_contest_id: ctx.contestId,
+          p_review_id: input.reviewId,
+          p_done_on: input.doneOn,
+          p_minutes: input.minutes,
+          p_mode: input.mode,
+          p_explained: input.explained,
+          p_rating: input.rating,
+          p_notes: input.notes,
+          p_lots: (input.lots ?? []).map(lotRow),
+          p_next_interval: nextInterval,
+          p_next_due_on: input.nextDueOn ?? null,
+        });
+        if (!res.error && res.data) {
+          ctx.onMutate?.();
+          return {
+            review: review(res.data.review),
+            lots: (res.data.lots ?? []).map(lot),
+            next: res.data.next ? review(res.data.next) : null,
+          };
+        }
+        if (res.error && !isMissingRpc(res.error)) fail(res.error, 'registrar a revisão');
+      }
       const doneRow = await run(
         db
           .from('spaced_reviews')
@@ -503,6 +643,8 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
             notes: input.notes,
           })
           .eq('id', input.reviewId)
+          .eq('user_id', ctx.userId)
+          .eq('contest_id', ctx.contestId)
           .is('done_on', null)
           .select()
           .maybeSingle(),
@@ -535,20 +677,34 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
             ),
           );
         }
+        ctx.onMutate?.();
         return { review: done, lots, next };
       } catch (error) {
-        if (lots.length > 0) await db.from('question_logs').delete().eq('review_id', done.id);
-        await db
-          .from('spaced_reviews')
-          .update({
-            done_on: null,
-            minutes: null,
-            mode: null,
-            explained: null,
-            rating: null,
-            notes: null,
-          })
-          .eq('id', done.id);
+        try {
+          if (lots.length > 0) {
+            await db
+              .from('question_logs')
+              .delete()
+              .eq('review_id', done.id)
+              .eq('user_id', ctx.userId)
+              .eq('contest_id', ctx.contestId);
+          }
+          await db
+            .from('spaced_reviews')
+            .update({
+              done_on: null,
+              minutes: null,
+              mode: null,
+              explained: null,
+              rating: null,
+              notes: null,
+            })
+            .eq('id', done.id)
+            .eq('user_id', ctx.userId)
+            .eq('contest_id', ctx.contestId);
+        } catch {
+          // Não mascarar o erro original.
+        }
         throw error;
       }
     },
@@ -561,9 +717,16 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
     },
     async saveExam(input: PracticeExamInput, id?: string): Promise<PracticeExam> {
       const query = id
-        ? db.from('practice_exams').update(examRow(input)).eq('id', id)
+        ? db
+            .from('practice_exams')
+            .update(examRow(input))
+            .eq('id', id)
+            .eq('user_id', ctx.userId)
+            .eq('contest_id', ctx.contestId)
         : db.from('practice_exams').insert({ ...owner, ...examRow(input) });
-      return exam(await run(query.select().single(), 'salvar o simulado'));
+      const saved = exam(await run(query.select().single(), 'salvar o simulado'));
+      ctx.onMutate?.();
+      return saved;
     },
     async getExam(id: string): Promise<PracticeExam | null> {
       const row = await run<Row | null>(
@@ -573,7 +736,16 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
       return row ? exam(row) : null;
     },
     async deleteExam(id: string): Promise<void> {
-      await run(db.from('practice_exams').delete().eq('id', id), 'apagar o simulado');
+      await run(
+        db
+          .from('practice_exams')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', ctx.userId)
+          .eq('contest_id', ctx.contestId),
+        'apagar o simulado',
+      );
+      ctx.onMutate?.();
     },
 
     // Registrar > Discursiva.
@@ -584,9 +756,16 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
     },
     async saveEssay(input: EssayInput, id?: string): Promise<Essay> {
       const query = id
-        ? db.from('essays').update(essayRow(input)).eq('id', id)
+        ? db
+            .from('essays')
+            .update(essayRow(input))
+            .eq('id', id)
+            .eq('user_id', ctx.userId)
+            .eq('contest_id', ctx.contestId)
         : db.from('essays').insert({ ...owner, ...essayRow(input) });
-      return essay(await run(query.select().single(), 'salvar a discursiva'));
+      const saved = essay(await run(query.select().single(), 'salvar a discursiva'));
+      ctx.onMutate?.();
+      return saved;
     },
     async getEssay(id: string): Promise<Essay | null> {
       const row = await run<Row | null>(
@@ -596,7 +775,16 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
       return row ? essay(row) : null;
     },
     async deleteEssay(id: string): Promise<void> {
-      await run(db.from('essays').delete().eq('id', id), 'apagar a discursiva');
+      await run(
+        db
+          .from('essays')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', ctx.userId)
+          .eq('contest_id', ctx.contestId),
+        'apagar a discursiva',
+      );
+      ctx.onMutate?.();
     },
 
     // Mais > Diário. Texto vazio apaga o dia.
@@ -618,6 +806,7 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
             .eq('entry_date', date),
           'apagar o diário',
         );
+        ctx.onMutate?.();
         return;
       }
       await run(
@@ -629,6 +818,7 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
           ),
         'salvar o diário',
       );
+      ctx.onMutate?.();
     },
     async listJournal(from: ISODate, to: ISODate): Promise<JournalEntry[]> {
       const rows = await inPeriod('journal', 'entry_date', from, to, 'carregar o diário');
@@ -661,6 +851,7 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
             .eq('subtopic_ref', subtopicRef),
           'tirar a situação',
         );
+        ctx.onMutate?.();
         return;
       }
       await run(
@@ -672,6 +863,7 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
           ),
         'salvar a situação',
       );
+      ctx.onMutate?.();
     },
 
     // Exportação: todas as suas linhas deste concurso, tabela por tabela, como estão no banco.
@@ -706,6 +898,7 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
             .eq('key', key),
           'apagar o ajuste',
         );
+        ctx.onMutate?.();
         return;
       }
       await run(
@@ -714,6 +907,7 @@ export function createStore(db: SupabaseClient, ctx: StoreContext) {
           .upsert({ ...owner, key, value }, { onConflict: 'user_id,contest_id,key' }),
         'salvar o ajuste',
       );
+      ctx.onMutate?.();
     },
   };
 }

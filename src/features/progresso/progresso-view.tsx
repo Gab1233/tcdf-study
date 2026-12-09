@@ -8,22 +8,23 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
 import type { JournalEntry } from '@/data/v2/types';
-import { addDays, dayMonth, daysBetween, hoursMinutes, todayISO } from '@/domain/v2/dates';
+import { addDays, dayMonth, daysBetween, hoursMinutes } from '@/domain/v2/dates';
 import { RATING_LABEL, type ReviewRating } from '@/domain/v2/reviews';
 import { useAsync } from '@/features/registrar/use-store';
 import { Icon } from '@/ui/icons';
 import { Callout, Card, CardHeader, Screen, Segmented, T } from '@/ui/kit';
-import { colors, currentScheme, fonts, ratingColors, themed, themedStyles } from '@/ui/theme';
+import { createThemedStyles, fonts, ratingColorsOf, useTheme, useThemedStyles } from '@/ui/theme';
+import { useToday } from '@/ui/use-today';
 
 import {
   blocoColor,
   Donut,
+  markColorsFor,
   Meter,
   PaceBars,
   StackBar,
   Trajectory,
   TrajectoryLegend,
-  MARK_COLORS as MARK,
 } from './charts';
 import {
   budget,
@@ -38,8 +39,6 @@ import {
   pace,
   periodNote,
   periodRange,
-  totalTargets,
-  weekOf,
   phaseCells,
   phaseRefs,
   priority,
@@ -48,6 +47,8 @@ import {
   reviewSummary,
   thousands,
   timeBySubject,
+  totalTargets,
+  weekOf,
   weeklyTrajectory,
   type PeriodId,
   type ProgressData,
@@ -57,36 +58,35 @@ import { DiagnosticoView } from './diagnostico-view';
 import { PorMateria } from './materias-view';
 import { Arrow, PeriodPicker } from './period-picker';
 
-const COVERAGE_COLORS = themed(() =>
-  currentScheme() === 'dark'
-    ? ['#2A3330', '#2F5A50', '#3F8B79', '#5CC0A6']
-    : ['#E2E5E0', '#B9D6CD', '#4F9A88', '#0F6B5C'],
-);
 const RATINGS: ReviewRating[] = ['FRACO', 'PARCIAL', 'BOM', 'FORTE'];
+const BANCA = contest.banca.replace(/^Instituto\s+/, '');
+const QUERY_FROM = '2000-01-01';
 
 export function ProgressoView({ store, error }: { store: Store | null; error: string | null }) {
-  const today = todayISO();
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const today = useToday();
   const start = contest.datas.inicioPlano;
   const data = useAsync(
     store ? `progresso:${today}` : null,
     async (): Promise<ProgressData & { journal: JournalEntry[] }> => {
-      const s = store!;
+      const st = store!;
       const [days, studies, lots, doneReviews, pending, exams, essays, edital, journal] =
         await Promise.all([
-          s.listDays(start, today),
-          s.listStudies(start, today),
-          s.listQuestionLots(start, today),
-          s.listDoneReviews(start, today),
-          s.listPendingReviews(),
-          s.listExams(start, today),
-          s.listEssays(start, today),
-          s.listEditalProgress(),
-          s.listJournal(start, today),
+          st.listDays(QUERY_FROM, today),
+          st.listStudies(QUERY_FROM, today),
+          st.listQuestionLots(QUERY_FROM, today),
+          st.listDoneReviews(QUERY_FROM, today),
+          st.listPendingReviews(),
+          st.listExams(QUERY_FROM, today),
+          st.listEssays(QUERY_FROM, today),
+          st.listEditalProgress(),
+          st.listJournal(QUERY_FROM, today),
         ]);
       return { days, studies, lots, doneReviews, pending, exams, essays, edital, journal };
     },
   );
-  useFocusEffect(data.reload);
+  useFocusEffect(data.refreshIfStale);
 
   const [view, setView] = useState<'geral' | 'materias'>('geral');
   const [diag, setDiag] = useState(false);
@@ -111,6 +111,15 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
   const d = data.data;
   const open = phases.find((p) => p.current) ?? null;
   const currentWeek = weekOf(contest, today);
+  const daysLeft = daysBetween(today, contest.datas.prova);
+  const countdownText =
+    daysLeft > 1
+      ? `${daysLeft} dias até a prova`
+      : daysLeft === 1
+        ? '1 dia até a prova'
+        : daysLeft === 0
+          ? 'Prova hoje'
+          : 'Prova realizada';
 
   const picker = (
     <PeriodPicker
@@ -191,7 +200,7 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
         <>
           <Card style={{ gap: 10 }}>
             <View style={s.rowBetween}>
-              <T v="strong">{daysBetween(today, contest.datas.prova)} dias até a prova</T>
+              <T v="strong">{countdownText}</T>
               <T v="small">
                 {dayMonth(start)} → {dayMonth(contest.datas.prova)}
               </T>
@@ -256,6 +265,7 @@ function PeriodCards({
   period: PeriodId;
   today: string;
 }) {
+  const s = useThemedStyles(styles);
   const lots = data.lots.filter((l) => l.logDate >= range.from && l.logDate <= range.to);
   return (
     <>
@@ -291,6 +301,9 @@ function PeriodCards({
 }
 
 function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: string }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const mark = markColorsFor(colors);
   const p = projection(contest, lots);
   const [openBloco, setOpenBloco] = useState<string | null>(null);
   // null = automático (o próximo marco); as setas escolhem outro.
@@ -373,20 +386,20 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
                   { at: b.min, color: colors.box, kind: 'dot' },
                   ...(bm
                     ? [
-                        { at: bm.competitivo, color: MARK.competitivo },
-                        { at: bm.excelencia, color: MARK.excelencia },
+                        { at: bm.competitivo, color: mark.competitivo },
+                        { at: bm.excelencia, color: mark.excelencia },
                       ]
                     : []),
-                  { at: b.alvo, color: MARK.alvo },
+                  { at: b.alvo, color: mark.alvo },
                 ]}
               />
               {bm ? (
                 <View style={s.markKey}>
                   {(
                     [
-                      ['competitivo', bm.competitivo, MARK.competitivo],
-                      ['excelência', bm.excelencia, MARK.excelencia],
-                      ['alvo', b.alvo, MARK.alvo],
+                      ['competitivo', bm.competitivo, mark.competitivo],
+                      ['excelência', bm.excelencia, mark.excelencia],
+                      ['alvo', b.alvo, mark.alvo],
                     ] as const
                   ).map(([name, v, color]) => (
                     <View key={name} style={s.inline}>
@@ -443,6 +456,8 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
 }
 
 function TimeCard({ data, range }: { data: ProgressData; range: Range }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const t = timeBySubject(contest, data, range);
   const [sel, setSel] = useState<string | null>(null);
   const chosen = t.slices.find((x) => x.frenteId === sel) ?? null;
@@ -516,6 +531,7 @@ function BudgetCard({
   range: Range;
   period: PeriodId;
 }) {
+  const { colors } = useTheme();
   const b = budget(contest, data, range, period);
   return (
     <Card>
@@ -525,7 +541,15 @@ function BudgetCard({
       />
       {b.rows.map((r) => (
         <View key={r.id} style={{ gap: 6 }}>
-          <View style={s.rowBetween}>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
             <T>{r.name}</T>
             <T v="small">
               {hoursMinutes(r.done)} de {hoursMinutes(r.total)} · {r.share}%
@@ -555,6 +579,7 @@ function QuestionsCard({
   range: Range;
   period: PeriodId;
 }) {
+  const s = useThemedStyles(styles);
   const q = questions(contest, data, range, period);
   const ref = phaseRefs(contest, range);
   return (
@@ -604,7 +629,7 @@ function QuestionsCard({
       </View>
       <T v="small">
         Acerto = acertos ÷ (acertos + erros) nas inéditas; aproveitamento líquido = (acertos −
-        erros) ÷ inéditas. Na Quadrix, 75% de acertos não é 75% de aproveitamento. Repetidas e IA
+        erros) ÷ inéditas. Em {BANCA}, 75% de acertos não é 75% de aproveitamento. Repetidas e IA
         ficam à parte.
       </T>
     </Card>
@@ -612,6 +637,9 @@ function QuestionsCard({
 }
 
 function ReviewsCard({ data, range, today }: { data: ProgressData; range: Range; today: string }) {
+  const { colors, scheme } = useTheme();
+  const s = useThemedStyles(styles);
+  const ratingColors = ratingColorsOf(scheme);
   const r = reviewSummary(data, range, today);
   const rated = RATINGS.reduce((n, k) => n + r.ratings[k], 0);
   const weak = r.weak
@@ -666,16 +694,22 @@ function ReviewsCard({ data, range, today }: { data: ProgressData; range: Range;
 }
 
 function CoverageCard({ data }: { data: ProgressData }) {
+  const { colors, scheme } = useTheme();
+  const s = useThemedStyles(styles);
+  const coverageColors =
+    scheme === 'dark'
+      ? ['#2A3330', '#2F5A50', '#3F8B79', '#5CC0A6']
+      : ['#E2E5E0', '#B9D6CD', '#4F9A88', '#0F6B5C'];
   const rows = coverage(contest, data.edital);
   const total = rows.reduce((n, x) => n + x.n, 0);
   return (
     <Card>
       <CardHeader title="Cobertura do edital" note={`${total} subtópicos · sua marcação`} />
-      <StackBar parts={rows.map((x, i) => ({ key: x.id, n: x.n, color: COVERAGE_COLORS[i] }))} />
+      <StackBar parts={rows.map((x, i) => ({ key: x.id, n: x.n, color: coverageColors[i] }))} />
       <View style={s.chipsWrap}>
         {rows.map((x, i) => (
           <View key={x.id} style={s.inline}>
-            <View style={[s.dot, { backgroundColor: COVERAGE_COLORS[i] }]} />
+            <View style={[s.dot, { backgroundColor: coverageColors[i] }]} />
             <T v="small" style={{ color: colors.ink }}>
               {x.n} {x.label}
             </T>
@@ -687,6 +721,8 @@ function CoverageCard({ data }: { data: ProgressData }) {
 }
 
 function PriorityCard({ data, range }: { data: ProgressData; range: Range }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const rows = priority(contest, data, range);
   return (
     <Card>
@@ -719,7 +755,7 @@ function PriorityCard({ data, range }: { data: ProgressData; range: Range }) {
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   muted: { color: colors.muted },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   round: {

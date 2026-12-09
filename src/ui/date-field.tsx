@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { dayMonth, parseBrDate } from '@/domain/v2/dates';
 import { Icon } from './icons';
 import { Button, Chips, Input, Sheet, T } from './kit';
-import { colors, fonts, themedStyles } from './theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles } from './theme';
 
 export function DateField({
   label,
@@ -26,9 +26,18 @@ export function DateField({
   max?: string;
   referenceYear: number;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const visiblePresets = presets.filter(
+    (p, idx, arr) =>
+      (!min || p.value >= min) &&
+      (!max || p.value <= max) &&
+      arr.findIndex((o) => o.value === p.value) === idx,
+  );
 
   const close = () => {
     setOpen(false);
@@ -36,14 +45,14 @@ export function DateField({
     setError(null);
   };
   const pick = (iso: string) => {
+    if (max && iso > max) return setError(`Escolha um dia até ${dayMonth(max)}.`);
+    if (min && iso < min) return setError(`Escolha um dia a partir de ${dayMonth(min)}.`);
     onChange(iso);
     close();
   };
   const submit = () => {
     const iso = parseBrDate(typed, referenceYear);
     if (!iso) return setError('Use o formato dd/mm ou dd/mm/aaaa.');
-    if (max && iso > max) return setError(`Escolha um dia até ${dayMonth(max)}.`);
-    if (min && iso < min) return setError(`Escolha um dia a partir de ${dayMonth(min)}.`);
     pick(iso);
   };
 
@@ -60,12 +69,14 @@ export function DateField({
       </Pressable>
       <Sheet visible={open} title={label} onClose={close}>
         <View style={s.body}>
-          <Chips
-            label="Atalhos"
-            options={presets.map((p) => ({ id: p.value, label: p.label }))}
-            value={value}
-            onChange={pick}
-          />
+          {visiblePresets.length ? (
+            <Chips
+              label="Atalhos"
+              options={visiblePresets.map((p) => ({ id: p.value, label: p.label }))}
+              value={value}
+              onChange={pick}
+            />
+          ) : null}
           <T v="label">OUTRO DIA</T>
           <Input
             value={typed}
@@ -83,7 +94,7 @@ export function DateField({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   field: {
     minHeight: 44,
     flexDirection: 'row',

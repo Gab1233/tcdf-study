@@ -7,7 +7,7 @@ import { activeContest as contest } from '@/contests';
 import type { JournalEntry } from '@/data/v2/types';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Card, Input, Screen, T } from '@/ui/kit';
-import { colors, fonts, themedStyles } from '@/ui/theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles } from '@/ui/theme';
 
 import {
   diagnosticHeader,
@@ -38,12 +38,16 @@ export function DiagnosticoView({
   picker: ReactNode;
   onBack: () => void;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const [off, setOff] = useState<ReadonlySet<SectionId>>(new Set());
   const [question, setQuestion] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const flip = (id: SectionId) => {
     setCopied(false);
+    setCopyError(null);
     setOff((cur) => {
       const next = new Set(cur);
       if (next.has(id)) next.delete(id);
@@ -70,8 +74,15 @@ export function DiagnosticoView({
 
   const copy = async () => {
     if (!input) return;
-    await Clipboard.setStringAsync(diagnosticText(input));
-    setCopied(true);
+    setCopyError(null);
+    try {
+      await Clipboard.setStringAsync(diagnosticText(input));
+      setCopied(true);
+    } catch {
+      setCopyError(
+        'Não foi possível copiar para a área de transferência. Selecione e copie o texto da prévia.',
+      );
+    }
   };
 
   return (
@@ -168,6 +179,11 @@ export function DiagnosticoView({
         </Card>
       ) : null}
 
+      {copyError ? (
+        <Callout tone="danger" icon="x">
+          {copyError}
+        </Callout>
+      ) : null}
       <Button
         title={copied ? 'Copiado. Cole na conversa' : 'Copiar diagnóstico'}
         icon={copied ? 'check' : 'doc'}
@@ -181,7 +197,7 @@ export function DiagnosticoView({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   backText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

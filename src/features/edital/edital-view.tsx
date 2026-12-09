@@ -5,13 +5,14 @@ import { Pressable, Text, View } from 'react-native';
 import { activeContest as contest, type Variant } from '@/contests';
 import { Icon } from '@/ui/icons';
 import { Card, Screen, T } from '@/ui/kit';
-import { colors, fonts, themedStyles } from '@/ui/theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles } from '@/ui/theme';
 
 import { editalSubtitle, editalTree, type EditalMateria, type EditalTopicRow } from './logic';
 
 const TREE = editalTree(contest);
 
 export function EditalView() {
+  const s = useThemedStyles(styles);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const toggle = (ref: string) => setOpen((o) => ({ ...o, [ref]: !o[ref] }));
 
@@ -47,6 +48,7 @@ export function EditalView() {
 }
 
 function Chevron({ open }: { open: boolean }) {
+  const { colors } = useTheme();
   return (
     <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
       <Icon name="chevron-down" size={18} color={colors.muted} />
@@ -63,6 +65,7 @@ function MateriaCard({
   open: Record<string, boolean>;
   onToggle: (ref: string) => void;
 }) {
+  const s = useThemedStyles(styles);
   const isOpen = Boolean(open[m.ref]);
   return (
     <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
@@ -94,6 +97,8 @@ function MateriaCard({
 }
 
 function DayChip({ dia }: { dia: Variant }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   const a = dia === 'A';
   return (
     <Text
@@ -119,6 +124,8 @@ function TopicRow({
   open: boolean;
   onToggle: () => void;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
   return (
     <View style={[s.topic, open && { backgroundColor: colors.primaryWash }]}>
       <Pressable
@@ -152,7 +159,7 @@ function TopicRow({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   muted: { color: colors.muted },
   blocoHead: {
     flexDirection: 'row',

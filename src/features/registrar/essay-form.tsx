@@ -5,7 +5,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { activeContest as contest } from '@/contests';
 import type { Store } from '@/data/v2/store';
 import type { Essay } from '@/data/v2/types';
-import { addDays, dayTitle, todayISO } from '@/domain/v2/dates';
+import { addDays, dayTitle } from '@/domain/v2/dates';
 import { decimal, essayScore } from '@/domain/v2/exams';
 import { DateField } from '@/ui/date-field';
 import {
@@ -20,7 +20,8 @@ import {
   Segmented,
   T,
 } from '@/ui/kit';
-import { colors, fonts, themedStyles } from '@/ui/theme';
+import { createThemedStyles, fonts, useTheme, useThemedStyles } from '@/ui/theme';
+import { useToday } from '@/ui/use-today';
 import { GRADERS } from './logic';
 import type { Message } from './study-form';
 import { messageOf, useAsync } from './use-store';
@@ -40,6 +41,7 @@ interface Props {
 }
 
 export function EssayForm({ store, editId, onDone }: Props) {
+  const { colors } = useTheme();
   const loaded = useAsync(`discursiva:${editId ?? ''}`, () =>
     editId ? store.getEssay(editId) : Promise.resolve(null),
   );
@@ -54,11 +56,13 @@ export function EssayForm({ store, editId, onDone }: Props) {
 }
 
 function EssayBody({ store, initial, onDone }: Omit<Props, 'editId'> & { initial: Essay | null }) {
-  const today = todayISO();
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const today = useToday();
   const [theme, setTheme] = useState(initial?.theme ?? '');
   const [date, setDate] = useState(initial?.essayDate ?? today);
-  const [minutes, setMinutes] = useState(initial?.minutes ? String(initial.minutes) : '');
-  const [lines, setLines] = useState(initial?.lines ? String(initial.lines) : '');
+  const [minutes, setMinutes] = useState(initial?.minutes != null ? String(initial.minutes) : '');
+  const [lines, setLines] = useState(initial?.lines != null ? String(initial.lines) : '');
   const [grades, setGrades] = useState<Record<string, number | null>>(() =>
     Object.fromEntries(
       d.criterios.map((c) => {
@@ -86,7 +90,21 @@ function EssayBody({ store, initial, onDone }: Omit<Props, 'editId'> & { initial
 
   async function save() {
     if (!theme.trim()) return setMessage({ tone: 'danger', text: 'Escreva o tema.' });
+    if (theme.trim().length > 500) {
+      return setMessage({ tone: 'danger', text: 'O tema pode ter até 500 caracteres.' });
+    }
     const n = (t: string) => (t ? Number(t) : null);
+    const m = n(minutes);
+    const l = n(lines);
+    if (m !== null && (!Number.isInteger(m) || m < 0 || m > 1440)) {
+      return setMessage({ tone: 'danger', text: 'Os minutos ficam entre 0 e 1440.' });
+    }
+    if (l !== null && (!Number.isInteger(l) || l < 0 || l > 1000)) {
+      return setMessage({ tone: 'danger', text: 'As linhas ficam entre 0 e 1000.' });
+    }
+    if (body.trim().length > 50000) {
+      return setMessage({ tone: 'danger', text: 'O texto pode ter até 50.000 caracteres.' });
+    }
     setBusy(true);
     setMessage(null);
     try {
@@ -94,8 +112,8 @@ function EssayBody({ store, initial, onDone }: Omit<Props, 'editId'> & { initial
         {
           essayDate: date,
           theme: theme.trim(),
-          minutes: n(minutes),
-          lines: n(lines),
+          minutes: m,
+          lines: l,
           cac: grades.cac ?? null,
           ot: grades.ot ?? null,
           dlp: grades.dlp ?? null,
@@ -157,6 +175,7 @@ function EssayBody({ store, initial, onDone }: Omit<Props, 'editId'> & { initial
       <Card>
         <Field label="TEMA">
           <Input
+            maxLength={500}
             value={theme}
             onChangeText={setTheme}
             aria-label="Tema"
@@ -203,7 +222,10 @@ function EssayBody({ store, initial, onDone }: Omit<Props, 'editId'> & { initial
               options={SCALE.map((v) => ({ id: v, label: v }))}
               value={grades[c.id] === null ? null : String(grades[c.id])}
               height={38}
-              onChange={(v) => setGrades({ ...grades, [c.id]: Number(v) })}
+              onChange={(v) => {
+                const next = Number(v);
+                setGrades({ ...grades, [c.id]: grades[c.id] === next ? null : next });
+              }}
             />
           </View>
         ))}
@@ -225,12 +247,13 @@ function EssayBody({ store, initial, onDone }: Omit<Props, 'editId'> & { initial
             options={GRADERS}
             value={grader}
             height={38}
-            onChange={setGrader}
+            onChange={(v) => setGrader(grader === v ? null : v)}
           />
         </Field>
         <Field label="O QUE REESCREVER">
           <Input
             multiline
+            maxLength={50000}
             value={body}
             onChangeText={setBody}
             aria-label="O que reescrever"
@@ -248,14 +271,14 @@ function EssayBody({ store, initial, onDone }: Omit<Props, 'editId'> & { initial
       {initial ? (
         <>
           <Button kind="quiet" title="Cancelar correção" onPress={() => onDone?.('')} />
-          <DeleteButton title="Apagar esta discursiva" onConfirm={remove} />
+          <DeleteButton title="Apagar esta discursiva" disabled={busy} onConfirm={remove} />
         </>
       ) : null}
     </>
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   score: {
     flexDirection: 'row',
     alignItems: 'center',

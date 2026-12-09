@@ -35,10 +35,10 @@ function useTimerState(store: Store | null) {
     if (store) void refreshTimer(store, owner);
   }, [store, owner]);
 
-  async function save(next: TimerState | null) {
-    if (!store) return;
+  async function save(next: TimerState | null): Promise<boolean> {
+    if (!store) return false;
     setNow(Date.now());
-    await saveTimer(store, owner, next);
+    return saveTimer(store, owner, next);
   }
 
   return {
@@ -49,15 +49,15 @@ function useTimerState(store: Store | null) {
     /** Relógio para a tela (atualiza a cada segundo enquanto corre). */
     now: new Date(Math.max(now, timer?.runningSince ? Date.parse(timer.runningSince) : 0)),
     start: (target: TimerTarget) => save(startTimer(target, new Date())),
-    pause: () => timer && save(pauseTimer(timer, new Date())),
-    resume: () => timer && save(resumeTimer(timer, new Date())),
+    pause: () => (timer ? save(pauseTimer(timer, new Date())) : Promise.resolve(false)),
+    resume: () => (timer ? save(resumeTimer(timer, new Date())) : Promise.resolve(false)),
     discard: () => save(null),
-    /** Pausa e devolve o estado pausado (para levar os minutos ao Registrar). */
+    /** Pausa e devolve o estado pausado, ou null se falhar ao salvar no servidor. */
     stop: async () => {
       if (!timer) return null;
       const paused = pauseTimer(timer, new Date());
-      await save(paused);
-      return paused;
+      const ok = await save(paused);
+      return ok ? paused : null;
     },
   };
 }

@@ -1,9 +1,9 @@
-name: Data export checks
+name: Checks and web export
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, confef]
 
 jobs:
   test:

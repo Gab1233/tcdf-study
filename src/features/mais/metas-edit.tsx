@@ -7,7 +7,7 @@ import { GOALS_KEY, PLAN_GOALS, sameGoals, setGoals, type Goals } from '@/contes
 import type { Store } from '@/data/v2/store';
 import { messageOf } from '@/features/registrar/use-store';
 import { Button, Callout, Card, Input, Screen, T } from '@/ui/kit';
-import { colors, fonts, themedStyles } from '@/ui/theme';
+import { createThemedStyles, fonts, useThemedStyles } from '@/ui/theme';
 
 import { BackLink } from './back-link';
 import { GOAL_FIELDS, goalsDraft, parseGoalsDraft } from './logic';
@@ -23,6 +23,7 @@ export function GoalsEditor({
   goals: Goals;
   onDone: () => void;
 }) {
+  const s = useThemedStyles(styles);
   const [draft, setDraft] = useState(() => goalsDraft(goals));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +119,7 @@ export function GoalsEditor({
   );
 }
 
-const s = themedStyles(() => ({
+const styles = createThemedStyles((colors) => ({
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   field: { flexGrow: 1, flexBasis: 90, gap: 4 },
   fieldLabel: { fontFamily: fonts.medium, fontSize: 11, color: colors.muted },

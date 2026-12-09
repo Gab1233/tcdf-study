@@ -32,13 +32,14 @@ export const supabaseConfigurationError = getConfigurationError();
 // The authenticated client belongs in the browser/native runtime, never in SSG.
 const isStaticWebRendering = Platform.OS === 'web' && typeof window === 'undefined';
 
-export const supabase: SupabaseClient | null = supabaseConfigurationError || isStaticWebRendering
-  ? null
-  : createClient(supabaseUrl!, supabasePublishableKey!, {
-      auth: {
-        ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: false,
-      },
-    });
+export const supabase: SupabaseClient | null =
+  supabaseConfigurationError || isStaticWebRendering
+    ? null
+    : createClient(supabaseUrl!, supabasePublishableKey!, {
+        auth: {
+          ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
+          autoRefreshToken: true,
+          persistSession: true,
+          detectSessionInUrl: false,
+        },
+      });

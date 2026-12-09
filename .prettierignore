@@ -1,5 +1,4 @@
-# Só o código novo da v2 passa pelo Prettier. O código do app TCE-GO sai nas etapas 6 e 7
-# do PLANO; formatá-lo agora só criaria um diff enorme. Ao criar código novo, libere-o aqui.
+# Código novo e ativo passa pelo Prettier; dados JSON, scripts antigos JS/SH e docs ficam fora.
 /*
 !/eslint.config.js
 !/vitest.config.mjs
@@ -12,24 +11,13 @@
 !/src/
 /src/*
 !/src/app/
-/src/app/*
-!/src/app/historico.tsx
-!/src/app/(tabs)/
-/src/app/(tabs)/*
-!/src/app/(tabs)/registrar.tsx
-!/src/app/(tabs)/index.tsx
-!/src/app/(tabs)/edital.tsx
-!/src/app/(tabs)/progresso.tsx
-!/src/app/(tabs)/mais.tsx
-!/src/app/(tabs)/_layout.tsx
 !/src/contests/
 /src/contests/*
 !/src/contests/index.ts
-!/src/features/
-!/src/ui/
+!/src/contests/goals.ts
 !/src/data/
-/src/data/*
-!/src/data/v2/
 !/src/domain/
-/src/domain/*
-!/src/domain/v2/
+!/src/features/
+!/src/lib/
+!/src/providers/
+!/src/ui/

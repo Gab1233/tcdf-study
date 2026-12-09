@@ -44,6 +44,7 @@ export function checkGoals(value: unknown, phases: number): Goals | null {
         count(f.ineditas, 100000) &&
         count(f.repetidas, 100000) &&
         count(f.liquidos, 100000) &&
+        f.liquidos <= f.ineditas &&
         percent(f.acerto) &&
         percent(f.aproveitamento),
     ) &&
@@ -66,9 +67,12 @@ export function checkGoals(value: unknown, phases: number): Goals | null {
 export function applyGoals(c: Contest, g: Goals): void {
   c.fases = c.fases.map((f, i) => ({ ...f, questoes: { ...g.fases[i] } }));
   c.metaDiaria = { ...g.metaDiaria };
-  const sum = (k: 'ineditas' | 'repetidas' | 'liquidos') =>
-    g.fases.reduce((n, f) => n + f[k], 0);
-  c.questoesTotais = { ineditas: sum('ineditas'), repetidas: sum('repetidas'), liquidos: sum('liquidos') };
+  const sum = (k: 'ineditas' | 'repetidas' | 'liquidos') => g.fases.reduce((n, f) => n + f[k], 0);
+  c.questoesTotais = {
+    ineditas: sum('ineditas'),
+    repetidas: sum('repetidas'),
+    liquidos: sum('liquidos'),
+  };
 }
 
 // Aviso às telas -------------------------------------------------------------------------------

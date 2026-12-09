@@ -3,10 +3,7 @@ const { existsSync, readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
 
 const dist = path.resolve(process.argv[2] || 'dist');
-const routes = [
-  '', 'conta', 'edital', 'metas', 'diagnostico', 'dashboard', 'plano',
-  'registrar', 'questoes', 'revisoes', 'simulados', 'discursivas', 'progresso', 'mais', 'historico',
-];
+const routes = ['', 'conta', 'edital', 'registrar', 'progresso', 'mais', 'historico'];
 
 assert.ok(existsSync(dist), `Diretório de exportação ausente: ${dist}`);
 for (const route of routes) {

@@ -24,7 +24,7 @@ export interface TimerState extends TimerTarget {
 export const TIMER_KEY = 'cronometro';
 
 /** Teto do registro de estudo (minutos). */
-export const MAX_MINUTES = 1440;
+const MAX_MINUTES = 1440;
 
 export function startTimer(target: TimerTarget, now: Date): TimerState {
   const at = now.toISOString();
