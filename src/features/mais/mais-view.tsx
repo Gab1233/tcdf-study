@@ -130,7 +130,7 @@ function MetasView({ store, onBack }: { store: Store | null; onBack: () => void 
       </View>
 
       <Card style={{ gap: 14 }}>
-        <CardHeader title="QUESTÕES POR FASE" />
+        <CardHeader title="Questões por fase" />
         {m.phases.map((p) => (
           <View key={p.title} style={{ gap: 6 }}>
             <View style={{ gap: 1 }}>
@@ -158,7 +158,7 @@ function MetasView({ store, onBack }: { store: Store | null; onBack: () => void 
       </Card>
 
       <Card style={{ gap: 10 }}>
-        <CardHeader title="FAIXAS DE ACERTO" />
+        <CardHeader title="Faixas de acerto" />
         {m.faixas.map((f) => (
           <View key={f.range} style={s.row}>
             <Text style={s.range}>{f.range}</Text>
@@ -168,7 +168,7 @@ function MetasView({ store, onBack }: { store: Store | null; onBack: () => void 
       </Card>
 
       <Card style={{ gap: 10 }}>
-        <CardHeader title="METAS E ALVOS (LÍQUIDO)" />
+        <CardHeader title="Metas e alvos (líquido)" />
         {m.alvos.map((x) => (
           <View key={x.label} style={{ gap: 1 }}>
             <T v="strong">{x.label}</T>
@@ -181,7 +181,7 @@ function MetasView({ store, onBack }: { store: Store | null; onBack: () => void 
       </Card>
 
       <Card style={{ gap: 8 }}>
-        <CardHeader title="TRAJETÓRIA (PONTOS LÍQUIDOS)" />
+        <CardHeader title="Trajetória (pontos líquidos)" />
         <View style={s.row}>
           <Text style={[s.th, { flex: 1, textAlign: 'left' }]}>Data</Text>
           <Text style={s.th}>Competitivo</Text>

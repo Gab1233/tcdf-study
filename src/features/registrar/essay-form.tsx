@@ -166,12 +166,6 @@ function EssayBody({ store, initial, onDone }: Omit<Props, 'editId'> & { initial
 
   return (
     <>
-      {!d.liberada ? (
-        <Callout tone="orange">
-          Escrita suspensa no plano atual: ela só entra depois da sua liberação. O registro já fica
-          pronto.
-        </Callout>
-      ) : null}
       <Card>
         <Field label="TEMA">
           <Input

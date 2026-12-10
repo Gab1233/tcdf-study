@@ -1,5 +1,6 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import Head from 'expo-router/head';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Appearance, Platform } from 'react-native';
@@ -30,6 +31,10 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
+      {/* Título da aba do navegador na Web; no celular não aparece. */}
+      <Head>
+        <title>CONFEF Study</title>
+      </Head>
       <ThemeProvider scheme={scheme} setScheme={setChosenScheme}>
         <RootNavigator />
       </ThemeProvider>

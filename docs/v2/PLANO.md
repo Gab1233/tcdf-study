@@ -334,6 +334,23 @@ exportação JSON, publicação Web (EAS Hosting) e APK (EAS Build).
    - `@expo/ui`, `expo-sharing` e `expo-splash-screen` nas versões esperadas do SDK 57 e versão do
      app 1.0.1 (runtime novo do EAS Update). O dono não chegou a instalar o APK 6; o APK novo
      (chamado por ele de 6.1) sai com versionCode 7.
+12. ✅ Revisão final do Claude (visual e desempenho), com ok do dono (09/12/2026):
+   - ícone e tela de abertura próprios, no verde do app (anel de progresso com um visto), no
+     lugar dos padrões do Expo; favicon da Web igual. Pede APK novo, mesma versão 1.0.1;
+   - Hoje: "É A? Trocar" vira botão com contorno; o aviso "Marque uma vez por dia…" só aparece
+     antes de marcar; o "Estudo extra" vai para depois das frentes do dia;
+   - Registrar: "Complementares" abreviado como "Complem." nos botões lado a lado (cortava na
+     tela); sai o aviso de escrita suspensa da Discursiva;
+   - Progresso: as explicações longas (trajetória, projeção, questões, IPE e Por matéria) ficam
+     em "Como ler", que abre ao tocar;
+   - Mais: títulos dos cartões em letra normal, como no resto do app; Web com título na aba;
+   - desempenho: a primeira abertura de cada aba não repete as consultas (a Hoje fazia 11 em vez
+     de 6); ao voltar para o app, as metas são buscadas uma vez só; se recarregar falhar, a tela
+     mantém o que mostrava, com o aviso; o formulário de Estudo atualiza fila e situação ao
+     voltar para a aba;
+   - ficam como estão, de propósito: o cinza claro do mínimo do edital (nota discreta, pedido do
+     dono) e as fontes da Web (o navegador guarda depois do primeiro acesso). Continua de fora:
+     gravar estudo e situação numa operação só no banco (pede migração nova).
 
 ## Pendências combinadas (não esquecer)
 

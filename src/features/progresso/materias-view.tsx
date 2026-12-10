@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { activeContest as contest } from '@/contests';
 import type { EditalStatus } from '@/data/v2/types';
 import { Icon } from '@/ui/icons';
-import { Card, Chips, T } from '@/ui/kit';
+import { Card, Chips, HowToRead, T } from '@/ui/kit';
 import {
   createThemedStyles,
   fonts,
@@ -71,10 +71,10 @@ export function PorMateria({ data, today }: { data: ProgressData; today: string 
         <FrenteCard key={f.id} f={f} open={Boolean(open[f.id])} openMap={open} onToggle={toggle} />
       ))}
 
-      <T v="small">
+      <HowToRead>
         A situação é marcada por você ao registrar um estudo ou uma revisão. O acerto vem das
         questões inéditas registradas para aquele subtópico desde o início do plano.
-      </T>
+      </HowToRead>
     </>
   );
 }

@@ -1,5 +1,4 @@
 // Registrar › Histórico (esboço RegistrarHistorico.dc.html). A rota fica em src/app/historico.tsx.
-import { useFocusEffect } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
@@ -19,7 +18,7 @@ import {
   type HistoryFilter,
   type HistoryKind,
 } from './logic';
-import { useAsync } from './use-store';
+import { useAsync, useReloadOnFocus } from './use-store';
 
 const PAGE_DAYS = 30;
 const FILTERS = [
@@ -87,7 +86,7 @@ export function HistoryView({
     return { items, dayLogs };
   };
   const history = useAsync(store ? `historico:${from}:${today}` : null, load);
-  useFocusEffect(history.reload);
+  useReloadOnFocus(history.reload);
 
   const groups = history.data
     ? groupByDay(

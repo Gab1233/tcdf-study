@@ -452,6 +452,7 @@ export function Button({
   icon,
   disabled = false,
   style,
+  ariaLabel,
 }: {
   title: string;
   onPress: () => void;
@@ -459,6 +460,8 @@ export function Button({
   icon?: IconName;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Nome para leitor de tela, quando o título sozinho não basta. */
+  ariaLabel?: string;
 }) {
   const { colors } = useTheme();
   const s = useThemedStyles(styles);
@@ -469,7 +472,7 @@ export function Button({
   return (
     <Pressable
       role="button"
-      aria-label={title}
+      aria-label={ariaLabel ?? title}
       aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
@@ -554,6 +557,32 @@ export function Callout({
         {lead ? <Text style={{ fontFamily: fonts.bold }}>{lead} </Text> : null}
         {children}
       </Text>
+    </View>
+  );
+}
+
+/** Explicação de como ler um cartão: fica guardada e abre ao tocar em "Como ler". */
+export function HowToRead({ children }: PropsWithChildren) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(styles);
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable
+        role="button"
+        aria-label="Como ler"
+        aria-expanded={open}
+        hitSlop={6}
+        onPress={() => setOpen(!open)}
+        style={({ pressed }) => [s.howTo, pressed && { opacity: 0.7 }]}
+      >
+        <Icon name="info" size={14} color={colors.primary} />
+        <Text style={s.howToText}>Como ler</Text>
+        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+          <Icon name="chevron-down" size={14} color={colors.primary} />
+        </View>
+      </Pressable>
+      {open ? <T v="small">{children}</T> : null}
     </View>
   );
 }
@@ -853,4 +882,17 @@ const styles = createThemedStyles((colors) => ({
     paddingHorizontal: 14,
   },
   calloutText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
+  howTo: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 32,
+    paddingHorizontal: 10,
+    borderRadius: 99,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primaryWash,
+  },
+  howToText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
 }));

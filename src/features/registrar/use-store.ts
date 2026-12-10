@@ -1,9 +1,11 @@
 // Acesso aos registros da v2 a partir das telas, com as metas da conta conectada.
+import { useFocusEffect } from 'expo-router';
 import {
   useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -24,12 +26,16 @@ import { openStore } from '@/data/v2/open-store';
 import type { Store } from '@/data/v2/store';
 import { useAuth } from '@/providers/auth-provider';
 
+import { failedLoad, type AsyncState } from './async-state';
+
 export const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : 'Algo deu errado. Tente de novo.';
 
 /** Conta conectada e conta cujas metas editadas já foram carregadas. */
 let goalsOwner: string | null = null;
 let goalsLoadedFor: string | null = null;
+/** Conta cujas metas estão sendo buscadas agora: várias telas pedem juntas ao voltar para o app. */
+let goalsFetching: string | null = null;
 
 /** Ao trocar de conta, volta às metas do plano até carregar as da conta nova. */
 function switchAccount(userId: string | null) {
@@ -54,18 +60,24 @@ export function useStore(): { store: Store | null; error: string | null } {
   const store = value.store;
 
   const syncGoals = useCallback(() => {
-    if (!store || !userId) return;
-    store.getSetting<unknown>(GOALS_KEY).then(
-      (saved) => {
-        if (goalsOwner !== userId) return;
-        const goals = checkGoals(saved, activeContest.fases.length);
-        setGoals(goals ?? PLAN_GOALS);
-        goalsLoadedFor = userId;
-      },
-      () => {
-        if (goalsOwner === userId) goalsLoadedFor = null;
-      },
-    );
+    if (!store || !userId || goalsFetching === userId) return;
+    goalsFetching = userId;
+    store
+      .getSetting<unknown>(GOALS_KEY)
+      .then(
+        (saved) => {
+          if (goalsOwner !== userId) return;
+          const goals = checkGoals(saved, activeContest.fases.length);
+          setGoals(goals ?? PLAN_GOALS);
+          goalsLoadedFor = userId;
+        },
+        () => {
+          if (goalsOwner === userId) goalsLoadedFor = null;
+        },
+      )
+      .finally(() => {
+        if (goalsFetching === userId) goalsFetching = null;
+      });
   }, [store, userId]);
 
   useEffect(() => {
@@ -96,12 +108,6 @@ export function useGoals(): Goals {
   return useSyncExternalStore(subscribeGoals, currentGoals, currentGoals);
 }
 
-interface AsyncState<T> {
-  key: string | null;
-  data: T | undefined;
-  error: string | null;
-}
-
 /**
  * Carrega dados assíncronos. `key` descreve o que é carregado (ex.: `fila:${refs}`): quando muda,
  * carrega de novo e os dados antigos deixam de valer. `null` não carrega nada.
@@ -119,7 +125,7 @@ export function useAsync<T>(key: string | null, load: () => Promise<T>) {
         if (alive) setState({ key, data, error: null });
       },
       (error) => {
-        if (alive) setState({ key, data: undefined, error: messageOf(error) });
+        if (alive) setState((prev) => failedLoad(prev, key, messageOf(error)));
       },
     );
     return () => {
@@ -135,4 +141,21 @@ export function useAsync<T>(key: string | null, load: () => Promise<T>) {
     loading: key !== null && !current,
     reload,
   };
+}
+
+/**
+ * Recarrega ao voltar para a tela. O primeiro foco é pulado: ao abrir a tela, o `useAsync` já
+ * carregou, e recarregar junto repetia todas as consultas.
+ */
+export function useReloadOnFocus(reload: () => void) {
+  const opened = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!opened.current) {
+        opened.current = true;
+        return;
+      }
+      reload();
+    }, [reload]),
+  );
 }

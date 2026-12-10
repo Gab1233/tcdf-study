@@ -1,6 +1,5 @@
 // Aba Hoje da v2 (esboço Main.dc.html): folga ou plantão, feito × previsto, cronômetro,
 // estudo extra e o roteiro do dia. A rota fica em src/app/(tabs)/index.tsx.
-import { useFocusEffect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
@@ -10,7 +9,7 @@ import type { DayKind } from '@/data/v2/types';
 import { hoursMinutes } from '@/domain/v2/dates';
 import { clock, elapsedMs, timerMinutes, type TimerTarget } from '@/domain/v2/timer';
 import { presetParams, type PresetParams } from '@/features/registrar/logic';
-import { messageOf, useAsync, useGoals } from '@/features/registrar/use-store';
+import { messageOf, useAsync, useGoals, useReloadOnFocus } from '@/features/registrar/use-store';
 import { Icon } from '@/ui/icons';
 import { Button, Callout, Card, Chips, Screen, Segmented, Select, T } from '@/ui/kit';
 import { SchemeButton } from '@/ui/scheme-button';
@@ -64,7 +63,7 @@ export function HojeView({
     return { days, studies, lots, doneReviews, pending };
   });
   const { reload } = data;
-  useFocusEffect(reload);
+  useReloadOnFocus(reload);
   const timer = useTimer(store);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -164,22 +163,22 @@ export function HojeView({
             ]}
             onChange={(kind) => !busy && kind !== todayLog?.kind && mark(kind)}
           />
-          <View style={s.hintRow}>
-            <T v="small" style={{ flex: 1 }}>
+          {todayLog ? (
+            <Button
+              kind="pill"
+              icon="refresh"
+              title={`É ${other(todayLog.variant)}? Trocar`}
+              ariaLabel={`Trocar para ${dayName({ ...todayLog, variant: other(todayLog.variant) })}`}
+              disabled={busy}
+              onPress={() => mark(todayLog.kind, other(todayLog.variant))}
+              style={{ alignSelf: 'flex-end' }}
+            />
+          ) : (
+            <T v="small">
               Marque uma vez por dia. O app alterna A e B a cada folga; o plantão segue a folga
               anterior.
             </T>
-            {todayLog ? (
-              <Pressable
-                role="button"
-                aria-label={`Trocar para ${dayName({ ...todayLog, variant: other(todayLog.variant) })}`}
-                onPress={() => !busy && mark(todayLog.kind, other(todayLog.variant))}
-                style={s.swap}
-              >
-                <Text style={s.swapText}>É {other(todayLog.variant)}? Trocar</Text>
-              </Pressable>
-            ) : null}
-          </View>
+          )}
         </View>
       ) : null}
 
@@ -237,8 +236,6 @@ export function HojeView({
       {notice ? <Callout tone="orange">{notice}</Callout> : null}
       {timer.error ? <Callout tone="danger">{timer.error}</Callout> : null}
 
-      <ExtraCard locked={Boolean(timer.timer)} onStart={start} />
-
       {todayLog ? (
         <PlanList
           kind={todayLog.kind}
@@ -249,6 +246,8 @@ export function HojeView({
           onStart={(item) => start(planTarget(contest, item))}
         />
       ) : null}
+
+      <ExtraCard locked={Boolean(timer.timer)} onStart={start} />
     </Screen>
   );
 }
@@ -447,7 +446,7 @@ function ExtraCard({
             <Segmented
               label="Conhecimento do estudo extra"
               value={bloco}
-              options={contest.blocos.map((b) => ({ id: b.id, label: b.curto }))}
+              options={contest.blocos.map((b) => ({ id: b.id, label: b.aba }))}
               onChange={(id) => {
                 setBloco(id);
                 setFrenteId(null);
@@ -584,9 +583,6 @@ const styles = createThemedStyles((colors) => ({
     overflow: 'hidden',
   },
   muted: { fontSize: 14, color: colors.muted },
-  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  swap: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 },
-  swapText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.primary },
   doneRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   doneLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.muted },
   doneValue: { fontFamily: fonts.numbers, fontSize: 22, color: colors.ink },

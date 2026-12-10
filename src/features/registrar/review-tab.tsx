@@ -85,13 +85,14 @@ export function ReviewTab({
     store.listReviewsForSubtopics(refsKey ? refsKey.split('|') : []),
   );
 
-  if (error) return <Callout tone="danger">{error}</Callout>;
+  if (error && !pending) return <Callout tone="danger">{error}</Callout>;
   if (!pending) return <ActivityIndicator color={colors.primary} style={{ padding: 24 }} />;
 
   const count = reviewSummary(pending, today);
   const upcoming = pending.find((r) => r.dueOn > today);
   return (
     <>
+      {error ? <Callout tone="danger">{error}</Callout> : null}
       <View style={s.summary}>
         <Text style={s.summaryText}>
           <Text style={count.late ? s.late : undefined}>

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { activeContest as c } from '@/contests';
 import type { DayLog, QuestionLot, SpacedReview, StudyLog } from '@/data/v2/types';
-import { diagnosticSections } from '@/features/progresso/diagnostico';
 import {
   budget,
   coverage,

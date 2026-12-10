@@ -32,6 +32,8 @@ export interface Bloco {
   nome: string;
   /** Rótulo curto para botões (ex.: "Básicos"). */
   curto: string;
+  /** Rótulo para botões lado a lado, que cabe na tela do celular (ex.: "Complem."). */
+  aba: string;
   itens: number;
   minimoLiquido: number;
   alvo: number;
@@ -161,6 +163,9 @@ const shortBloco = (nome: string) => {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 };
 
+/** Até 11 letras cabem em três botões lado a lado num celular de 360 pontos; o resto abrevia. */
+export const tabLabel = (curto: string) => (curto.length > 11 ? `${curto.slice(0, 7)}.` : curto);
+
 function buildContest(c: ContestJson, e: EditalJson): Contest {
   const topics: EditalTopic[] = e.materias.flatMap((m) =>
     m.topicos.map((t) => ({
@@ -217,6 +222,7 @@ function buildContest(c: ContestJson, e: EditalJson): Contest {
       id: b.id,
       nome: b.nome,
       curto: shortBloco(b.nome),
+      aba: tabLabel(shortBloco(b.nome)),
       itens: b.itens,
       minimoLiquido: b.minimoLiquido,
       alvo: b.alvo,

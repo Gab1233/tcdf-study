@@ -1,6 +1,5 @@
 // Aba Registrar da v2: Estudo, Revisão, Simulado e Discursiva (esboços Registrar*.dc.html).
 // A rota fica em src/app/(tabs)/registrar.tsx.
-import { useFocusEffect } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -13,7 +12,7 @@ import { ExamForm } from './exam-form';
 import type { EditTarget, StudyPreset } from './logic';
 import { ReviewTab } from './review-tab';
 import { StudyForm } from './study-form';
-import { useAsync } from './use-store';
+import { useAsync, useReloadOnFocus } from './use-store';
 
 type Tab = 'estudo' | 'revisao' | 'simulado' | 'discursiva';
 
@@ -43,7 +42,7 @@ export function RegistrarView({
     store ? store.listPendingReviews() : Promise.resolve([]),
   );
   const { reload } = pending;
-  useFocusEffect(reload);
+  useReloadOnFocus(reload);
 
   const today = useToday();
   const due = (pending.data ?? []).filter((r) => r.dueOn <= today).length;

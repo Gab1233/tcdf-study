@@ -47,7 +47,7 @@ import {
   studyCallout,
   type StudyPreset,
 } from './logic';
-import { messageOf, useAsync } from './use-store';
+import { messageOf, useAsync, useReloadOnFocus } from './use-store';
 
 const VARIOS = 'VARIOS';
 const ZERO = { correct: 0, wrong: 0, blank: 0 };
@@ -165,6 +165,8 @@ function StudyBody({
     store.listReviewsForSubtopics(refsKey.split('|')),
   );
   const progress = useAsync('progresso', () => store.listEditalProgress());
+  useReloadOnFocus(queue.reload);
+  useReloadOnFocus(progress.reload);
 
   const progressOf = new Map((progress.data ?? []).map((p) => [p.subtopicRef, p.status]));
   const statusOf = (ref: string) =>
@@ -309,7 +311,7 @@ function StudyBody({
         <Field label="CONHECIMENTO">
           <Segmented
             label="Tipo de conhecimento"
-            options={contest.blocos.map((b) => ({ id: b.id, label: b.curto }))}
+            options={contest.blocos.map((b) => ({ id: b.id, label: b.aba }))}
             value={bloco}
             onChange={(id) => {
               if (id === bloco) return;

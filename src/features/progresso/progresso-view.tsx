@@ -1,7 +1,6 @@
 // Aba Progresso: Visão geral (período, fases, cartões, trajetória, projeção, ritmo, tempo,
 // orçamento, questões, revisões, cobertura e prioridade), Por matéria e, pelo botão redondo do
 // topo, o Diagnóstico. As regras ficam em ./logic, ./materias e ./diagnostico.
-import { useFocusEffect } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
@@ -10,9 +9,9 @@ import type { Store } from '@/data/v2/store';
 import type { JournalEntry } from '@/data/v2/types';
 import { addDays, dayMonth, daysBetween, hoursMinutes } from '@/domain/v2/dates';
 import { RATING_LABEL, type ReviewRating } from '@/domain/v2/reviews';
-import { useAsync } from '@/features/registrar/use-store';
+import { useAsync, useReloadOnFocus } from '@/features/registrar/use-store';
 import { Icon } from '@/ui/icons';
-import { Callout, Card, CardHeader, Screen, Segmented, T } from '@/ui/kit';
+import { Callout, Card, CardHeader, HowToRead, Screen, Segmented, T } from '@/ui/kit';
 import { createThemedStyles, fonts, ratingColorsOf, useTheme, useThemedStyles } from '@/ui/theme';
 import { useToday } from '@/ui/use-today';
 
@@ -86,7 +85,7 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
       return { days, studies, lots, doneReviews, pending, exams, essays, edital, journal };
     },
   );
-  useFocusEffect(data.reload);
+  useReloadOnFocus(data.reload);
 
   const [view, setView] = useState<'geral' | 'materias'>('geral');
   const [diag, setDiag] = useState(false);
@@ -235,7 +234,7 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
             <Card>
               <CardHeader
                 title="Trajetória aspiracional"
-                note={`Pontos líquidos numa prova de ${contest.objetiva.itens} itens. Sua linha ganha um ponto por semana, pelas questões inéditas registradas; simulados entram como quadrados. Referência interna do plano: não estima nota de corte.`}
+                note={`pontos líquidos em ${contest.objetiva.itens} itens`}
               />
               <Trajectory
                 c={contest}
@@ -244,6 +243,11 @@ export function ProgressoView({ store, error }: { store: Store | null; error: st
                 exams={examPoints(d.exams)}
               />
               <TrajectoryLegend c={contest} />
+              <HowToRead>
+                Pontos líquidos numa prova de {contest.objetiva.itens} itens. Sua linha ganha um
+                ponto por semana, pelas questões inéditas registradas; simulados entram como
+                quadrados. Referência interna do plano: não estima nota de corte.
+              </HowToRead>
             </Card>
           ) : null}
 
@@ -440,14 +444,14 @@ function ProjectionCard({ lots, today }: { lots: ProgressData['lots']; today: st
           </View>
         );
       })}
-      <T v="small">
+      <HowToRead>
         Projeção: seu líquido por questão nas inéditas do período × itens que cada frente deve ter
         na prova (estimativa do plano, não distribuição oficial). Frente sem questões conta zero.
         Toque num bloco para ver as frentes. Linhas: marco competitivo, excelência e alvo do bloco.
         O guia dá os marcos só para a nota total; por bloco, o marco é dividido pelo peso do alvo de
         cada um ({contest.blocos.map((b) => b.alvo).join(', ')} de {contest.objetiva.alvo}). Ponto
         claro: mínimo do edital.
-      </T>
+      </HowToRead>
       <T v="small" style={{ color: colors.faint }}>
         {targets.floor}
       </T>
@@ -627,11 +631,11 @@ function QuestionsCard({
           <T v="small">{q.blankShare}% das inéditas</T>
         </View>
       </View>
-      <T v="small">
+      <HowToRead>
         Acerto = acertos ÷ (acertos + erros) nas inéditas; aproveitamento líquido = (acertos −
         erros) ÷ inéditas. Em {BANCA}, 75% de acertos não é 75% de aproveitamento. Repetidas e IA
         ficam à parte.
-      </T>
+      </HowToRead>
     </Card>
   );
 }
@@ -728,8 +732,7 @@ function PriorityCard({ data, range }: { data: ProgressData; range: Range }) {
     <Card>
       <CardHeader title="Prioridade (IPE) × tempo" />
       <T v="small">
-        IPE = 50% incidência + 25% volume + 25% dificuldade (matriz do plano). Barra: horas feitas
-        sobre as previstas no período. Laranja: abaixo de 75% do previsto.
+        Barra: horas feitas sobre as previstas no período. Laranja: abaixo de 75% do previsto.
       </T>
       {rows.map((r) => (
         <View key={r.frenteId} style={s.ipeRow}>
@@ -751,6 +754,7 @@ function PriorityCard({ data, range }: { data: ProgressData; range: Range }) {
           </View>
         </View>
       ))}
+      <HowToRead>IPE = 50% incidência + 25% volume + 25% dificuldade (matriz do plano).</HowToRead>
     </Card>
   );
 }

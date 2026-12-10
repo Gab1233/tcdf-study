@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeContest as c } from '@/contests';
+import { activeContest as c, tabLabel } from '@/contests';
 
 describe('pacote do concurso para as telas', () => {
   it('tem os três blocos com rótulo curto e os números do contest.json', () => {
@@ -9,6 +9,12 @@ describe('pacote do concurso para as telas', () => {
       ['especificos', 'Específicos', 50, 12, 48],
     ]);
     expect(c.objetiva).toMatchObject({ itens: 120, minimoLiquido: 34, alvo: 115 });
+  });
+
+  it('abrevia só o rótulo de bloco que não cabe em três botões lado a lado', () => {
+    expect(c.blocos.map((b) => b.aba)).toEqual(['Básicos', 'Complem.', 'Específicos']);
+    expect(tabLabel('Específicos')).toBe('Específicos');
+    expect(tabLabel('Complementares')).toBe('Complem.');
   });
 
   it('cada frente aponta para tópicos do edital, sem numeração 18.2.x no número exibido', () => {
